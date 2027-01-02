@@ -251,7 +251,6 @@ export interface ConversationItem {
     model?: string;
     inputTokens?: number;
     outputTokens?: number;
-    toolCalls?: number;
     ragChunks?: number;
   };
 }

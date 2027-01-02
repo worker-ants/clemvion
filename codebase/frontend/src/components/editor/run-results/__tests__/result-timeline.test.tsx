@@ -10,7 +10,14 @@ vi.mock("@/lib/node-definitions", async () => {
 });
 
 import { ResultTimeline } from "../result-timeline";
-import type { NodeResult } from "@/lib/stores/execution-store";
+import type {
+  ConversationItem,
+  NodeResult,
+} from "@/lib/stores/execution-store";
+import {
+  messagesToConversationItems,
+  threadTurnsToConversationItems,
+} from "@/lib/conversation/conversation-utils";
 import {
   CT_S18_KB_TOOL,
   ctS18RagAndToolSameTurn,
@@ -490,6 +497,72 @@ describe("ResultTimeline", () => {
     expect(screen.getByText("mcp_product_list")).toBeDefined();
     // final assistant 본문은 그대로 표시.
     expect(screen.getByText(/현재 진열되어/)).toBeDefined();
+  });
+
+  describe("AI 응답 행의 🔧 도구 호출 수", () => {
+    const TOOL_CALLS = [
+      { id: "c1", name: "search", arguments: "{}" },
+      { id: "c2", name: "lookup", arguments: "{}" },
+    ];
+
+    function renderConversation(items: ConversationItem[]) {
+      return render(
+        <ResultTimeline
+          results={[
+            makeResult({
+              nodeId: "ai-1",
+              nodeLabel: "AI Agent",
+              nodeType: "ai_agent",
+              nodeCategory: "ai",
+              status: "waiting_for_input",
+              outputData: {
+                interactionType: "ai_conversation",
+                conversationConfig: { turnCount: 1, maxTurns: 5 },
+              },
+            }),
+          ]}
+          selectedId="ai-1"
+          onSelect={vi.fn()}
+          conversationMessages={items}
+          selectedConversationItemIndex={null}
+          onSelectConversationItem={vi.fn()}
+          isLiveConversation
+        />,
+      );
+    }
+
+    it("대기 이벤트의 스레드와 저장된 메시지가 같은 수를 보인다", () => {
+      const fromThread = threadTurnsToConversationItems([
+        { source: "ai_user", text: "찾아줘" },
+        { source: "ai_assistant", text: "찾아볼게요", toolCalls: TOOL_CALLS },
+      ] as Parameters<typeof threadTurnsToConversationItems>[0]);
+      const fromMessages = messagesToConversationItems([
+        { role: "user", content: "찾아줘" },
+        { role: "assistant", content: "찾아볼게요", toolCalls: TOOL_CALLS },
+      ]);
+
+      for (const items of [fromThread, fromMessages]) {
+        const { unmount } = renderConversation(items);
+        expect(screen.getByText("찾아볼게요")).toBeDefined();
+        expect(screen.getByText("🔧 2")).toBeDefined();
+        unmount();
+      }
+    });
+
+    it("도구를 부르지 않은 답에는 수를 보이지 않는다", () => {
+      renderConversation([
+        {
+          type: "assistant",
+          content: "안녕하세요",
+          turnIndex: 1,
+          assistantToolCalls: [],
+          metadata: { ragChunks: 3 },
+        },
+      ]);
+
+      expect(screen.getByText("📚 3")).toBeDefined();
+      expect(screen.queryByText(/🔧/)).toBeNull();
+    });
   });
 
   // CLE-EXEC-RUN-DRAWER 「라이프사이클 · 노드 취소」 — cancelled 는 종료 상태라 running 스피너로
