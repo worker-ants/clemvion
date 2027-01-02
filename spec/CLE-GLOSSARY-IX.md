@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-IX"
 title: "용어 사전 — 외부 상호작용과 채널"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "23045b10231d855d8c21d398ddafb21c8b8b93a276d2c84554ffdbc4d7259d58"
+content_hash: "304064e570b6d30dea35b3d28b80834bf4a92551fed62df0622bbce6dc58cd71"
 read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+task: "CLE-T-040MTP"
 source_paths: []
-mirror_sha256: "b7c0d5465e78c13bd88e619e4a92aece17d8ef63433c61d81082a76e8214ef78"
-etag: "sha256-6d04bcb315c051e1c544e4c00cdfdfa5988e229b382d24d6b0835d7114304858"
+mirror_sha256: "f156151d5b61439b652818ae96c3a6639b9f9ffc9f21ce7f5fa661bda202cd46"
+etag: "sha256-a4e91f9d90f39ffa1496320a8e51309105476ac3200447963a41a07d510b1339"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-6d04bcb315c051e1c544e4c00cdfdfa5988e229b382d24d6b0835d7114304858"
 | 대화 기록 항목 | `ConversationTurn` | 대화 스레드에 쌓이는 바뀌지 않는 기록 한 건. AI 대화 턴 하나가 항목 여러 개를 만든다. | turn(이 뜻으로) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
 | 항목 출처 | `ConversationTurnSource` | 대화 기록 항목이 어디서 왔는지 나타내는 값. 화면은 백엔드 값에 화면 전용 값을 더한다. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | source(단독) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
 | 사용자 입력 마커 | `[user-input]` | Presentation 노드를 거친 사용자 텍스트를 LLM 쪽에서 감싸 프롬프트 주입을 막는 표시. 화면에서는 지운다. | 마커(단독) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
-| 출처 접두 | `[from <nodeLabel>]` | LLM 에 보낼 때만 붙이는 노드 출처 표시. | 없음 | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
+| 출처 접두 | `[from <nodeLabel>]` | LLM 에 보내는 메시지 앞에 붙이는 노드 출처 표시. 저장 · 발행하는 메시지 기록에도 남고 대화 화면에서는 뗀다. 스레드 항목의 `text` 에는 없다. | 없음 | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
 | 채팅 채널 | Chat Channel, `config.chatChannel` | Telegram·Slack·Discord 봇을 웹훅 트리거에 연결해 워크플로우를 대화로 돌리는 기능. 새 트리거 유형이 아니라 웹훅 트리거 설정이다. 화면 라벨은 "Chat Channel" 이다. | 챗 채널, chat channel(본문), Chat Channel(본문), 채널(단독) | [채팅 채널](CLE-CHAT/CLE-CHAT-CORE.md) |
 | 채널 프로바이더 | `provider` | 채팅 채널이 붙는 외부 메신저. 만든 뒤 바꿀 수 없다. 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. 채팅 채널 영역 문서는 개요에서 단독 「프로바이더」 를 이 뜻으로 정의하면 그렇게 줄여 쓸 수 있다. | provider(본문 단독) | [채팅 채널](CLE-CHAT/CLE-CHAT-CORE.md) |
 | 채널 어댑터 | `ChatChannelAdapter` | 채널 프로바이더마다 있는 변환·발송 구현. 진입 어댑터·SSE 어댑터와 다르다. | 어댑터(단독), provider 어댑터 | [채팅 채널 어댑터 규약](CLE-CHAT/CLE-CHAT-ADAPTER.md) |

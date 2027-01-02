@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE-FAIL"
 title: "대화 미리보기 — 전송 실패 처리"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW-STORE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW", "CLE-EXEC-PREVIEW-STORE"]
 area: "CLE-EXEC"
-content_hash: "a38f370de6c4df784729f49177beab2dad8e8650bb0892b99955b30c6a4ca0c1"
+content_hash: "793edc87f501160f5490664fe6ab72a04519af6f173c8d9ac7cfdb32dfa24ddf"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-040MTP"
 source_paths: []
-mirror_sha256: "558f45214c5cacb0b934330e11c5a66950e6c678151864e23db66ac896f2a68a"
-etag: "sha256-2ecf8328bbeee2d5505060d8a3a711196a37784f00872fc991b62e25c1f7663e"
+mirror_sha256: "9494c01c4e3d8120fa1c3eb21f1b916ae9e20550ab7ff6ea9a9d66c561aec57a"
+etag: "sha256-95c89a05492a6544c6421981edbd24bcbe7c5f4e37ee1fedbb710181cec3a0eb"
 ---
 ## 개요
 
@@ -55,7 +55,7 @@ etag: "sha256-2ecf8328bbeee2d5505060d8a3a711196a37784f00872fc991b62e25c1f7663e"
 - **다시 띄우는 조건**: 같은 실행이고, 그 Form 노드의 실행 행이 아직 끝나지 않았고, 제출한 뒤 다른 입력 대기가 오지 않았어야 한다. 폴링 응답이 같은 노드 실행 행의 폼을 먼저 다시 띄웠으면 그 폼에 제출한 값을 채운다.
 - **되돌리는 값**: 실행 상태를 입력 대기로, `waitingNodeId` · `waitingFormConfig` · `waitingInteractionType: 'form'` 을 제출하기 전 값으로 되돌린다. 제출한 값과 보낸 항목은 위와 같게 다룬다.
 - **필드별 에러**: 400 `VALIDATION_ERROR` REST 응답의 `details` 에 이 폼의 필드가 있으면 서버가 준 문구를 그 필드 아래에 보인다. 그 필드를 고치면 지운다. WebSocket ack 에는 필드 정보가 없어 토스트만 띄운다.
-- **다시 띄우지 않을 때**: 입력 대기가 아니라는 거절이면 보낸 항목을 남긴다. 응답 대기 표시는 다른 입력 대기가 오지 않았을 때만 끈다. 조건이 맞지 않으면 화면을 바꾸지 않고 토스트만 띄운다. 이때 실행 상세 화면은 다음 조회 응답을 한 번 다시 반영한다([실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령)).
+- **다시 띄우지 않을 때**: 입력 대기가 아니라는 거절이면 보낸 항목을 남긴다. 응답 대기 표시는 다른 입력 대기가 오지 않았을 때만 끈다. 조건이 맞지 않으면 화면을 바꾸지 않고 토스트만 띄운다. 이때 실행 상세 화면은 다음 조회 응답을 한 번 다시 반영하고 에디터는 실행을 바로 한 번 조회한다([실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령)).
 
 ## 구현 위치
 

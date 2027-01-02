@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "77edba5ff6735a4d22d7d719154ca55a8777109422dc26cae56f2867eb898bab"
+content_hash: "7421ade14586ec95bcf6eba6afffd386cf1b9d5a6769aab097ef29b317c68be7"
 read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+task: "CLE-T-040MTP"
 source_paths: []
-mirror_sha256: "0ef5847fdad951bea8c1f48bbac096a16feece4fca91c0157c6da197f9445f73"
-etag: "sha256-79dddaa44aca4d1bce02f47de21a2161b7fccd418389a1fdf2da5c11fda81db5"
+mirror_sha256: "7351c70cee48f06fa0189bebd8031c7aa51535cde6f1cb403899c24281c4fb50"
+etag: "sha256-81dbfc3e664d7e214f82014b43366719b0224acdbe48d3cd81f0f4fcffe50aa7"
 ---
 ## 개요
 
@@ -144,13 +144,14 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 
 - 두 쪽의 차이는 주로 **lean 스레드(`includeToolTurns: false`)** 에서 생긴다. 스레드는 `ai_tool` 과 중간 `ai_assistant` 를 뺄 수 있고 messages 에는 항상 모든 항목이 있다. `includeToolTurns: true` 여도 `render_*` 도구의 결과는 [스레드에 쌓지 않는다](../CLE-IX/CLE-IX-THREAD.md).
 - 빠진 항목은 `mergeOrphanToolItems(threadItems, prev)` 가 채운다. `prev` 는 직전 `ai_message` 가 채워 둔 messages 기반 스냅샷이다.
+- 스레드에는 LLM 호출 기록이 없다. 그래서 `waiting_for_input` 으로 대화를 바꿀 때 `prev` 의 같은 답에서 기록을 옮기고 없으면 이벤트의 `nodeOutput.meta.turnDebug` 로 채운다. `prev` 를 먼저 쓰는 것은 `ai_message` 가 턴마다 기록을 싣고 오기 때문이다.
 - 두 목록의 턴 번호는 다르다. 스레드는 실행 전체의 사용자 메시지로 세고 `prev` 는 노드 실행 하나의 메시지로 센다. 그래서 합치기 전에 `prev` 의 마지막 답과 같은 스레드의 답을 찾아 두 번호의 차이만큼 `prev` 의 번호를 옮긴다.
 - 다른 노드 실행의 항목 표시(`isFromOtherRow`)는 동치를 견줄 때 보지 않는다.
 - 두 함수의 **공통 불변량**: 같은 턴 안 항목의 부분 순서(user → 중간 assistant → tool → 최종 assistant)를 보존한다.
 
 | 함수 | 입력 | 쓰는 곳 |
 | --- | --- | --- |
-| `messagesToConversationItems(messages, opts)` | `ai_message.messages[]`(전체 대화 기록) | `handleAiMessage`(라이브), `parseHistoryMessages`(내역 재구성) |
+| `messagesToConversationItems(messages, opts)` | `ai_message.messages[]`(전체 대화 기록) | `handleAiMessage`(라이브), `parseHistoryMessages`(내역 재구성), `itemsOfWaitingThread`(입력 대기 이벤트의 답에 LLM 호출 기록 채우기) |
 | `threadTurnsToConversationItems(turns, ownRow)` | `conversationThread.turns` 스냅샷과 대기 행의 노드 · 시작 시각 → [표시](#다른-노드-실행의-항목)를 단 항목 | `handleWaitingForInput`(라이브 1차 소스) |
 | `mergeOrphanToolItems(threadItems, prev)` | 스레드 항목과 store 이전 목록 → 합친 항목 | `handleWaitingForInput` 안, REPLACE 직전 |
 | `appendStoredMessages(prev, applied, outputData)` | store 이전 목록, 반영 판정, 저장된 노드 출력 → 새 턴을 뒤에 붙인 항목. 반영 판정은 `appliedConversationFor` 가 store 의 `conversationCoverage` 와 응답의 노드 실행 행을 견줘 만든다(`all` · `newRow` · `after`) | `applyExecutionSnapshot` 의 대기 분기(REST 응답 · `execution.snapshot`) |
