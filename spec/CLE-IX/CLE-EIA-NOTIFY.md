@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY"
 title: "EIA 알림 웹훅"
 type: "feature"
-version: 20
+version: 21
 status: "approved"
 requirements: ["REQ-EIANOTI-001", "REQ-EIANOTI-002", "REQ-EIANOTI-003", "REQ-EIANOTI-004", "REQ-EIANOTI-005", "REQ-EIANOTI-006", "REQ-EIANOTI-007", "REQ-EIANOTI-008", "REQ-EIANOTI-009", "REQ-EIANOTI-010", "REQ-EIANOTI-011", "REQ-EIANOTI-012", "REQ-EIANOTI-013", "REQ-EIANOTI-014", "REQ-EIANOTI-015", "REQ-EIANOTI-016", "REQ-EIANOTI-017", "REQ-EIANOTI-018", "REQ-EIANOTI-019", "REQ-EIANOTI-020", "REQ-EIANOTI-021", "REQ-EIANOTI-022", "REQ-EIANOTI-023", "REQ-EIANOTI-024", "REQ-EIANOTI-025", "REQ-EIANOTI-026", "REQ-EIANOTI-027", "REQ-EIANOTI-028", "REQ-EIANOTI-029", "REQ-EIANOTI-030", "REQ-EIANOTI-031", "REQ-EIANOTI-033", "REQ-EIANOTI-034", "REQ-EIANOTI-035", "REQ-EIANOTI-036", "REQ-EIANOTI-037", "REQ-EIANOTI-038", "REQ-EIANOTI-039", "REQ-EIANOTI-040"]
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "2a75760a920e7002049e79e7914ad9a546f124419b1d8b7fdeeb9dedd49d54f3"
+content_hash: "67e135003a31936e072192fdfb563e40fc2e371973b7350d7ac6e8624b2f659f"
 read_as: "approved_fallback"
-task: "CLE-T-7TDHC7"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/5-system/14-external-interaction-api.md", "spec/data-flow/15-external-interaction.md"]
-mirror_sha256: "f5bd2ae5fa6fa6f90cc9cedb722eda41bd7b7c65a6dfb42314f3833300c7062f"
-etag: "sha256-7dd45c4ca65bb0e5c085baddd30da5cfb4e70d865fdd9706889d771cb8dc77d4"
+mirror_sha256: "730e73d5a7ab8298414d39290e5f0d796718d7e2f9ec4a6037c0b25dda59bfb2"
+etag: "sha256-34d815adee89cf4c080b5bd1d2540db095f1e6c95c374dc3f1885acbe83c3bd3"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/14-external-interaction-api.md` (§3.1, §6, §8.1·§8.2, Rationale R2·R6·R12·R-outbound-flood), `spec/data-flow/15-external-interaction.md` (§1.4 발송 사실) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -100,7 +100,6 @@ REQ-EIANOTI-020(`triggerId` 가 없거나 트리거가 삭제됐을 때 보내�
 ## 미결 사항
 
 - **워크스페이스 알림 웹훅 URL 허용 목록**: [SSRF 방지](CLE-EIA-NOTIFY-SSRF.md#ssrf-방지) 와 요구사항 목록은 워크스페이스 단위 허용·차단 목록을 약속하고(원문 우선순위는 필수) `workspace_settings.notification_url_allow_pattern` 을 이름으로 든다. [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md) 의 워크스페이스 설정 키에는 이 값이 없고 `workspace_settings` 테이블도 없으며, 현재 구현도 없다(분석 단계 확인). 미구현으로 두고 설정 키 이름을 정할지, 요구사항에서 뺄지 결정 필요.
-- **`ai_form_render` 가 외부에서 어떻게 보이는가**: [인터랙션 타입 레지스트리](CLE-IX-TYPES.md#미결-사항) 참조.
 
 ## 구현 위치
 

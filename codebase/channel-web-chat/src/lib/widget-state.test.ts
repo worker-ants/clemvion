@@ -172,6 +172,24 @@ describe("widgetReducer", () => {
     expect(s.error).toBe("410");
   });
 
+  it("ERROR 의 unavailable 은 상태에 남고, 표시하지 않은 ERROR 는 이전 값을 지운다", () => {
+    const off = widgetReducer(initialState, { type: "ERROR", message: "x", unavailable: true });
+    expect(off.phase).toBe("ended");
+    expect(off.unavailable).toBe(true);
+    expect(widgetReducer(off, { type: "ERROR", message: "x" }).unavailable).toBeUndefined();
+  });
+
+  it.each([
+    ["START", { type: "START" } as const],
+    ["RESTORED", { type: "RESTORED", executionId: "e1" } as const],
+    ["NEW_CHAT", { type: "NEW_CHAT" } as const],
+  ])("%s 는 앞 시작의 에러 안내를 지운다", (_name, action) => {
+    const off = widgetReducer(initialState, { type: "ERROR", message: "x", unavailable: true });
+    const s = widgetReducer(off, action);
+    expect(s.error).toBeUndefined();
+    expect(s.unavailable).toBeUndefined();
+  });
+
   it("ERROR(대기 중 pending 상태) → ended + pending 해제 + error", () => {
     // awaiting_user_message + pending 표면에서 에러가 나도 ended 로 전이하며 pending 을 비운다.
     const s = reduce([
@@ -366,7 +384,7 @@ describe("widgetReducer — WAITING threadMessages 병합(mergeMessages, 복원 
   });
 
   it("threadMessages 부재(undefined) WAITING → 기존 messages 불변(타입 레벨 방어 분기)", () => {
-    // WAITING.threadMessages 는 optional 이지만 두 프로덕션 dispatch 호출부(use-eia-session.ts handleEiaEvent·
+    // WAITING.threadMessages 는 optional 이지만 두 프로덕션 dispatch 호출부(use-event-stream.ts handleEiaEvent·
     // seedWaitingFromStatus)는 항상 threadToMessages(...) 배열을 전달한다(undefined 미도달). 따라서 이 분기는
     // 리듀서 타입 계약상의 방어 코드로, 도달 시 표면(pending)만 갱신하고 messages 참조를 재할당하지 않음을 고정한다.
     const local = [user("q1"), bot("a1")];
@@ -949,5 +967,84 @@ describe("widgetReducer — 지난 이벤트", () => {
     const old = widgetReducer(current, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 15 });
     expect(old.unread).toBe(0);
     expect(widgetReducer({ ...current, open: true }, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 30 }).unread).toBe(0);
+  });
+});
+
+describe("widgetReducer — AI 가 띄운 폼 제출(AI_FORM_SENT)", () => {
+  const waiting = (toolCallId: string): WidgetAction => ({
+    type: "WAITING",
+    interaction: {
+      type: "ai_conversation",
+      nodeId: "n1",
+      config: { pendingFormToolCall: { toolCallId, formConfig: { fields: [] } } },
+    },
+  });
+  const run = (...actions: WidgetAction[]) => actions.reduce(widgetReducer, initialState);
+  const failed = (formKey: string): WidgetAction => ({
+    type: "COMMAND_FAILED",
+    command: "submit_form",
+    origin: { formKey },
+  });
+
+  it("보내면 응답을 기다리는 상태가 되고 폼은 남는다", () => {
+    const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" });
+    expect(s.phase).toBe("streaming");
+    expect(s.aiFormSent).toBe("t1");
+    expect(s.pending?.nodeId).toBe("n1");
+  });
+
+  it("입력을 기다리지 않을 때 온 것은 무시한다", () => {
+    const streaming = { ...initialState, phase: "streaming" as const };
+    expect(widgetReducer(streaming, { type: "AI_FORM_SENT", formKey: "t1" })).toBe(streaming);
+  });
+
+  it("실패하면 같은 폼으로 돌아가고 필드 문구를 둔다", () => {
+    const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, {
+      ...failed("t1"),
+      fieldErrors: { email: "x" },
+    } as WidgetAction);
+    expect(s.phase).toBe("awaiting_user_message");
+    expect(s.aiFormSent).toBeUndefined();
+    expect(s.fieldErrors).toEqual({ email: "x" });
+    expect(s.pending?.nodeId).toBe("n1");
+  });
+
+  it("다음 폼을 보낸 뒤 앞 폼의 실패가 늦게 와도 아무것도 바꾸지 않는다", () => {
+    const before = run(
+      waiting("t1"),
+      { type: "AI_FORM_SENT", formKey: "t1" },
+      waiting("t2"),
+      { type: "AI_FORM_SENT", formKey: "t2" },
+    );
+    expect(widgetReducer(before, failed("t1"))).toBe(before);
+  });
+
+  it.each<[string, WidgetAction]>([
+    ["응답이 온 뒤", { type: "AI_MESSAGE", text: "확인했어요" }],
+    ["다음 대기가 온 뒤", waiting("t2")],
+  ])("%s 그 폼의 실패가 늦게 와도 아무것도 바꾸지 않는다", (_label, action) => {
+    const before = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action);
+    expect(widgetReducer(before, failed("t1"))).toBe(before);
+  });
+
+  it.each<[string, WidgetAction]>([
+    ["AI 답", { type: "AI_MESSAGE", text: "확인했어요" }],
+    ["표시물", { type: "DISPLAY_MESSAGE", presentations: [{ type: "chart" }], nodeId: "show", at: 30 }],
+    ["노드 종료(resumed)", { type: "INPUT_TAKEN" }],
+  ])("%s 이 오면 보낸 폼을 지운다", (_label, action) => {
+    const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action);
+    expect(s.pending).toBeNull();
+    expect(s.aiFormSent).toBeUndefined();
+    expect(s.phase).toBe("streaming");
+  });
+
+  it.each<[string, WidgetAction]>([
+    ["새 대기", waiting("t2")],
+    ["종료", { type: "ENDED" }],
+    ["에러", { type: "ERROR", message: "x" }],
+    ["차단", { type: "BLOCKED", reason: "identity_invalid" }],
+    ["새 대화", { type: "NEW_CHAT" }],
+  ])("%s 는 보낸 기록을 지운다", (_label, action) => {
+    expect(run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action).aiFormSent).toBeUndefined();
   });
 });

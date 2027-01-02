@@ -72,6 +72,8 @@ export const WIDGET_STRINGS = deepFreeze({
     "sop.back": "돌아가기",
     // 전역 에러 (대화가 끝나는 에러 — use-widget GENERIC_ERROR_MESSAGE 가 이 값을 state 로 저장, 표시는 t 경유)
     "error.generic": "일시적인 오류로 대화를 진행할 수 없어요. 잠시 후 새 대화로 다시 시도해 주세요.",
+    // 시작 거부 (꺼진 인스턴스 · 비활성 워크플로우에 같은 문구. 어느 쪽인지 알리지 않는다. REQ-WCWIDGET-057)
+    "error.unavailable": "지금은 채팅을 이용할 수 없어요.",
     // 명령 실패 (대화는 이어진다 — 같은 표면에서 다시 보낸다. CLE-WEBCHAT-WIDGET 「명령 실패」)
     "error.commandFailed": "요청을 처리하지 못했어요. 잠시 후 다시 보내 주세요.",
   },
@@ -120,6 +122,7 @@ export const WIDGET_STRINGS = deepFreeze({
     "sop.sendChanges": "Send changes",
     "sop.back": "Back",
     "error.generic": "Something went wrong. Please start a new chat and try again shortly.",
+    "error.unavailable": "Chat isn't available right now.",
     "error.commandFailed": "We couldn't process that. Please try sending it again in a moment.",
   },
 } as const);

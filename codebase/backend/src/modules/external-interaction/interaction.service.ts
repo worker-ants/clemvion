@@ -54,7 +54,10 @@ import {
 } from '../../shared/utils/sanitize-error-message';
 import { NodeComponentRegistry } from '../../nodes/core/node-component.registry';
 import { narrowExternalNodeOutput } from '../../nodes/core/node-output-allowlist';
-import { toExternalNodeOutput } from './external-interaction-type';
+import {
+  toExternalNodeOutput,
+  withPendingFormToolCall,
+} from './external-interaction-type';
 import { stripExternalOnlyFields } from '../../shared/utils/strip-external-only-fields';
 
 const TERMINAL_STATUSES: ReadonlySet<ExecutionStatus> = new Set([
@@ -435,13 +438,16 @@ export class InteractionService {
         // `_retryState` 가 그렇게 나가고 있었다. `NodeHandlerOutput` **공개 키에 결속된**
         // 최상위 키 집합만 남긴다(결속은 컴파일타임 assertion) — 근거·범위는 그 상수의 JSDoc.
         // 같은 함수가 AI 노드의 `config` 도 뺀다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). fanout 도 이 함수를 쓴다.
-        // 외부 대기 표면은 세 값이다. SOP 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합친다.
-        // 카드 · 선택지는 `conversationConfig` 에 남아 `context.nodeOutput` 아래로 나간다(CLE-EIA-INBOUND-STATUS).
-        const out = toExternalNodeOutput(
-          narrowExternalNodeOutput(
-            stripAndRedact(nodeExec.outputData) ?? {},
-            nodeExec.node.type,
-            this.nodeComponents,
+        // 외부 대기 표면은 세 값이다. SOP 확인 카드 대기(`sop_confirmation`)와 AI 가 띄운 폼 대기(`ai_form_render`)는
+        // `ai_conversation` 으로 합친다. 카드 · 선택지 · 폼은 `conversationConfig` 에 실려 `context.nodeOutput` 아래로
+        // 나간다(CLE-EIA-INBOUND-STATUS).
+        const out = withPendingFormToolCall(
+          toExternalNodeOutput(
+            narrowExternalNodeOutput(
+              stripAndRedact(nodeExec.outputData) ?? {},
+              nodeExec.node.type,
+              this.nodeComponents,
+            ),
           ),
         );
         const meta = (out.meta ?? {}) as { interactionType?: string };

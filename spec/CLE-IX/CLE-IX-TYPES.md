@@ -2,19 +2,19 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "1960fc4d5afb2a49fd3d516db03f40946fcd4dda6312ab34bdb5aa666957be23"
+content_hash: "f199e1260f559fec61fdbbb701e33e3112b7b804499b8e5d46ac360066d0f566"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "f0560c53c3efb053c3776396ffd1fe605498606061191ac461b8eba4e9acdb83"
-etag: "sha256-12c1cb411bc702dd1486056a93a4e32701b0122c97094d5182b15faa4598cb9c"
+mirror_sha256: "5c35f75f83d0af6ed54ecb3371015d5c35eaa03d5f89a565309a91bafb6641af"
+etag: "sha256-cfc1b7c682a9bd3a5bcee622e0688da67f6ba5b5b537acc9420b9c20f3ce553b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -56,11 +56,11 @@ etag: "sha256-12c1cb411bc702dd1486056a93a4e32701b0122c97094d5182b15faa4598cb9c"
 
 ### 엔진 다섯 값과 외부 세 값
 
-`WaitingInteractionType` 은 엔진 내부의 다섯 값이다. EIA HTTP 쪽은 계약상 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 에 합쳐 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다([EIA 알림 웹훅](CLE-EIA-NOTIFY.md), [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)). 채팅 채널은 서버 안 소비자라 합치지 않고 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로(상태 조회·SSE·알림 웹훅)에서 실제로 어디서 합치는지와 `ai_form_render` 가 외부에서 어떻게 보이는지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
+`WaitingInteractionType` 은 엔진 내부의 다섯 값이다. EIA HTTP 쪽은 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 에 합쳐 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다([EIA 알림 웹훅](CLE-EIA-NOTIFY.md), [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)). 채팅 채널은 서버 안 소비자라 합치지 않고 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)).
 
 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 확인 카드를 보이고 기다리는 상태다. `ai_form_render` 처럼 `ai_conversation` 의 하위 상태이고 카드는 `conversationConfig.pendingConfirmations` 에 싣는다. 같은 노드의 선택지는 표면을 바꾸지 않고 `conversationConfig.pendingChoices` 에 싣는다. 카드가 없으면 `ai_conversation`, 카드와 함께 있으면 `sop_confirmation` 대기에 실린다([확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)).
 
-외부 세 경로(상태 조회 · SSE · 알림 웹훅)에서는 `external-interaction-type.ts` 의 `toExternalNodeOutput` · `toExternalWaitingEvent` 가 `sop_confirmation` 을 `ai_conversation` 으로 합친다. `ai_form_render` 는 [미결 사항](#미결-사항)대로 아직 합치지 않는다.
+외부 세 경로(상태 조회 · SSE · 알림 웹훅)에서는 `external-interaction-type.ts` 의 `toExternalNodeOutput` · `toExternalWaitingEvent` 가 `ai_form_render` 와 `sop_confirmation` 을 `ai_conversation` 으로 합친다. 그릴 내용은 `nodeOutput.conversationConfig` 에 남는다. 폼은 `pendingFormToolCall`, 카드와 선택지는 `pendingConfirmations` · `pendingChoices` 다. 상태 조회에서는 `context.nodeOutput.conversationConfig` 아래에 있다.
 
 에디터 실행 화면처럼 내부 관점의 문서가 다섯 값을 모두 적지 않아도 외부 세 값과 모순이 아니다. 관점이 다를 뿐이다.
 
@@ -75,7 +75,7 @@ etag: "sha256-12c1cb411bc702dd1486056a93a4e32701b0122c97094d5182b15faa4598cb9c"
 | `form` | 엔진이 `'form'` 으로 발행(Form 노드 핸들러) | (a) `use-execution-events` 의 `handleExecutionResumed` (b) `handleWaitingForInput` 분기 (c) `apply-execution-snapshot.ts` 의 reconcile·대기 hydration·`syncStoredConversation` (d) `use-result-detail-waiting.ts` `deriveFlags` 의 `isWaitingForm`(에디터 drawer 와 실행 상세 페이지가 함께 위임) (e) `result-detail.tsx` formPreview |
 | `buttons` | 엔진이 `'buttons'` 로 발행(버튼 있는 Presentation 노드, `ButtonInteractionService` 로 위임) | (a)~(d) 같음(`deriveFlags` 의 `isWaitingButtons`) + `pauseForButtons` |
 | `ai_conversation` | AI Agent 핸들러 멀티턴 대기 → `AiTurnOrchestrator.emitAiWaitingForInput`(`interactionType` meta). SOP 에이전트 핸들러의 입력 대기도 같은 값이고 선택지가 있으면 `conversationConfig.pendingChoices` 를 함께 싣는다 | (a)~(d) 같음(`deriveFlags` 의 `isWaitingConversation`) + (e) 같음 + `pauseForConversation` + 대화 타임라인 hydration + `pendingChoices` 가 있으면 선택지 버튼 |
-| `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로(저장 출력에서 폼을 복원하는 경로는 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)) + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
+| `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로(저장 출력에서 폼을 복원하는 경로는 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)) + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 웹채팅은 외부 경로에서 `ai_conversation` 대기로 받아 `ai-form.ts` 가 `pendingFormToolCall` 을 읽고 `dynamic-form.tsx` 가 폼을 그린다. 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
 | `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 라이브 대화 미리보기의 마지막 응답 아래 확인 카드(확정 · 취소 · 수정 버튼. 응답하면 카드를 내리고 누른 버튼 이름을 사용자 메시지로 남긴다) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 웹채팅은 외부 경로에서 `ai_conversation` 대기로 받아 `sop-prompts.ts` 가 `pendingConfirmations` · `pendingChoices` 를 읽고 `sop-card.tsx` 가 카드와 선택지를 그린다. 카드 표현의 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 
 가드가 덮는 범위:
@@ -159,11 +159,6 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 
 값의 의미와 포트 대응은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)·[정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)·[SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#종료-사유-도메인), 출력 구조는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다. 패키지에는 값 영역만 있다.
 
-## 미결 사항
-
-- **`ai_form_render` 가 외부 경로에서 어떻게 보이는가**: 원문은 네 값 → 세 값 합침을 채팅 채널 디스패처와 EIA 응답 DTO(`execution-status-response.dto.ts`) 계층의 책임이라 적었다. 채팅 채널 쪽은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 에 맞춰 값을 합치지 않고 그대로 받는 서버 안 소비자로 바로잡았다. 현재 구현도 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로는 계약과 구현이 어긋난다. [EIA 알림 웹훅](CLE-EIA-NOTIFY.md) 과 [EIA 수신 API와 SSE](CLE-EIA-INBOUND.md) 는 계약상 외부 `interactionType` 을 세 값으로 적는다. 현재 구현은 경로마다 다르다(코드 확인). (1) 상태 조회(`interaction.service.ts` 의 `getStatus`)는 `ai_form_render` 를 `ai_conversation` 으로 합치지 않고 `null` 로 바꿔 `currentNode.interactionType` 과 `context` 가 `null` 이 된다. (2) SSE 어댑터(`sse-adapter.service.ts`)와 알림 발송(`notification-fanout.service.ts`)은 `toExternalWaitingEvent` 로 `sop_confirmation` 만 `ai_conversation` 으로 합친 사본을 내보낸다. `ai_form_render` 는 바꾸지 않으므로 `interactionType: 'ai_form_render'` 가 그대로 나간다. `external-interaction` 모듈의 합치는 코드(`external-interaction-type.ts`)는 `sop_confirmation` 만 다룬다. `ai_form_render` 를 합치는 코드는 없다. 외부 경로마다 `ai_form_render` 를 `ai_conversation` 으로 합칠지, 네 값을 외부 계약으로 올릴지 결정 필요.
-- **`sop_confirmation` 은 이 결정을 기다리지 않는다**: 웹채팅이 확인 카드를 받아야 하므로 외부 세 경로 모두에서 `ai_conversation` 으로 합치고 카드와 선택지를 `nodeOutput.conversationConfig` 의 `pendingConfirmations` · `pendingChoices` 로 싣는다([확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답)). 상태 조회에서는 그 위치가 `context.nodeOutput.conversationConfig.pendingConfirmations` · `pendingChoices` 다. 합치는 코드는 `external-interaction-type.ts` 에 있다. 지금은 `sop_confirmation` 만 합친다. `ai_form_render` 도 같은 자리에서 합칠 수 있다.
-
 ## 구현 위치
 
 - `codebase/frontend/src/lib/__tests__/interaction-type-exhaustiveness.test.ts` (AST 가드)
@@ -172,11 +167,12 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 - `codebase/frontend/src/lib/utils/exhaustive.ts` (`assertNever`)
 - `codebase/frontend/src/lib/conversation/sop-prompts.ts`, `codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx` (`sop_confirmation` 의 확인 카드와 `pendingChoices` 선택지 버튼, (e))
 - `codebase/channel-web-chat/src/lib/sop-prompts.ts` (웹채팅이 `ai_conversation` 맥락의 `pendingConfirmations` · `pendingChoices` 를 읽는다), `codebase/channel-web-chat/src/widget/components/sop-card.tsx` (읽은 카드와 선택지를 그린다)
+- `codebase/channel-web-chat/src/lib/ai-form.ts` (웹채팅이 `pendingFormToolCall` 을 읽는다), `codebase/channel-web-chat/src/widget/components/dynamic-form.tsx` (읽은 폼을 그린다)
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`WaitingInteractionType`)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts`, `button-interaction.service.ts`
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts`, `park-entry-dispatch.ts`, `waiting-surface-guard.ts`
 - `codebase/backend/src/modules/execution-engine/ai-conversation-helpers.ts` (`aiWaitingInteractionTypeOf`)
-- `codebase/backend/src/modules/external-interaction/external-interaction-type.ts` (외부 경로의 `sop_confirmation` 합치기), `interaction-block.ts` (`EXPECTED_COMMANDS` 의 대기 표면별 권장 명령)
+- `codebase/backend/src/modules/external-interaction/external-interaction-type.ts` (외부 경로의 `ai_form_render` · `sop_confirmation` 합치기), `interaction-block.ts` (`EXPECTED_COMMANDS` 의 대기 표면별 권장 명령)
 - `codebase/backend/src/modules/chat-channel/types.ts`, `chat-channel.dispatcher.ts`, `providers/*/*-message.renderer.ts` (채팅 채널의 대기 표면 소비)
 - `codebase/backend/src/shared/conversation-thread/conversation-thread.types.ts` (`PRESENTATION_TYPES`)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/render-tool-provider.ts` (`SCHEMA_BY_TYPE`)
@@ -213,6 +209,17 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 
 - 카드 응답은 메시지와 다른 명령(`submit_form`)이라 프런트엔드와 채팅 채널이 카드를 알아볼 값이 필요하다.
 - 합치면 허용 명령 집합 · 재개 registry · 외부 세 값을 고치지 않는다. 카드를 기다리는 동안에도 메시지를 받는다.
-- 외부 세 경로의 `context` 에 `pendingConfirmations` · `pendingChoices` 를 더하는 것은 EIA 계약에 필드를 더하는 예외다. [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)는 EIA 핵심 표면을 바꾸지 않는다고 정했지만 두 필드가 없으면 웹채팅이 카드와 선택지를 그릴 수 없다. 이 결정은 미결 「`ai_form_render` 가 외부 경로에서 어떻게 보이는가」를 `sop_confirmation` 에 한해 먼저 정한다. `ai_form_render` 는 미결로 남는다.
+- 외부 세 경로의 `context` 에 `pendingConfirmations` · `pendingChoices` 를 더하는 것은 EIA 계약에 필드를 더하는 예외다. [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)는 EIA 핵심 표면을 바꾸지 않는다고 정했지만 두 필드가 없으면 웹채팅이 카드와 선택지를 그릴 수 없다.
 - 기각: `form` 표면을 쓰는 안. `form` 은 `form_submitted` 만 받아 카드 대기 중 메시지를 거부하고 재개 처리기가 Form 노드 경로로 간다.
 - 기각: `ai_form_render` 를 그대로 쓰는 안. 활성 폼 판정(`pendingFormToolCall`)과 폼 스키마 렌더에 카드가 섞인다.
+
+### 외부 경로에서는 `ai_form_render` 도 `ai_conversation` 으로 합친다
+
+결정일: 2027-01-02 (NERV Task `CLE-T-XVDRT1`)
+
+EIA 문서는 외부 `interactionType` 을 세 값으로 정했지만 구현이 경로마다 달랐다. SSE 와 알림 웹훅은 `ai_form_render` 를 그대로 보냈고 상태 조회는 `null` 로 바꿔 대기 내용도 비웠다. 그래서 웹채팅이 새로 고침 뒤에 폼을 되살릴 수 없었다. 세 경로 모두 `sop_confirmation` 과 같은 방식으로 합친다.
+
+- 클라이언트는 `pendingFormToolCall` 이 있는지로 폼을 알아본다. 상태 조회도 이벤트와 같은 자리에 싣는다.
+- 에디터 WebSocket 과 채팅 채널은 그대로 다섯 값을 받는다.
+- 기각: 네 값을 외부 계약으로 올리는 안. 모르는 값을 처리하지 않는 기존 연동이 이 대기에서 글 입력도 받지 못하고, 하위 상태가 늘 때마다 외부 계약이 바뀐다.
+- 영향: `ai_form_render` 라는 값을 직접 읽던 연동은 `pendingFormToolCall` 로 바꿔야 한다.

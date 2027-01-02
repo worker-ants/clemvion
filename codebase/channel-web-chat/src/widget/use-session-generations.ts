@@ -1,4 +1,4 @@
-// 세션 staleness 세대 축 — `useWidget()` 에서 분리한 1차 slice. 나머지 세션 로직은 `useEiaSession` 으로
+// 세션 staleness 세대 축 — `useWidget()` 에서 분리한 1차 slice. 나머지 세션 로직은 `useEiaSession` 과 그 하위 훅으로
 // 옮겼다(CLE-T-9FTSZW). 쓰는 쪽은 그 훅 하나다.
 //
 // **왜 이 묶음인가**: 이 파일군의 반복 결함은 규모가 아니라 **boot/world/unmount staleness 축의
@@ -150,7 +150,7 @@ export function useSessionGenerations(): SessionGenerations {
    * 라는 **세 호출부 공통의 무조건 기본 가드**로 옮겨가 비대칭 자체를 구조적으로 없앴다 — 그 함수 JSDoc 참조.)
    *
    * 곁들여 `applyConfig` 는 `gen`(world 단독)을 **스코프에 두지 않는다** — 그래서 거기서
-   * `isStale(gen)` 은 컴파일되지 않는다. **단 이건 좁은 보호다**: `use-eia-session.ts` 의 다른 함수에서 관용구를
+   * `isStale(gen)` 은 컴파일되지 않는다. **단 이건 좁은 보호다**: 다른 세션 훅에서 관용구를
    * 복사해 오는 가장 흔한 실수만 막을 뿐, `isStale(attempt.world)` 처럼 **일부러 축을 빼면 통과한다**
    * (실측 확인 — `isStale(worldGen.current)` 는 자기 자신과 비교해 **항상 false 인 무력 가드**가
    * 되는데도 컴파일된다). 타입 검사가 축 누락 일반을 막아주지는 **않는다**

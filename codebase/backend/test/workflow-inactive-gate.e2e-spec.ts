@@ -58,6 +58,15 @@ describe('꺼진 워크플로우의 실행 관문 (e2e)', () => {
     expect(res.body.data.isActive).toBe(isActive);
   }
 
+  /** 트리거 단건 응답이 싣는 연결 워크플로우의 활성 여부. 웹채팅 콘솔이 이 값으로 배지를 보인다. */
+  async function workflowActiveInTrigger(triggerId: string): Promise<unknown> {
+    const res = await request(BASE_URL)
+      .get(`/api/triggers/${triggerId}`)
+      .set(auth());
+    expect(res.status).toBe(200);
+    return res.body.data.workflow.isActive;
+  }
+
   async function executionCount(workflowId: string): Promise<number> {
     const res = await db.query<{ n: string }>(
       'SELECT count(*)::text AS n FROM execution WHERE workflow_id = $1',
@@ -116,6 +125,8 @@ describe('꺼진 워크플로우의 실행 관문 (e2e)', () => {
         isActive: true,
       });
     expect(created.status).toBe(201);
+    const triggerId = created.body.data.id as string;
+    expect(await workflowActiveInTrigger(triggerId)).toBe(false);
 
     const res = await request(BASE_URL)
       .post(`/api/hooks/${endpointPath}`)
@@ -126,6 +137,7 @@ describe('꺼진 워크플로우의 실행 관문 (e2e)', () => {
     expect(await executionCount(workflowId)).toBe(0);
 
     await setWorkflowActive(workflowId, true);
+    expect(await workflowActiveInTrigger(triggerId)).toBe(true);
     const ok = await request(BASE_URL)
       .post(`/api/hooks/${endpointPath}`)
       .set('x-forwarded-for', nextE2eClientIp())

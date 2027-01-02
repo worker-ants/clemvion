@@ -43,6 +43,10 @@ import { IdentityVerificationCard } from "@/components/web-chat/identity-verific
 import { CreateWebChatDialog } from "@/components/web-chat/create-web-chat-dialog";
 import { WebChatRenameDialog } from "@/components/web-chat/web-chat-rename-dialog";
 import {
+  WorkflowInactiveBadge,
+  WorkflowInactiveNotice,
+} from "@/components/web-chat/workflow-inactive";
+import {
   TriggerDeleteDialog,
   type TriggerDeleteTarget,
 } from "@/components/triggers/trigger-delete-dialog";
@@ -125,6 +129,7 @@ export default function WebChatPage() {
                       {t("webChat.list.inactive")}
                     </Badge>
                   )}
+                  <WorkflowInactiveBadge instance={inst} />
                 </span>
                 <span className="text-xs text-[hsl(var(--muted-foreground))]">
                   {t("webChat.list.workflowLabel")}: {inst.workflowName}
@@ -235,6 +240,7 @@ function WebChatDetail({
               ? t("webChat.manage.active")
               : t("webChat.manage.inactive")}
           </Badge>
+          <WorkflowInactiveBadge instance={instance} />
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -291,6 +297,8 @@ function WebChatDetail({
           </RoleGate>
         </div>
       </div>
+
+      <WorkflowInactiveNotice instance={instance} />
 
       {needsOnboarding && (
         <div className="rounded-md border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.4] px-4 py-3 text-sm text-[hsl(var(--muted-foreground))]">

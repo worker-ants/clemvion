@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "6191b85f515cafba5def03a272800c0c04e449e3e3668899da9711b962945711"
+content_hash: "e10b265d507f72421d9e83bc83480994e301849b1d0a6a22e972ce85da4a7ef3"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "3ea2cd65dce2176e42834b93d0bd2d2d5bc772c0eb7b2117c1e9098656025a68"
-etag: "sha256-523b6f6a02ee423c81ab55782416a0734a0f858c50f957579cc1600837002b11"
+mirror_sha256: "670e47bcdfdca12daaa4fad3c5c2bc7c34e19e9317cfe7331356d2ee746bc7c4"
+etag: "sha256-bf3c9195c86d209fd3a8d3f8fc6b96a8a597655b3a3d6eca93801637c3cdf09e"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -75,7 +75,7 @@ flowchart TB
 | 표시 메시지(버튼 없이 넘어가는 Presentation 노드) | SSE 표시 메시지 이벤트(`execution.message`, + `presentations[]`). 표시 전용 Presentation 노드가 버튼 없이 자동으로 완료할 때 나온다. AI 가 만든 텍스트가 아니라 노드가 그린 정적 표시물이며 노드 출력 형태(`{config, output}`)로 온다. 렌더 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md), [External Interaction API](../CLE-IX/CLE-EIA.md) (도입 결정) |
 | 입력 대기 진입 | SSE `execution.waiting_for_input`. EIA 밖으로 나가는 `interactionType` 은 `form`·`buttons`·`ai_conversation` 세 값이다. `render_form` 블로킹과 SOP 노드의 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합쳐 나간다 | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드), [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
 | 입력 접수 | SSE `execution.user_message`(받은 고객 메시지를 `message` 로 싣는다) · `execution.resumed`. 처리 규칙은 [웹채팅 위젯 — 대화 상태](CLE-WEBCHAT-WIDGET-STATE.md#위젯-대화-상태) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
-| AI 폼 렌더(`render_form` 블로킹) | `ai_conversation` 페이로드의 `conversationConfig.pendingFormToolCall.formConfig` 를 그리고 `submit_form` 으로 제출한다. 위젯은 `ai_conversation` 과 같은 경로로 처리한다. 내부 대기 표면 `ai_form_render` 와의 매핑은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
+| AI 폼 렌더(`render_form` 블로킹) | `ai_conversation` 대기의 `conversationConfig.pendingFormToolCall.formConfig` 를 그리고 `submit_form` 으로 제출한다. 상태 조회로 되살릴 때도 같은 자리에서 읽는다. 화면 규칙은 [AI 폼](CLE-WEBCHAT-WIDGET-SCREEN.md#ai-폼), 내부 대기 표면 `ai_form_render` 를 합치는 규칙은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값) | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
 | SOP 확인 카드 · 선택지 | `ai_conversation` 페이로드의 `conversationConfig.pendingConfirmations` 를 카드로 그리고 `submit_form` 으로 응답한다. `conversationConfig.pendingChoices` 는 문구 버튼으로 그리고 누르면 그 문구를 `submit_message` 로 보낸다. 아래 [SOP 확인 카드와 선택지](#sop-확인-카드와-선택지) | [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 | 사용자 메시지 | `POST .../interact { command: "submit_message" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | 버튼 탭 | `POST .../interact { command: "click_button" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
@@ -158,7 +158,7 @@ Clemvion 은 SaaS 와 셀프호스팅을 함께 한다. 그래서 이 문서의 
 
 ## 사용 모드
 
-같은 SDK 라도 EIA 호출 코드가 어디서 도는지(요청 `Origin`)에 따라 사용 모드(Hosted iframe, BYO-UI)가 나뉜다. 모드에 따라 CORS 설계가 달라진다. 원문은 두 모드를 M1·M2 로 불렀다.
+같은 SDK 라도 EIA 호출 코드가 어디서 도는지(요청 `Origin`)에 따라 사용 모드(Hosted iframe, BYO-UI)가 나뉜다. 모드에 따라 CORS 설계가 달라진다.
 
 | 모드 | 설명 | API 호출 Origin | 격리 책임 |
 |---|---|---|---|
@@ -179,7 +179,7 @@ Hosted iframe 모드는 위젯 배포 주소 하나(항상 허용)만 쓰고 BYO
 
 개발자는 위젯 대신 EIA 클라이언트로 완전한 맞춤 채팅 UI 를 만들고 자기 도메인에서 서빙한다. 호출 Origin 이 고객 도메인이므로 워크스페이스 단위 동적 CORS 가 필요하다. UI 와 격리 책임은 개발자에게 있다. 인증·토큰(실행 단위)·EIA 표면은 Hosted iframe 모드와 같다. v1 의 주력은 Hosted iframe 모드다.
 
-이 모드의 클라이언트를 어느 패키지가 제공하는지는 정의가 갈린다. 원문 한쪽은 웹채팅 SDK 가 headless client 를 노출해 이 모드를 가능하게 한다고 하고 다른 쪽은 EIA 클라이언트 SDK(`@workflow/sdk`)를 직접 쓰는 경로로 이미 충족된다고 한다. [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조.
+이 모드의 클라이언트를 어느 패키지가 제공하는지는 정하지 않았다. 웹채팅 SDK 가 headless client 를 노출하는 정의와 EIA 클라이언트 SDK(`@workflow/sdk`)를 직접 쓰는 것으로 충분하다는 정의가 함께 있다. [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조.
 
 ## 구현 위치
 
@@ -196,7 +196,7 @@ iframe 은 CSS·JS·전역 변수·storage·쿠키를 완전히 나누고 토큰
 
 위젯은 외부 브라우저에서 순수 HTTP 로만 EIA 를 부르는 클라이언트다. EIA 사용 시나리오 가운데 "외부 SaaS 가 내장 채팅 위젯 호스팅(인바운드 전용)" 이 이 경우다. 서버 쪽 어댑터로 내부 호출을 쓰는 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)과 대칭이다. 백엔드 변경은 CORS 와 남용 방어([웹채팅 보안](CLE-WEBCHAT-SECURITY.md))로 줄이고 EIA 핵심 표면(웹훅·REST·SSE·토큰)은 바꾸지 않는다. EIA 의 단일 이벤트 출구와 중간 계층에 새 listener 를 붙이지 않는다.
 
-고객 식별과 SOP 확인 카드도 이 원칙 안에 둔다. 고객 식별은 웹훅 수신 단계의 서명 검증과 트리거 API 의 시크릿 교체 엔드포인트만 더한다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)). SOP 확인 카드 · 선택지는 기존 `ai_conversation` 대기 페이로드의 `conversationConfig` 에 필드를 더할 뿐 외부 표면 값을 늘리지 않는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
+고객 식별과 SOP 확인 카드도 이 원칙 안에 둔다. 고객 식별은 웹훅 수신 단계의 서명 검증과 트리거 API 의 시크릿 교체 엔드포인트만 더한다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)). SOP 확인 카드 · 선택지와 AI 폼은 기존 `ai_conversation` 대기 페이로드의 `conversationConfig` 에 필드를 더할 뿐 외부 표면 값을 늘리지 않는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
 
 ### 응답한 카드의 버튼은 다음 대기 표면까지 끈다 (시간 제한 기각)
 

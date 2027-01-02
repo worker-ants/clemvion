@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET"
 title: "웹채팅 위젯"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
-requirements: ["REQ-WCWIDGET-001", "REQ-WCWIDGET-002", "REQ-WCWIDGET-003", "REQ-WCWIDGET-004", "REQ-WCWIDGET-005", "REQ-WCWIDGET-006", "REQ-WCWIDGET-007", "REQ-WCWIDGET-008", "REQ-WCWIDGET-009", "REQ-WCWIDGET-010", "REQ-WCWIDGET-011", "REQ-WCWIDGET-012", "REQ-WCWIDGET-013", "REQ-WCWIDGET-014", "REQ-WCWIDGET-015", "REQ-WCWIDGET-016", "REQ-WCWIDGET-017", "REQ-WCWIDGET-018", "REQ-WCWIDGET-019", "REQ-WCWIDGET-020", "REQ-WCWIDGET-021", "REQ-WCWIDGET-022", "REQ-WCWIDGET-023", "REQ-WCWIDGET-024", "REQ-WCWIDGET-025", "REQ-WCWIDGET-026", "REQ-WCWIDGET-027", "REQ-WCWIDGET-028", "REQ-WCWIDGET-029", "REQ-WCWIDGET-030", "REQ-WCWIDGET-031", "REQ-WCWIDGET-032", "REQ-WCWIDGET-033", "REQ-WCWIDGET-034", "REQ-WCWIDGET-035", "REQ-WCWIDGET-036", "REQ-WCWIDGET-037", "REQ-WCWIDGET-038", "REQ-WCWIDGET-039", "REQ-WCWIDGET-040", "REQ-WCWIDGET-041", "REQ-WCWIDGET-042", "REQ-WCWIDGET-043", "REQ-WCWIDGET-044", "REQ-WCWIDGET-045", "REQ-WCWIDGET-046", "REQ-WCWIDGET-047", "REQ-WCWIDGET-048", "REQ-WCWIDGET-049", "REQ-WCWIDGET-050", "REQ-WCWIDGET-051", "REQ-WCWIDGET-052", "REQ-WCWIDGET-053", "REQ-WCWIDGET-054", "REQ-WCWIDGET-055", "REQ-WCWIDGET-056"]
+requirements: ["REQ-WCWIDGET-001", "REQ-WCWIDGET-002", "REQ-WCWIDGET-003", "REQ-WCWIDGET-004", "REQ-WCWIDGET-005", "REQ-WCWIDGET-006", "REQ-WCWIDGET-007", "REQ-WCWIDGET-008", "REQ-WCWIDGET-009", "REQ-WCWIDGET-010", "REQ-WCWIDGET-011", "REQ-WCWIDGET-012", "REQ-WCWIDGET-013", "REQ-WCWIDGET-014", "REQ-WCWIDGET-015", "REQ-WCWIDGET-016", "REQ-WCWIDGET-017", "REQ-WCWIDGET-018", "REQ-WCWIDGET-019", "REQ-WCWIDGET-020", "REQ-WCWIDGET-021", "REQ-WCWIDGET-022", "REQ-WCWIDGET-023", "REQ-WCWIDGET-024", "REQ-WCWIDGET-025", "REQ-WCWIDGET-026", "REQ-WCWIDGET-027", "REQ-WCWIDGET-028", "REQ-WCWIDGET-029", "REQ-WCWIDGET-030", "REQ-WCWIDGET-031", "REQ-WCWIDGET-032", "REQ-WCWIDGET-033", "REQ-WCWIDGET-034", "REQ-WCWIDGET-035", "REQ-WCWIDGET-036", "REQ-WCWIDGET-037", "REQ-WCWIDGET-038", "REQ-WCWIDGET-039", "REQ-WCWIDGET-040", "REQ-WCWIDGET-041", "REQ-WCWIDGET-042", "REQ-WCWIDGET-043", "REQ-WCWIDGET-044", "REQ-WCWIDGET-045", "REQ-WCWIDGET-046", "REQ-WCWIDGET-047", "REQ-WCWIDGET-048", "REQ-WCWIDGET-049", "REQ-WCWIDGET-050", "REQ-WCWIDGET-051", "REQ-WCWIDGET-052", "REQ-WCWIDGET-053", "REQ-WCWIDGET-054", "REQ-WCWIDGET-055", "REQ-WCWIDGET-056", "REQ-WCWIDGET-057", "REQ-WCWIDGET-058"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "5d6bcc723c07f8f4a77a8c091e9447ce2c20162835245a4f2c9d2bee893284b0"
+content_hash: "091785749bc614ed5a1239804cb1bc830d77bc2a9ee306f51d3b64a1c6d445aa"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/7-channel-web-chat/1-widget-app.md"]
-mirror_sha256: "025b4767460be340de1ec31645c363c67125bd687eac2b5d9b6f89446aa1ed98"
-etag: "sha256-791cb9712f8fd289a7fd2674dc49afd7b770d0a9fdf40a02d7045954fa598ef8"
+mirror_sha256: "3c50ebfcec9dae6279cb90e09cfb1b253b9c4dafec320126ec457fe3ffeab118"
+etag: "sha256-9ef19b02d8f86693f777532387baf93bf894d065243cc4a5785e734dc971ce6f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/1-widget-app.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -70,7 +70,7 @@ etag: "sha256-791cb9712f8fd289a7fd2674dc49afd7b770d0a9fdf40a02d7045954fa598ef8"
 - REQ-WCWIDGET-042 WHEN 패널을 그리면 THE SYSTEM SHALL 첨부와 이모지 기능을 비활성화하거나 숨긴다.
 - REQ-WCWIDGET-043 WHEN 호스트가 `hide` 를 보내면 THE SYSTEM SHALL 런처와 패널을 모두 그리지 않고 대화와 SSE 는 유지한다.
 - REQ-WCWIDGET-044 IF 숨김 상태에서 `open` 이 오면 THE SYSTEM SHALL 패널을 보이지 않는다.
-- REQ-WCWIDGET-045 IF 임베드 검증으로 `blocked` 가 되면 THE SYSTEM SHALL 호스트 `show` 로도 풀리지 않는 차단 상태를 유지한다.
+- REQ-WCWIDGET-045 IF 임베드 검증이나 고객 식별(`identity_required` · `identity_invalid`) 때문에 `blocked` 가 되면 THE SYSTEM SHALL 호스트 `show` 로도 풀리지 않는 차단 상태를 유지하고 임베드 불허는 `wc:boot` 재전송 때 다시 판정하며 고객 식별 차단은 `shutdown` 뒤 새 `boot` 로만 푼다.
 - REQ-WCWIDGET-046 WHEN 호스트가 `updateProfile` 을 보내면 THE SYSTEM SHALL 부팅 `profile` 에 얕게 합쳐 다음 실행 시작의 웹훅 페이로드에 반영한다.
 - REQ-WCWIDGET-047 IF 진행 중인 실행이 있을 때 `updateProfile` 이 오면 THE SYSTEM SHALL 이미 보낸 `profile` 을 소급해 바꾸지 않는다.
 - REQ-WCWIDGET-048 WHEN 위젯이 부팅되면 THE SYSTEM SHALL `locale` 을 명시값 → `navigator.language` → `ko` 순서로 한 번 정해 위젯 전체에 고정한다.
@@ -82,11 +82,13 @@ etag: "sha256-791cb9712f8fd289a7fd2674dc49afd7b770d0a9fdf40a02d7045954fa598ef8"
 - REQ-WCWIDGET-054 IF `submit_message` 가 실패하고 그 사이 SSE 로 그 메시지의 입력 접수 이벤트나 새 응답 · 대기 표면이 오지 않았으면 THE SYSTEM SHALL 낙관적으로 그린 사용자 말풍선을 거두고 보낸 글을 입력창에 되돌려 `awaiting_user_message` 로 돌아간다.
 - REQ-WCWIDGET-055 IF 명령이 `409` 로 거부되면 THE SYSTEM SHALL 상태 조회 스냅샷으로 현재 표면을 다시 맞추고 스냅샷이 종료 상태면 종료로 확정한다.
 - REQ-WCWIDGET-056 WHEN 다음 명령을 보내거나 새 대기 표면을 받으면 THE SYSTEM SHALL 명령 실패 안내를 지운다.
+- REQ-WCWIDGET-057 IF 시작 요청이 `410 TRIGGER_INACTIVE` 나 `410 WORKFLOW_INACTIVE` 로 거부되면 THE SYSTEM SHALL `[ended]` 로 바꾸고 두 코드에 같은 이용 불가 안내(catalog `error.unavailable`)를 보인다.
+- REQ-WCWIDGET-058 WHEN `ai_conversation` 대기에 `conversationConfig.pendingFormToolCall` 이 있으면 THE SYSTEM SHALL 그 폼을 그리고 `submit_form` 으로 제출하며 글 입력도 열어 둔다.
 
 ## 하위 문서
 
-- [웹채팅 위젯 — 화면과 문구 다국어](CLE-WEBCHAT-WIDGET-SCREEN.md): 런처 · 패널 · 표시물 렌더 · 입력창과 위젯 고유 문구 다국어. 요구사항 REQ-WCWIDGET-004 ~ 006, 032 ~ 040, 042, 048 ~ 051.
-- [웹채팅 위젯 — 대화 상태](CLE-WEBCHAT-WIDGET-STATE.md): 상태 전이, 즉시 시작, 종료 · 새 대화, 복원, 명령 실패, SSE 재연결, 가시성 · profile · 차단. 요구사항 REQ-WCWIDGET-007 ~ 031, 041, 043 ~ 047, 052 ~ 056.
+- [웹채팅 위젯 — 화면과 문구 다국어](CLE-WEBCHAT-WIDGET-SCREEN.md): 런처 · 패널 · 표시물 렌더 · 입력창과 위젯 고유 문구 다국어. 요구사항 REQ-WCWIDGET-004 ~ 006, 032 ~ 040, 042, 048 ~ 051, 058.
+- [웹채팅 위젯 — 대화 상태](CLE-WEBCHAT-WIDGET-STATE.md): 상태 전이, 즉시 시작, 종료 · 새 대화, 복원, 명령 실패, SSE 재연결, 가시성 · profile · 차단. 요구사항 REQ-WCWIDGET-007 ~ 031, 041, 043 ~ 047, 052 ~ 056. REQ-WCWIDGET-057 은 이 문서에 있고 동작은 [시작 요청이 실패할 때](#시작-요청이-실패할-때)에 적는다.
 
 대화 상태 문서가 다른 문서 요구사항을 따르거나 그 예외가 되는 곳은 다음과 같다. 하위 문서 본문에는 번호 대신 요구사항 절 링크를 둔다.
 
@@ -121,11 +123,24 @@ etag: "sha256-791cb9712f8fd289a7fd2674dc49afd7b770d0a9fdf40a02d7045954fa598ef8"
 
 → [웹채팅 위젯 — 대화 상태](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)
 
+## 시작 요청이 실패할 때
+
+시작 요청(`POST /api/hooks/:path`)이 실패하면 위젯은 `booting` 에서 `[ended]` 로 바꾸고 안내와 "새 대화 시작" 을 보인다. 다시 누르면 새로 시작한다. 자동으로 다시 시작하지 않는다.
+
+| 응답 | 안내 |
+|---|---|
+| `410 TRIGGER_INACTIVE`(웹채팅 인스턴스가 비활성이다, [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)) | 이용 불가 안내(`error.unavailable`, "지금은 채팅을 이용할 수 없어요.") |
+| `410 WORKFLOW_INACTIVE`(연결 워크플로우가 비활성이다, [워크플로우 활성 관문](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)) | 위와 같은 문구 |
+| `401 WEBCHAT_IDENTITY_INVALID` | `[ended]` 가 아니라 `blocked` 로 바꾼다([부팅과 차단](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)) |
+| 그 밖(`429` · `413` · 5xx · 네트워크 에러) | 일반 안내(`error.generic`, [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)) |
+
+- 어느 쪽이 비활성인지는 화면에 적지 않는다. 운영자는 [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)에서 확인한다.
+- 임베드 설정 조회는 활성 여부를 보지 않는다. 그래서 비활성 인스턴스의 위젯도 런처를 그리고 패널을 열었을 때 안내를 보인다.
+
 ## 미결 사항
 
 - **새 대화의 명령 순서와 종료 이벤트 경합**: [웹채팅 SDK](CLE-WEBCHAT-SDK.md)는 새 대화 순서를 `cancel` → 스트림 닫기 → 위젯 세션 비우기 → 시작으로 적는다. 이 문서의 대화 종료는 종료 이벤트와 겹치지 않도록 SSE 를 먼저 닫는다. 새 대화 순서대로면 `execution.cancelled` 가 아직 열린 스트림에 도착해 `[ended]` 로 바뀌는 경합이 이론상 가능하다. `cancel` 이 fire-and-forget 이라 경합이 없는지, 순서를 바꿔야 하는지 확인이 필요하다. 실제 경합 여부는 확인되지 않았다.
 - **호스트 `sendMessage` 의 위젯 쪽 처리**: SDK 는 `sendMessage(text)` 를 공개 API 와 `wc:command` 로 노출한다. 이 문서는 `booting`, `buttons`·`form` 표면, `[ended]` 에서 이 명령을 어떻게 처리할지(큐에 담기·버리기·무시) 정하지 않았다. 런처 버블 큐 게이팅을 그대로 적용하는지도 정해지지 않았다. 결정 필요.
-- **웹훅 시작 실패 때의 동작**: 운영 콘솔에서 웹채팅 인스턴스를 끄면 웹훅이 `410 TRIGGER_INACTIVE` 를 낸다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)). 연결된 워크플로우가 비활성이면 웹훅이 `410 WORKFLOW_INACTIVE` 를 낸다([트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)). 공개 웹훅 가드는 `429`·`413` 을 낸다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md)). 이 문서의 상태 전이는 `booting` 에서 웹훅이 실패할 때의 전이와 표시를 정하지 않았다. 보안 문서의 "에러 → `[ended]` + 새 대화 시작" 이 이 경로에도 적용되는지, 꺼진 트리거에 embed-config 가 어떻게 응답하는지도 정해지지 않았다. 결정 필요. 명령 실패 뒤의 전이는 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)에서 정했다.
 
 ## 구현 위치
 
@@ -134,6 +149,12 @@ etag: "sha256-791cb9712f8fd289a7fd2674dc49afd7b770d0a9fdf40a02d7045954fa598ef8"
 - `codebase/channel-web-chat/src/lib/message-order.ts` (대화를 합칠 때의 순서 판정)
 
 ## Rationale
+
+### 시작이 거부된 두 원인을 방문자에게 구분하지 않는다
+
+결정일: 2027-01-02 (NERV Task `CLE-T-YD58TM`)
+
+인스턴스가 비활성이든 연결 워크플로우가 비활성이든 방문자가 할 수 있는 일은 같다. 그래서 서버의 두 코드([워크플로우 활성 관문](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문))는 그대로 두고 화면 문구만 하나로 합친다. 원인은 운영 콘솔에만 보인다. 일반 안내를 그대로 쓰는 안은 잠깐의 장애처럼 읽혀 방문자가 바로 다시 시도하게 되므로 고르지 않았다. 나중에 다시 켜질 수 있으므로 "새 대화 시작" 은 남긴다.
 
 ### Next.js CSR 전용으로 만든다 (Vite SPA·SSR 기각)
 

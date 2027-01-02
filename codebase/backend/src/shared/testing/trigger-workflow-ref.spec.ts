@@ -18,10 +18,10 @@ import { expectTriggerWorkflowRef } from './trigger-workflow-ref';
  *
  * 그래서 통과 경로만 보지 않고 **실패해야 하는 경로**를 각각 문다.
  *
- * > **케이스 순서는 헬퍼의 가드 실행 순서를 따른다 — 명시 규약이다.** 가드는 **11개**다:
+ * > **케이스 순서는 헬퍼의 가드 실행 순서를 따른다 — 명시 규약이다.** 가드는 **12개**다:
  * > 1 `dto` not-null → 2 비밀 컬럼 → 3 `present:false` → 4 `present:true` →
  * > 5 `workflow` not-null → 6 키셋 → 7 `id` 타입 → 8 `id` UUID → 9 `name` 타입 →
- * > 10 `name` 길이 → 11 `expectedWorkflowId`. 헬퍼를 위에서 아래로 읽으며 대응 테스트를 찾을
+ * > 10 `name` 길이 → 11 `isActive` 타입 → 12 `expectedWorkflowId`. 헬퍼를 위에서 아래로 읽으며 대응 테스트를 찾을
  * > 수 있게 하는 것이 목적이다. 새 가드를 추가하면 그 가드의 자리에 테스트도 넣을 것.
  * >
  * > **번호 표기는 아라비아 숫자 하나로 통일한다** — 이 목록과 아래 `## 가드 N:` 케이스 헤딩이
@@ -33,7 +33,7 @@ import { expectTriggerWorkflowRef } from './trigger-workflow-ref';
  * > `null` 을 `{}` 로 바꾸므로 키셋 검사(6)가 항상 대신 던지기 때문이고, `workflow: null`
  * > 이면서 키셋을 통과하는 값은 만들 수 없다. **그럼에도 남겨 둔다** — 이 헬퍼의 존재 이유
  * > 절반이 `null` 과 부재를 가르는 것인데, 5 가 없으면 실패 메시지가 *키셋 불일치*(대략
- * > *"keys [] ≠ ['id','name']"* — 실제 Jest 출력의 리터럴이 아니라 **의역**이다)가 되어
+ * > *"keys [] ≠ ['id','isActive','name']"* — 실제 Jest 출력의 리터럴이 아니라 **의역**이다)가 되어
  * > **`null` 인지 `{}` 인지 말해 주지 않는다.** 즉 5 의 가치는 검출이 아니라 **진단 품질**이다.
  * > 아래 가드 5 케이스가 무는 것은 3 쪽 분기다.
  *
@@ -49,7 +49,7 @@ describe('expectTriggerWorkflowRef', () => {
     id: 'trg-1',
     name: 'hook',
     workflowId: WF_ID,
-    workflow: { id: WF_ID, name: 'W' },
+    workflow: { id: WF_ID, name: 'W', isActive: true },
   };
   const WITHOUT_WORKFLOW = {
     id: 'trg-1',
@@ -122,13 +122,22 @@ describe('expectTriggerWorkflowRef', () => {
   it('workflow shape 이 어긋나면 실패한다 — 여분 키·누락 키 각각', () => {
     expect(() =>
       expectTriggerWorkflowRef(
-        { ...WITHOUT_WORKFLOW, workflow: { id: WF_ID, name: 'W', slug: 'w' } },
+        {
+          ...WITHOUT_WORKFLOW,
+          workflow: { id: WF_ID, name: 'W', isActive: true, slug: 'w' },
+        },
         { present: true },
       ),
     ).toThrow();
     expect(() =>
       expectTriggerWorkflowRef(
-        { ...WITHOUT_WORKFLOW, workflow: { name: 'W' } },
+        { ...WITHOUT_WORKFLOW, workflow: { name: 'W', isActive: true } },
+        { present: true },
+      ),
+    ).toThrow();
+    expect(() =>
+      expectTriggerWorkflowRef(
+        { ...WITHOUT_WORKFLOW, workflow: { id: WF_ID, name: 'W' } },
         { present: true },
       ),
     ).toThrow();
@@ -154,7 +163,11 @@ describe('expectTriggerWorkflowRef', () => {
       expectTriggerWorkflowRef(
         {
           ...WITHOUT_WORKFLOW,
-          workflow: { id: { toString: () => WF_ID }, name: 'W' },
+          workflow: {
+            id: { toString: () => WF_ID },
+            name: 'W',
+            isActive: true,
+          },
         },
         { present: true },
       ),
@@ -165,7 +178,10 @@ describe('expectTriggerWorkflowRef', () => {
   it('`id` 가 UUID 가 아니면 실패한다', () => {
     expect(() =>
       expectTriggerWorkflowRef(
-        { ...WITHOUT_WORKFLOW, workflow: { id: 'not-a-uuid', name: 'W' } },
+        {
+          ...WITHOUT_WORKFLOW,
+          workflow: { id: 'not-a-uuid', name: 'W', isActive: true },
+        },
         { present: true },
       ),
     ).toThrow();
@@ -186,7 +202,10 @@ describe('expectTriggerWorkflowRef', () => {
     for (const bad of [42, true, {}, []]) {
       expect(() =>
         expectTriggerWorkflowRef(
-          { ...WITHOUT_WORKFLOW, workflow: { id: WF_ID, name: bad } },
+          {
+            ...WITHOUT_WORKFLOW,
+            workflow: { id: WF_ID, name: bad, isActive: true },
+          },
           { present: true },
         ),
       ).toThrow();
@@ -197,13 +216,38 @@ describe('expectTriggerWorkflowRef', () => {
   it('`name` 이 빈 문자열이면 실패한다 — 좁히기가 값을 잃은 형태', () => {
     expect(() =>
       expectTriggerWorkflowRef(
-        { ...WITHOUT_WORKFLOW, workflow: { id: WF_ID, name: '' } },
+        {
+          ...WITHOUT_WORKFLOW,
+          workflow: { id: WF_ID, name: '', isActive: true },
+        },
         { present: true },
       ),
     ).toThrow();
   });
 
-  // ── 가드 11: identity ──
+  // ── 가드 11: `isActive` 타입 ──
+  it('`isActive` 는 `true` · `false` 모두 통과하고 불리언이 아니면 실패한다', () => {
+    expectTriggerWorkflowRef(
+      {
+        ...WITHOUT_WORKFLOW,
+        workflow: { id: WF_ID, name: 'W', isActive: false },
+      },
+      { present: true },
+    );
+    for (const bad of ['true', 1, null, undefined]) {
+      expect(() =>
+        expectTriggerWorkflowRef(
+          {
+            ...WITHOUT_WORKFLOW,
+            workflow: { id: WF_ID, name: 'W', isActive: bad },
+          },
+          { present: true },
+        ),
+      ).toThrow();
+    }
+  });
+
+  // ── 가드 12: identity ──
   it('`expectedWorkflowId` 가 다르면 실패한다 — shape 만 맞는 엉뚱한 relation 을 잡는다', () => {
     const other = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     expectTriggerWorkflowRef(WITH_WORKFLOW, {

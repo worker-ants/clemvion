@@ -1,5 +1,5 @@
 /**
- * `useEiaSession` 이 쓰는 함수와 타입(CLE-T-9FTSZW).
+ * 세션 훅(`useEiaSession` 과 그 하위 훅)이 쓰는 함수와 타입(CLE-T-9FTSZW).
  *
  * 여기 있는 것은 React 상태 · ref 에 기대지 않는다. 모두 순수 함수는 아니다. `checkEmbed` 는 네트워크로
  * 설정을 조회하고 `errMessage` 는 `console.warn` 을 남긴다. 세션 상태를 바꾸는 부작용은 훅의 호출부에 둔다.
@@ -148,15 +148,15 @@ export type SeedOptions = {
 export type SeedTailDecision = "abort" | "defer" | "open";
 
 /**
- * seed 결과를 꼬리 블록의 할 일로 바꾼다. 두 호출부(`start()` · `applyConfig`)가 이 함수 하나로 판정한다.
+ * seed 결과를 꼬리 블록의 할 일로 바꾼다. 두 호출부(`start()` · `restoreSavedSession`)가 이 함수 하나로 판정한다.
  *
  * 갈래를 `switch` 로 모두 나열한다. `SeedOutcome` 에 갈래가 늘면 `never` 검사에서 컴파일이 깨지므로 그
  * 자리에서 새 갈래의 꼬리 동작을 정한다. 타입을 우회한 값이 런타임에 들어오면 `"abort"` 로 떨어진다
  * (fail-closed).
  *
  * 꼬리 블록 전체를 합치지 않고 판정만 뽑았다. 나머지는 두 호출부가 실제로 다르다.
- * - `live`: `start()` 는 `sessionRef.current` 가 비면 멈추고 `applyConfig` 는 복원한 `saved` 로 폴백한다.
- * - checkpoint: `applyConfig` 만 `clientRef` null 가드 안에서 `isAttemptStale(attempt)` 를 한 번 더 본다.
+ * - `live`: `start()` 는 `sessionRef.current` 가 비면 멈추고 `restoreSavedSession` 은 복원한 `saved` 로 폴백한다.
+ * - checkpoint: `restoreSavedSession` 만 client 가 있는 갈래에서 `isAttemptStale(attempt)` 를 한 번 더 본다.
  *   `start()` 는 world 축(`isStale(gen)`)만 본다.
  * - `openStream` · `scheduleRefresh`: 부작용이고 checkpoint 바로 뒤 동기 구간에 있어야 한다.
  *   `applyBootConfig` 의 catch 가드가 그 순서에 기댄다.
@@ -219,8 +219,8 @@ export function sseErrorDetail(e: unknown): string {
 }
 
 /** 에러 발생 시 `state.error` 에 저장하는 **내부 ko 기준 신호**(진단·테스트 기준값). 실제 사용자 표시 문구는 이 상수가
- * 아니라 `panel` 이 catalog `error.generic` 을 `t()` 로 **로케일 렌더**한다(§4) — 렌더되는 에러는 항상 이 generic 이다
- * (ERROR→[ended]; BLOCKED 코드는 blocked phase 라 미렌더). 임베드 위젯은 타 사이트에서 동작하므로 서버/예외 원문을 UI 에
+ * 아니라 `panel` 이 catalog `error.generic` 을 `t()` 로 **로케일 렌더**한다(§4). 시작이 이용 불가로 거부됐을 때만
+ * `state.unavailable` 을 보고 `error.unavailable` 을 대신 렌더한다(ERROR→[ended]; BLOCKED 코드는 blocked phase 라 미렌더). 임베드 위젯은 타 사이트에서 동작하므로 서버/예외 원문을 UI 에
  * 흘리지 않고(4-security §1 표 "에러 메시지 노출") 진단 원문은 console 로만 남긴다. 에러 → [ended] + "새 대화 시작" 안내(1-widget-app §3.1) 동작은
  * 유지한다. 값은 catalog 를 SoT 로 삼아 문구 중복/드리프트를 막는다. */
 const GENERIC_ERROR_MESSAGE = WIDGET_STRINGS.ko["error.generic"];
@@ -228,7 +228,7 @@ const GENERIC_ERROR_MESSAGE = WIDGET_STRINGS.ko["error.generic"];
 /**
  * 예외를 console 에 찍을 문자열로 바꾼다. 토큰은 지운다.
  *
- * `useEiaSession` 과 이 모듈의 예외 경고 로그는 이 함수를 거친다. `openStream` 이 동기 throw 하면 그 예외 메시지에
+ * 세션 훅 · `useTokenRefresh` · 이 모듈의 예외 경고 로그는 이 함수를 거친다. `openStream` 이 동기 throw 하면 그 예외 메시지에
  * 토큰이 쿼리로 실린 SSE URL 이 들어 있다. 호출부마다 `redactToken(...)` 을 손으로 적으면 한 곳이 빠질 때 토큰이
  * 새어 나간다.
  */

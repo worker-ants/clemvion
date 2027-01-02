@@ -74,6 +74,8 @@ export interface TriggerListItem {
   isActive: boolean;
   workflowId: string;
   workflowName: string;
+  /** 연결 워크플로우 참조(백엔드 `TriggerWorkflowRefDto`). 생성 응답에는 없고 `isActive` 는 옛 백엔드 응답에 없다. */
+  workflow?: { id?: string; name?: string; isActive?: boolean };
   endpointPath?: string;
   /** 마지막 호출 시각(ISO 8601, UTC). 백엔드 `GET /api/triggers` 응답 포함(trigger-response.dto). 호출 이력 없으면 undefined. */
   lastTriggeredAt?: string;

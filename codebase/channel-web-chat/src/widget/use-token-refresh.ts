@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
-import { isTerminalAuthError, redactToken, type EiaClient } from "@/lib/eia-client";
+import { isTerminalAuthError, type EiaClient } from "@/lib/eia-client";
 import { applyRefreshedToken, type PersistedSession } from "@/lib/session-store";
+import { redactedMessage } from "./eia-session-helpers";
 import type { BootMessage } from "./host-bridge";
 
 /** 토큰 만료 이 시간 이내로 진입하면 갱신(3-auth-session §3 step7). */
@@ -50,7 +51,7 @@ interface TokenRefreshDeps {
   /** boot config(`triggerEndpointPath` 로 저장 세션 키 결정). 미설정 시 null — 콜백에서 가드. */
   configRef: MutableRefObject<BootMessage | null>;
   /**
-   * world 세대 토큰(읽기 전용 view) — **소유자(`useEiaSession` 의 `useSessionGenerations`)가 세계를 무효화할 때마다 증가시킨다**(종료·410·새 대화·
+   * world 세대 토큰(읽기 전용 view) — **소유자(`useEiaSession` 이 부르는 `useSessionGenerations`)가 세계를 무효화할 때마다 증가시킨다**(종료·410·새 대화·
    * 대화 종료·언마운트). 이 훅은 `refreshToken` in-flight 중 세대가 바뀌면 응답을 폐기한다.
    *
    * **왜 이 훅이 자체 `cancelled` 플래그를 갖지 않는가**: 그 플래그는 언마운트에서만 set 됐고
@@ -97,10 +98,10 @@ interface InflightRefresh {
  * - 그 외(네트워크·5xx): **지수 백오프로 재예약**한다(`retryDelayMs`, 상한 `TOKEN_REFRESH_RETRY_MAX_DELAY_MS`).
  *   재로드 복구가 `"refresh_deferred"` 로 이 훅에 복구를 맡기므로, 여기서 포기하면 위젯이 스피너에 고착된다.
  *
- * 세션/클라이언트/설정은 useEiaSession 의 ref 를 그대로 받아 공유한다(refresh 콜백은 sessionRef.current 를 갱신).
+ * 세션/클라이언트/설정은 `useSessionCore` 의 ref 를 그대로 받아 공유한다(refresh 콜백은 sessionRef.current 를 갱신).
  *
  * **refresh 는 이 훅의 `refreshSessionToken` 한 곳에서만 보낸다**(CLE-T-76775M). 주기 타이머와
- * `useEiaSession` 의 `401` 복구(`recoverFromExpiredToken`)가 둘 다 이 진입점을 쓴다. 근거는
+ * `useStatusSeed` 의 `401` 복구(`recoverFromExpiredToken`)가 둘 다 이 진입점을 쓴다. 근거는
  * `refreshSessionToken` JSDoc 에 있다.
  *
  * @returns scheduleRefresh — 시작/세션복원 직후 1회 호출해 예약 개시(stable). clearRefreshTimer — 종료·새 대화
@@ -141,7 +142,7 @@ export function useTokenRefresh({
   }, []);
 
   /**
-   * `from` 의 토큰을 지금 회전시킨다. 주기 타이머와 `useEiaSession` 의 `401` 복구가 함께 쓰는 진입점이다.
+   * `from` 의 토큰을 지금 회전시킨다. 주기 타이머와 `useStatusSeed` 의 `401` 복구가 함께 쓰는 진입점이다.
    *
    * **왜 한 곳으로 모으는가**(CLE-T-76775M): 서버는 refresh 를 받으면 옛 jti 를 먼저 blacklist 하고
    * 새 토큰을 발급한다. 그래서 같은 토큰으로 refresh 를 두 번 보내면 두 번째는 반드시 `401` 이다.
@@ -208,7 +209,7 @@ export function useTokenRefresh({
             // 토큰이 콘솔에 남는다(ai-review `18_23_54` security).
             console.warn(
               "[widget] onRefreshed consumer threw (refresh itself succeeded):",
-              redactToken(notifyErr instanceof Error ? notifyErr.message : String(notifyErr)),
+              redactedMessage(notifyErr),
             );
           }
           // 다음 만료 기준 재예약(백오프 리셋). `401` 복구가 보낸 갱신도 여기서 예약을 새로 잡는다.
@@ -257,7 +258,7 @@ export function useTokenRefresh({
           // 세계가 바뀌었으면(새 대화·종료·언마운트) 이 실패도 옛 세계의 것 — 재시도까지 폐기한다.
           // 없으면 종료된 세션이 백그라운드에서 계속 갱신을 시도한다.
           if (worldGenRef.current !== gen) return;
-          console.warn("[widget] token refresh failed:", err instanceof Error ? err.message : String(err));
+          console.warn("[widget] token refresh failed:", redactedMessage(err));
           // `401`/`410` 은 재시도해도 살아나지 않는다(만료·jti blacklist·종료). 종전대로 여기서 멈춘다 —
           // SSE 는 hard expiry 까지 유지되고, 다음 명령의 `401` 은 `sendCommand` 가 한 번 더 갱신해 보고 판정한다.
           if (isTerminalAuthError(err)) return;

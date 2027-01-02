@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION"
 title: "웹채팅 인증과 세션"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-WCSESS-001", "REQ-WCSESS-002", "REQ-WCSESS-003", "REQ-WCSESS-004", "REQ-WCSESS-005", "REQ-WCSESS-006", "REQ-WCSESS-007", "REQ-WCSESS-008", "REQ-WCSESS-009", "REQ-WCSESS-010", "REQ-WCSESS-011", "REQ-WCSESS-012", "REQ-WCSESS-013", "REQ-WCSESS-014", "REQ-WCSESS-015", "REQ-WCSESS-016", "REQ-WCSESS-017", "REQ-WCSESS-018", "REQ-WCSESS-019", "REQ-WCSESS-020", "REQ-WCSESS-021", "REQ-WCSESS-022", "REQ-WCSESS-023", "REQ-WCSESS-024", "REQ-WCSESS-025", "REQ-WCSESS-026", "REQ-WCSESS-027", "REQ-WCSESS-028", "REQ-WCSESS-029", "REQ-WCSESS-030", "REQ-WCSESS-031", "REQ-WCSESS-032", "REQ-WCSESS-033", "REQ-WCSESS-034", "REQ-WCSESS-035", "REQ-WCSESS-036", "REQ-WCSESS-037", "REQ-WCSESS-038", "REQ-WCSESS-039", "REQ-WCSESS-040"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "575c154e5fad4f2a7045d45bdcdffc24c02169c18947b49c4c183d73d3b3e2c6"
+content_hash: "54c73445e34752a874dbda2eb990f7596f622553d86746df6276135f2a8e1c6a"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "85d97a4b4a9077b677f1cab04077c9610d0a1407d9f9e6c40789c29c96425c08"
-etag: "sha256-2895c0e237f568486a6bf1605f2241ac518d45baf5a0d1bd5d7de149ea5e739a"
+mirror_sha256: "af5b0b94e1de901ccd09c55f5d09ed096af02aa9fbc2f257d97524c7b734f437"
+etag: "sha256-4fa0e9984f9b07d93b79fd316a8df80fef68d4cf3f1995aabbd71863ed78344c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md`, `spec/7-channel-web-chat/5-admin-console.md` (§6 첫 노드 race 보정) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -156,7 +156,8 @@ sequenceDiagram
 ## 구현 위치
 
 - `codebase/channel-web-chat/src/lib/eia-client.ts` (EIA 호출, 응답 봉투 벗기기)
-- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (시퀀스·재로드 복원·명령 실패 처리. 세션 훅 `useEiaSession`)
+- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (세션 훅 `useEiaSession`. 아래 하위 훅을 조립한다)
+- `codebase/channel-web-chat/src/widget/use-session-core.ts` (하위 훅이 함께 쓰는 ref), `codebase/channel-web-chat/src/widget/use-conversation.ts` (시작 · 새 대화 · 대화 종료), `codebase/channel-web-chat/src/widget/use-event-stream.ts` (SSE 구독), `codebase/channel-web-chat/src/widget/use-session-commands.ts` (명령과 실패 처리), `codebase/channel-web-chat/src/widget/use-session-teardown.ts` (세션 정리와 종료 확정)
 - `codebase/channel-web-chat/src/widget/use-widget.ts` (위젯 훅 `useWidget`. 리듀서·호스트 브리지·패널 열기와 닫기를 맡고 세션은 `useEiaSession` 을 부른다)
 - 위젯 세션 저장 · `apiBase` 정규화 · 부팅 시도 판정 · refresh 진입점은 [하위 문서](CLE-WEBCHAT-SESSION-RESTORE.md#구현-위치)에 있다.
 - 시작 본문의 `identity` 와 위젯 세션 `userId` 의 구현 위치는 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#구현-위치)에 있다.
