@@ -27,15 +27,7 @@ const cookieParser = require('cookie-parser') as () => (
   next: (err?: unknown) => void,
 ) => void;
 import { AppModule } from './app.module';
-import {
-  createHooksBodyParsers,
-  createGlobalBodyParsers,
-  HOOKS_ROUTE_PREFIX,
-} from './bootstrap/hooks-body-parser';
-import {
-  createProcedureBookBodyParser,
-  PROCEDURE_BOOK_ROUTE_PREFIX,
-} from './bootstrap/procedure-book-body-parser';
+import { registerRequestPipeline } from './bootstrap/request-pipeline';
 import {
   assertCorsOriginsConfigured,
   corsOriginCallback,
@@ -58,7 +50,6 @@ import {
   shouldWarnPublicBaseIsPrivate,
 } from './common/config/s3.config';
 import { AppLogger, resolveLogFormat } from './common/logging/app-logger';
-import { requestContextMiddleware } from './common/logging/request-context';
 import { mailConfig, shouldWarnPlainSmtp } from './common/config/mail.config';
 import { shouldWarnNotificationDnsGuardOff } from './common/utils/ssrf-safe-url.util';
 
@@ -230,18 +221,8 @@ async function bootstrap() {
   // 단계인 이유·근거 전문은 `common/decorators/workspace-reflection-canary.ts`.
   assertWorkspaceIdReflectionWorks(app);
 
-  // 요청 ID 를 만드는 미들웨어. 본문 파서가 낸 오류의 로그와 응답도 같은 ID 를 쓰도록 파서보다 먼저 등록한다.
-  app.use(requestContextMiddleware);
-
-  // hooks(1MB)를 먼저 등록해 `/api/hooks/*` 를 1MB 로 파싱(req._body 세팅) → 후행 전역 파서는
-  // body-parser 의 idempotency 가드로 hooks 재파싱을 skip. 그 외 라우트는 전역 100KB 적용.
-  // 공개 webhook 의 32KB 추가 제한은 PublicWebhookThrottleGuard 가 파싱 후 별도 적용.
-  // (Spec 12-webhook §6·§8.)
-  app.use(HOOKS_ROUTE_PREFIX, ...createHooksBodyParsers());
-  // 절차집 만들기 · 초안 저장 · 가져오기 · 검증만 1MB 로 읽는다(NERV CLE-SOP-BOOK REQ-SOPBOOK-035). 나머지 절차집 요청은
-  // 그대로 넘겨 아래 전역 파서가 100KB 로 읽는다.
-  app.use(PROCEDURE_BOOK_ROUTE_PREFIX, createProcedureBookBodyParser());
-  app.use(...createGlobalBodyParsers());
+  // 요청 ID 미들웨어와 본문 파서. 통합 시험(request-logging)이 같은 함수를 부른다.
+  registerRequestPipeline(app);
 
   // Cloudflare(또는 단일 reverse proxy) 한 단계 뒤에서 동작하므로 hop 1 만
   // 신뢰한다. `true` 로 두면 임의의 X-Forwarded-For 헤더가 그대로 받아들여져

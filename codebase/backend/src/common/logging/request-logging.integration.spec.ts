@@ -15,11 +15,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
-import { createGlobalBodyParsers } from '../../bootstrap/hooks-body-parser';
+import { registerRequestPipeline } from '../../bootstrap/request-pipeline';
 import { GlobalExceptionFilter } from '../filters/http-exception.filter';
 import { LoggingInterceptor } from '../interceptors/logging.interceptor';
 import { AppLogger } from './app-logger';
-import { requestContextMiddleware } from './request-context';
 
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -53,7 +52,7 @@ class ProbeController {
   }
 }
 
-/** `main.ts` 와 같은 순서로 미들웨어 · 본문 파서 · 인터셉터 · 필터를 붙인 앱. */
+/** `main.ts` 와 같은 미들웨어 · 본문 파서 등록 함수를 부르고 인터셉터 · 필터를 붙인 앱. */
 describe('요청 로그와 요청 ID', () => {
   let app: INestApplication;
   let lines: Record<string, unknown>[];
@@ -70,8 +69,7 @@ describe('요청 로그와 요청 ID', () => {
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
     app.useLogger(new AppLogger({ format: 'json', service: 'svc' }));
-    app.use(requestContextMiddleware);
-    app.use(...createGlobalBodyParsers());
+    registerRequestPipeline(app);
     const collect = (chunk: unknown): boolean => {
       for (const line of String(chunk).split('\n')) {
         if (line.startsWith('{"')) {
