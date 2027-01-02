@@ -12,6 +12,8 @@ import { useEiaSession, type BootSource, type EiaSessionDeps } from "./use-eia-s
  * 구간**이다. 그 사이에 `await` 가 끼면 다른 콜백이 반쯤 바뀐 상태를 본다. 이 파일은 그 구간을 이렇게 본다.
  * 훅이 밖으로 내는 일(dispatch · 설정 반영 · 요청)마다 마이크로태스크를 하나 예약해 `tick` 을 적는다. 구간이
  * 동기면 모든 일이 첫 `tick` 보다 앞에 적힌다. 구간 안에 `await` 를 넣으면 `tick` 이 일 사이에 끼어든다.
+ * 첫 일보다 앞(세대 검사와 첫 일 사이)에 낀 `await` 는 이 기록에 보이지 않아, 끼어드는 시점을 마이크로태스크 하나씩
+ * 옮겨 보는 시험이 따로 본다.
  */
 
 const ENDPOINTS = {
@@ -277,6 +279,34 @@ describe("기다리는 사이 바뀐 것을 다시 본다", () => {
     const { sync, later } = await h.record(g.open);
 
     expect([...sync, ...later]).toEqual([]);
+  });
+
+  it("조회가 끝난 직후 어느 마이크로태스크에서 언마운트해도 그 뒤에는 설정을 세우지 않는다", async () => {
+    const before: number[] = [];
+    const after: number[] = [];
+    for (let turns = 0; turns < 20; turns += 1) {
+      const h = setup();
+      const g = gate();
+      h.embedGates.push(g);
+      await h.boot(BOOT);
+      await h.record(() => {
+        g.open();
+        void (async () => {
+          for (let i = 0; i < turns; i += 1) await null;
+          h.log.push("unmount");
+          h.session.markUnmounted();
+        })();
+      });
+      const config = h.log.indexOf("config 익명");
+      if (config < 0) before.push(turns);
+      else {
+        expect(config, `${turns}번째 마이크로태스크`).toBeLessThan(h.log.indexOf("unmount"));
+        after.push(turns);
+      }
+    }
+    // 설정보다 앞선 시점과 뒤의 시점이 모두 들어 있어야 그 사이를 지나온 것이다.
+    expect(before.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
   });
 
   it("복원의 상태 조회 중에 더 새 부팅이 오면 앞선 부팅은 스트림을 열지 않고 마지막 부팅이 연다", async () => {

@@ -396,6 +396,27 @@ describe("회원이 바뀔 때 — 재로드 복원", () => {
     expect(server.startBodies()).toEqual([]);
   });
 
+  it("복원한 대화도 회원을 안다 — 이어서 다른 회원의 wc:boot 이 오면 cancel 을 보내고 화면을 비운다", async () => {
+    storeSession({ userId: "member-a" });
+    const server = installServer();
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    boot({ identity: ID_A });
+    await waitFor(() => expect(opened).toHaveLength(1));
+
+    boot({ identity: ID_B });
+
+    await waitFor(() => expect(server.commands()).toHaveLength(1));
+    await flushAsync();
+    expect(server.commands()[0]).toEqual({
+      authorization: "Bearer iext_prev",
+      body: { command: "cancel", reason: "identity_changed" },
+    });
+    expect(opened[0].closed).toBe(true);
+    expect(stored()).toBeNull();
+    expect(result.current.state.phase).toBe("collapsed");
+  });
+
   it("다르면 복원하지 않고 저장 토큰으로 best-effort cancel 을 보낸 뒤 저장소를 비운다", async () => {
     storeSession({ userId: "member-a" });
     const server = installServer();

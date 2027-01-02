@@ -183,7 +183,7 @@ export function useStatusSeed(core: SessionCore, generations: SessionGenerations
    *   명령을 보냈으면) `WAITING` 을 보내지 않고 `"stale"` 을 돌려준다. 종료 확정은 이 검사를 타지 않는다.
    *   `resyncSurfaceFromStatus` 만 넘긴다(CLE-T-GYRSVK).
    *
-   * **의존성 배열**: `dispatch` 는 이 훅의 stable 래퍼이고 `parseWaitingForInput` / `threadToMessages` 는
+   * **의존성 배열**: `dispatch` 는 `useSessionCore` 의 stable 래퍼이고 `parseWaitingForInput` / `threadToMessages` 는
    * pure import 다. 나머지 의존도 모두 stable 콜백이다.
    */
   const seedWaitingFromStatus = useCallback(

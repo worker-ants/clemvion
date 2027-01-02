@@ -4,7 +4,14 @@ import { useCallback } from "react";
 import { EiaClient } from "@/lib/eia-client";
 import { clearSession, loadSession } from "@/lib/session-store";
 import { decideBoot, decideSavedSession, type BootSource } from "./boot-decision";
-import { bootUserId, cancelBestEffort, checkEmbed, decideAfterSeed, errMessage } from "./eia-session-helpers";
+import {
+  bootUserId,
+  cancelBestEffort,
+  checkEmbed,
+  decideAfterSeed,
+  errMessage,
+  type SessionRef,
+} from "./eia-session-helpers";
 import type { BootMessage } from "./host-bridge";
 import type { Conversation } from "./use-conversation";
 import type { EventStream } from "./use-event-stream";
@@ -40,9 +47,9 @@ export function useBootConfig({ core, generations, teardown, statusSeed, stream,
   const { seedWaitingFromStatus } = statusSeed;
   const { followSeed } = stream;
   const {
-    startedRef,
-    conversationUserIdRef,
-    identityBlockedRef,
+    conversationUserId,
+    isIdentityBlocked,
+    adoptRestoredSession,
     blockForIdentity,
     start,
     resetSessionRefs,
@@ -101,6 +108,61 @@ export function useBootConfig({ core, generations, teardown, statusSeed, stream,
   );
 
   /**
+   * 저장 세션을 이어받아 화면과 스트림을 되살린다. {@link applyConfig} 의 마지막 단계다.
+   *
+   * 첫 `await`(상태 조회) 앞까지는 호출부와 이어지는 동기 구간이다. 여기서 던진 것은 `applyBootConfig` 의 catch 가 받는다.
+   */
+  const restoreSavedSession = useCallback(
+    async (saved: SessionRef, attempt: BootAttempt) => {
+      adoptRestoredSession(saved);
+      dispatch({ type: "RESTORED", executionId: saved.executionId });
+      // 복원 시에도 현재 표면을 getStatus 로 시드 + SSE replay(lastEventId="0")로 누락분 보정.
+      // **복원 대상이 이미 종료된 세션이면 seed 가 대화를 종료시킨다.** 그 경우 SSE 재오픈 · 토큰 갱신
+      // 예약을 하면 (a) 무효화된 토큰으로 스트림을 열고 (b) refresh 성공 시 방금 `clearSession()` 한
+      // storage 를 종료된 세션으로 되살린다. 그래서 seed 결과로 꼬리 블록을 정한다.
+      const client = clientRef.current;
+      if (!client) {
+        // client 가 없으면 seed 도 스트림도 할 수 없다. `openStream` 이 `"no_client"` 를 돌려주는 갈래와 같게
+        // 미룬 스트림 의사를 비우고 갱신 예약만 건다. seed 결과가 없으니 꼬리 판정(`SeedTailDecision`)을
+        // 지어내지 않는다. 호출 전에 `establishConfig` 가 client 를 세우므로 오늘은 닿지 않는 방어 갈래다.
+        deferredStreamRef.current = false;
+        scheduleRefresh();
+        return;
+      }
+      // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) → 경합하는
+      // 다른 시도가 먼저 스트림을 열었으면 `"stale"` 로 되감기를 막는다.
+      const tail = decideAfterSeed(await seedWaitingFromStatus(client, saved));
+      if (tail === "abort") return;
+      // checkpoint 2 — `openStream` 직전 boot+world 재검증. seed 의 `sessionEstablished()` 가드는
+      // "다른 시도가 **이미 스트림을 열었나**" 만 보므로, 더 최신 재전송이 세대만 올리고 **아직
+      // 스트림을 안 연** 좁은 창에선 이 attempt 가 openStream 으로 진입할 수 있다. 그걸 여기서
+      // 막아 마지막 부팅이 스트림을 소유하게 한다(같은 세션이라 기능은 동일하나 소유권 정합).
+      //
+      // **이 checkpoint 뒤에는 동기 구간만 온다.** `applyBootConfig` 의 catch 가드가 같은 술어라서
+      // 오늘은 그 가드가 아무것도 바꾸지 않는다. 이 뒤에 `await` 를 넣으면 그 가드가 처음으로
+      // 일을 하게 되니 그 동작이 맞는지 함께 본다.
+      if (isAttemptStale(attempt)) return;
+      // **스트림 게이트는 `openStream` 안**이다(`start()` 와 같은 경로). checkpoint 2 는 boot 축이라
+      // applyConfig 끼리의 겹침만 잡고 `start()` 와의 겹침은 못 잡는다. 두 seed 가 같은 flush 에서 통과한
+      // 뒤 각자 openStream 을 부르는 이중 EventSource 생성은 그쪽이 막는다.
+      // `start()` 와 같은 이유로 ref 를 읽는다(401 refresh 가 토큰을 교체한다).
+      const live = sessionRef.current ?? saved;
+      followSeed(live, tail);
+    },
+    [
+      clientRef,
+      deferredStreamRef,
+      sessionRef,
+      dispatch,
+      adoptRestoredSession,
+      seedWaitingFromStatus,
+      isAttemptStale,
+      followSeed,
+      scheduleRefresh,
+    ],
+  );
+
+  /**
    * 부팅 시도 하나의 본문. 시도 토큰은 {@link applyBootConfig} 가 발급해 넘긴다(catch 가드와 같은 토큰을 쓰려고).
    * `gen`(world 단독)을 일부러 스코프에 두지 않는다 — 여기서 `isStale(gen)` 은 컴파일되지 않는다
    * (축 누락 가드를 타입 검사가 막는다. `beginBootAttempt` JSDoc §근거).
@@ -116,19 +178,19 @@ export function useBootConfig({ core, generations, teardown, statusSeed, stream,
    */
   const applyConfig = useCallback(
     async (cfg: BootMessage, attempt: BootAttempt, source: BootSource) => {
-      if (identityBlockedRef.current) return;
+      if (isIdentityBlocked()) return;
       // 임베드 soft 검증(CLE-WEBCHAT-SECURITY) — 렌더/시작 전에 호스트 origin 허용 여부 확인.
       // 같은 조회가 고객 식별 필수 여부(`identityRequired`)도 준다.
       const embed = await checkEmbed(cfg.apiBase, cfg.triggerEndpointPath);
       if (cannotApplyConfig(attempt)) return; // world 축은 여기서 보지 않는다(§근거: cannotApplyConfig).
       // 기다리는 사이 시작 요청이 고객 식별 거부를 받았을 수 있다.
-      if (identityBlockedRef.current) return;
+      if (isIdentityBlocked()) return;
       // 회원 키는 조회가 끝난 지금 읽는다. 기다리는 사이 대화가 시작됐을 수 있다.
       const decision = decideBoot({
         source,
         embed,
         identity: cfg.identity,
-        conversationUserId: conversationUserIdRef.current,
+        conversationUserId: conversationUserId(),
       });
       if (decision.kind === "block_origin") {
         dispatch({ type: "BLOCKED", reason: "origin_not_allowed" });
@@ -176,61 +238,18 @@ export function useBootConfig({ core, generations, teardown, statusSeed, stream,
         const client = clientRef.current;
         if (client) cancelBestEffort(client, saved, "identity_changed");
       }
-      if (savedAction === "restore") {
-        sessionRef.current = saved;
-        startedRef.current = true; // 복원된 세션 — open 시 새 execution 시작 금지(§R6 재open 복원).
-        conversationUserIdRef.current = saved.userId;
-        dispatch({ type: "RESTORED", executionId: saved.executionId });
-        // 복원 시에도 현재 표면을 getStatus 로 시드 + SSE replay(lastEventId="0")로 누락분 보정.
-        // **복원 대상이 이미 종료된 세션이면 seed 가 대화를 종료시킨다.** 그 경우 SSE 재오픈 · 토큰 갱신
-        // 예약을 하면 (a) 무효화된 토큰으로 스트림을 열고 (b) refresh 성공 시 방금 `clearSession()` 한
-        // storage 를 종료된 세션으로 되살린다. 그래서 seed 결과로 꼬리 블록을 정한다.
-        const client = clientRef.current;
-        if (!client) {
-          // client 가 없으면 seed 도 스트림도 할 수 없다. `openStream` 이 `"no_client"` 를 돌려주는 갈래와 같게
-          // 미룬 스트림 의사를 비우고 갱신 예약만 건다. seed 결과가 없으니 꼬리 판정(`SeedTailDecision`)을
-          // 지어내지 않는다. 바로 위 `establishConfig` 가 client 를 세우므로 오늘은 닿지 않는 방어 갈래다.
-          deferredStreamRef.current = false;
-          scheduleRefresh();
-          return;
-        }
-        // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) → 경합하는
-        // 다른 시도가 먼저 스트림을 열었으면 `"stale"` 로 되감기를 막는다.
-        const tail = decideAfterSeed(await seedWaitingFromStatus(client, saved));
-        if (tail === "abort") return;
-        // checkpoint 2 — `openStream` 직전 boot+world 재검증. seed 의 `sessionEstablished()` 가드는
-        // "다른 시도가 **이미 스트림을 열었나**" 만 보므로, 더 최신 재전송이 세대만 올리고 **아직
-        // 스트림을 안 연** 좁은 창에선 이 attempt 가 openStream 으로 진입할 수 있다. 그걸 여기서
-        // 막아 마지막 부팅이 스트림을 소유하게 한다(같은 세션이라 기능은 동일하나 소유권 정합).
-        //
-        // **이 checkpoint 뒤에는 동기 구간만 온다.** `applyBootConfig` 의 catch 가드가 같은 술어라서
-        // 오늘은 그 가드가 아무것도 바꾸지 않는다. 이 뒤에 `await` 를 넣으면 그 가드가 처음으로
-        // 일을 하게 되니 그 동작이 맞는지 함께 본다.
-        if (isAttemptStale(attempt)) return;
-        // **스트림 게이트는 `openStream` 안**이다(`start()` 와 같은 경로). checkpoint 2 는 boot 축이라
-        // applyConfig 끼리의 겹침만 잡고 `start()` 와의 겹침은 못 잡는다. 두 seed 가 같은 flush 에서 통과한
-        // 뒤 각자 openStream 을 부르는 이중 EventSource 생성은 그쪽이 막는다.
-        // `start()` 와 같은 이유로 ref 를 읽는다(401 refresh 가 토큰을 교체한다).
-        const live = sessionRef.current ?? saved;
-        followSeed(live, tail);
-      }
+      if (savedAction === "restore") await restoreSavedSession(saved, attempt);
     },
     [
       clientRef,
-      conversationUserIdRef,
-      deferredStreamRef,
-      identityBlockedRef,
       isPanelOpen,
-      sessionRef,
-      startedRef,
       dispatch,
+      conversationUserId,
+      isIdentityBlocked,
       cannotApplyConfig,
       establishConfig,
       sessionEstablished,
-      seedWaitingFromStatus,
-      isAttemptStale,
-      followSeed,
-      scheduleRefresh,
+      restoreSavedSession,
       abandonConversation,
       resetSessionRefs,
       blockForIdentity,
@@ -243,7 +262,7 @@ export function useBootConfig({ core, generations, teardown, statusSeed, stream,
    *
    * 필수 설정이 비면 적용하지 않는다. 닿는 경로는 `wc:boot` 병합 뒤 둘 중 하나가 빈 경우뿐이다
    * (쿼리 폴백은 두 값이 다 있을 때만 여기로 온다). host 가 값을 보내지 않았거나 `apiBase` 가 스킴
-   * 검증에서 거절된 경우라 빠진 필드를 `console.warn` 으로 남긴다. 자매 분기의 `BLOCKED` 는 `show` 로도
+   * 검증에서 거절된 경우라 빠진 필드를 `console.warn` 으로 남긴다. 자매 분기의 `BLOCKED` 는 호스트 `show` 로
    * 풀리지 않는 차단(REQ-WCWIDGET-045)이라 여기서는 쓰지 않는다. 쓰면 REQ-WCSEC-028(그 필드만 버리고
    * 부팅은 계속한다)을 어기고 뒤이어 오는 올바른 `wc:boot` 재전송까지 막는다(CLE-T-6AFCCP).
    * 이 조기 return 은 부팅 시도로 치지 않아 시도 세대를 올리지 않는다(`bootGenRef` JSDoc).

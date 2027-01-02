@@ -35,7 +35,7 @@ export interface EiaSessionDeps {
 
 /**
  * 세션 훅들이 함께 쓰는 바탕. 소유자에게서 받은 콜백을 참조가 바뀌지 않는 함수로 감싸고, 클라이언트 · 세션 · 설정 ref 를
- * 만든다. 세 ref 를 누가 바꾸는지는 `useEiaSession` JSDoc 의 표에 있다.
+ * 만든다. 세 ref 를 누가 바꾸는지는 `useEiaSession` JSDoc 의 「공유 ref 를 바꾸는 곳」에 있다.
  */
 export function useSessionCore(deps: EiaSessionDeps) {
   // 소유자가 넘긴 콜백은 마지막 렌더의 것을 ref 로 읽는다. 아래 네 래퍼는 참조가 바뀌지 않는다. 그래서 이 훅의

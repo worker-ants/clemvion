@@ -32,10 +32,15 @@ export type { EiaSessionDeps } from "./use-session-core";
  *
  * ## 공유 ref 를 바꾸는 곳
  *
- * - `sessionRef`: `useConversation`(시작 · 비우기), `useBootConfig`(복원), `useTokenRefresh`(새 토큰)
+ * - `sessionRef`: `useConversation`(시작 · 복원 · 비우기), `useTokenRefresh`(새 토큰)
  * - `configRef` · `clientRef`: `useBootConfig`
- * - `startedRef` · `conversationUserIdRef`: `useConversation`, `useBootConfig`(복원)
  * - `endedRef`: `useSessionTeardown`(확정), `useConversation`(새 대화에서 해제)
+ * - `streamRef`: `useEventStream`(열기), `useSessionTeardown`(닫기)
+ * - `deferredStreamRef`: `useEventStream`, `useSessionTeardown`(해제), `useBootConfig`(클라이언트 없는 복원에서 해제)
+ * - `pendingResetRef`: `useSessionTeardown`(세움), `useBootConfig`(소비)
+ * - `commandSeqRef`: `useSessionCommands`
+ *
+ * 대화를 시작했는지 · 회원 키 · 고객 식별 차단 ref 는 `useConversation` 안에만 있고 밖에서는 함수로 읽는다.
  *
  * ## 세대 축은 함수로만 쓴다
  *

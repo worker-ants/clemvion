@@ -34,7 +34,7 @@ interface ConversationDeps {
 
 /**
  * 대화 하나의 시작과 끝. 새 실행을 시작하고, 새 대화 · 사용자 종료 · 회원 변경으로 지금 대화를 내려놓는다.
- * 고객 식별 차단과 대화의 회원 키도 이 훅이 소유한다. 저장 세션의 복원은 `useBootConfig` 에 있다.
+ * 고객 식별 차단과 대화의 회원 키도 이 훅이 소유한다. 저장 세션을 복원하는 순서는 `useBootConfig` 에 있다.
  */
 export function useConversation({
   core,
@@ -60,8 +60,8 @@ export function useConversation({
    *
    * **이 iframe 에서는 이 값이 정본이다.** 저장 세션의 `userId`(`PersistedSession`)는 다음 iframe 에 넘기는
    * 사본이고 시작 응답 뒤에야 생긴다. 그래서 시작 중(booting)의 회원은 이 ref 로만 안다.
-   * 세우는 자리는 둘이다. `start` 는 부팅 설정에서 한 번 구한 값을 여기와 저장 세션에 함께 쓴다. 복원은 저장 세션의
-   * 값을 여기로 옮긴다. 지우는 자리는 `resetSessionRefs` 하나다.
+   * 세우는 자리는 둘이다. `start` 는 부팅 설정에서 한 번 구한 값을 여기와 저장 세션에 함께 쓴다. `adoptRestoredSession` 은
+   * 저장 세션의 값을 여기로 옮긴다. 지우는 자리는 `resetSessionRefs` 하나다.
    */
   const conversationUserIdRef = useRef<string | null | undefined>(undefined);
   /**
@@ -77,6 +77,24 @@ export function useConversation({
    * `wc:boot` 을 다시 보내고 그 재전송이 부팅을 다시 판정한다(`use-widget-eager-start.test.ts` 「allowlist 를 고쳐 재전송」).
    */
   const identityBlockedRef = useRef(false);
+
+  /** 지금 대화의 회원 키. 값의 뜻은 `conversationUserIdRef` JSDoc 에 있다. */
+  const conversationUserId = useCallback(() => conversationUserIdRef.current, []);
+  /** 고객 식별 때문에 막혔는가. 렌더를 기다리지 않는 지금 값이다. */
+  const isIdentityBlocked = useCallback(() => identityBlockedRef.current, []);
+
+  /**
+   * 저장 세션을 이 iframe 의 대화로 삼는다. 시작한 것으로 적어 패널을 열 때 새 실행을 시작하지 않게 하고(§R6),
+   * 회원 키를 옮겨 다음 `wc:boot` 이 회원을 비교할 수 있게 한다.
+   */
+  const adoptRestoredSession = useCallback(
+    (saved: SessionRef) => {
+      sessionRef.current = saved;
+      startedRef.current = true;
+      conversationUserIdRef.current = saved.userId;
+    },
+    [sessionRef],
+  );
 
   /** 고객 식별 차단 — 이 iframe 에서 다시 시작하지 않게 플래그를 세우고 `blocked` 로 바꾼다. */
   const blockForIdentity = useCallback(
@@ -313,9 +331,9 @@ export function useConversation({
   }, [clientRef, endedRef, sessionRef, phase, pending, resetSessionRefs, finalizeEnded]);
 
   return {
-    startedRef,
-    conversationUserIdRef,
-    identityBlockedRef,
+    conversationUserId,
+    isIdentityBlocked,
+    adoptRestoredSession,
     blockForIdentity,
     start,
     resetSessionRefs,
@@ -325,5 +343,5 @@ export function useConversation({
   };
 }
 
-/** 부팅이 받는 대화 함수와 공유 ref. */
+/** 부팅이 받는 대화 함수. */
 export type Conversation = ReturnType<typeof useConversation>;
