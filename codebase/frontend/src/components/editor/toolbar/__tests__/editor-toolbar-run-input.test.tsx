@@ -7,8 +7,9 @@
  * 가 패널을 열고 목록을 조회하는지, 항목 클릭 시 적재(loadHistoricalExecution) 후
  * 패널이 닫히는지(onClose → setHistoryPanelOpen(false)).
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -43,8 +44,10 @@ const editorState = {
   graphWarnings: { results: [], hasError: false, hasWarning: false },
 };
 vi.mock("@/lib/stores/editor-store", () => ({
-  useEditorStore: <T,>(selector: (s: typeof editorState) => T) =>
-    selector(editorState),
+  useEditorStore: Object.assign(
+    <T,>(selector: (s: typeof editorState) => T) => selector(editorState),
+    { getState: () => editorState },
+  ),
 }));
 
 const executionState = {
@@ -152,6 +155,46 @@ describe("EditorToolbar — Run with Input (§2.2)", () => {
       loaded: true,
     });
     executionState.status = "idle";
+  });
+
+  describe("기다리는 동안 다른 워크플로우로 옮겼을 때", () => {
+    afterEach(() => {
+      editorState.workflowId = "wf-1";
+      editorState.isDirty = false;
+    });
+
+    it("저장이 끝나도 떠난 워크플로우를 실행하지 않는다", async () => {
+      editorState.isDirty = true;
+      editorState.saveWorkflow.mockImplementationOnce(async () => {
+        editorState.workflowId = "wf-2";
+        return true;
+      });
+      renderToolbar();
+      await openRunWithInput();
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("run-with-input-submit"));
+      });
+
+      expect(editorState.saveWorkflow).toHaveBeenCalledTimes(1);
+      expect(executeMock).not.toHaveBeenCalled();
+    });
+
+    it("실행 응답이 늦게 와도 지금 연 워크플로우에 그 실행을 띄우지 않는다", async () => {
+      executeMock.mockImplementationOnce(async () => {
+        editorState.workflowId = "wf-2";
+        return { data: { data: { executionId: "e-old" } } };
+      });
+      renderToolbar();
+      await openRunWithInput();
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("run-with-input-submit"));
+      });
+
+      expect(executeMock).toHaveBeenCalledTimes(1);
+      expect(executionState.startExecution).not.toHaveBeenCalled();
+    });
   });
 
   it("realtime JSON validation: invalid input shows an error and disables Run", async () => {

@@ -57,6 +57,9 @@ interface EditorToolbarProps {
   receivingRealtime: boolean;
 }
 
+/** 기다리는 동안 다른 워크플로우로 옮기거나 에디터를 떠나지 않았는지 */
+const isWorkflowOpen = (id: string) => useEditorStore.getState().workflowId === id;
+
 export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
   const t = useT();
   const locale = useLocale();
@@ -289,21 +292,29 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
       const saved = await saveAndInvalidate();
       if (!saved) return false;
     }
-    return true;
+    return isWorkflowOpen(workflowId);
   }, [workflowId, isRunning, isDirty, saveAndInvalidate]);
+
+  /** 실행을 시작하고 결과를 이 화면에 띄운다. 응답을 기다리는 동안 다른 워크플로우로 옮겼으면 띄우지 않는다. */
+  const executeAndShow = useCallback(
+    async (id: string, body?: Parameters<typeof workflowsApi.execute>[1]) => {
+      const response = await workflowsApi.execute(id, body);
+      const { executionId } = (response.data as { data: { executionId: string } }).data;
+      if (isWorkflowOpen(id)) startExecution(executionId);
+    },
+    [startExecution],
+  );
 
   const handleRun = useCallback(async () => {
     const ready = await saveBeforeRun();
     if (!ready || !workflowId) return;
 
     try {
-      const response = await workflowsApi.execute(workflowId);
-      const { executionId } = (response.data as { data: { executionId: string } }).data;
-      startExecution(executionId);
+      await executeAndShow(workflowId);
     } catch (error) {
       console.error("Execution failed:", error);
     }
-  }, [workflowId, saveBeforeRun, startExecution]);
+  }, [workflowId, saveBeforeRun, executeAndShow]);
 
   const handleRunWithInput = useCallback(async () => {
     const ready = await saveBeforeRun();
@@ -314,12 +325,7 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
       const parameterValues =
         (parsedInput.parameterValues as Record<string, unknown> | undefined) ??
         (parsedInput.parameters as Record<string, unknown> | undefined);
-      const response = await workflowsApi.execute(workflowId, {
-        input: parsedInput,
-        parameterValues,
-      });
-      const { executionId } = (response.data as { data: { executionId: string } }).data;
-      startExecution(executionId);
+      await executeAndShow(workflowId, { input: parsedInput, parameterValues });
       setRunWithInputOpen(false);
       setHistoryPickerOpen(false);
       setJsonInput("{}");
@@ -332,7 +338,7 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
       }
       console.error("Execution failed:", error);
     }
-  }, [workflowId, saveBeforeRun, startExecution, jsonInput, t]);
+  }, [workflowId, saveBeforeRun, executeAndShow, jsonInput, t]);
 
   const handleRunFromSelected = useCallback(async () => {
     if (!selectedNodeId) {
@@ -343,15 +349,11 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
     if (!ready || !workflowId) return;
 
     try {
-      const response = await workflowsApi.execute(workflowId, {
-        input: { fromNodeId: selectedNodeId },
-      });
-      const { executionId } = (response.data as { data: { executionId: string } }).data;
-      startExecution(executionId);
+      await executeAndShow(workflowId, { input: { fromNodeId: selectedNodeId } });
     } catch (error) {
       console.error("Execution failed:", error);
     }
-  }, [workflowId, selectedNodeId, saveBeforeRun, startExecution, t]);
+  }, [workflowId, selectedNodeId, saveBeforeRun, executeAndShow, t]);
 
   // 실행 중지 응답(`StopExecutionButton`)을 화면에 반영한다. 응답이 이미 `cancelled` 면 `execution.cancelled` 를 받았을 때처럼
   // 바로 닫는다. 실행이 중지를 알아채기 전에 스스로 끝나면 서버는 그 이벤트를 보내지 않는다
