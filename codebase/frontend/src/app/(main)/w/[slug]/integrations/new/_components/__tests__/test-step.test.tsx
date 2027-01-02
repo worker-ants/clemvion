@@ -80,7 +80,9 @@ describe("TestStep", () => {
   ])("%s는 지금까지의 문구를 보인다", async (_name, serviceType, result) => {
     previewTestMock.mockResolvedValue(result);
     renderStep(serviceType);
-    expect(await screen.findByText(/자격 증명이 준비됐어요/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/자격 증명이 준비됐어요/),
+    ).toBeInTheDocument();
   });
 
   it("닿지 못하면 까닭을 보이고 저장을 막는다", async () => {
@@ -124,21 +126,24 @@ describe("TestStep", () => {
       { unverifiedReason: "SOMETHING_NEW" },
       "server text",
     ],
-  ])("확인하지 못한 성공은 %s 경고로 알리고 저장은 막지 않는다", async (_name, extra, text) => {
-    previewTestMock.mockResolvedValue({
-      success: true,
-      message: "server text",
-      verified: false,
-      ...extra,
-    });
-    renderStep("http");
-    expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "자격 증명을 확인하지 못했어요" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("저장 준비 완료")).toBeNull();
-    expect(saveButton()).toBeEnabled();
-  });
+  ])(
+    "확인하지 못한 성공은 %s 경고로 알리고 저장은 막지 않는다",
+    async (_name, extra, text) => {
+      previewTestMock.mockResolvedValue({
+        success: true,
+        message: "server text",
+        verified: false,
+        ...extra,
+      });
+      renderStep("http");
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "자격 증명을 확인하지 못했어요" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("저장 준비 완료")).toBeNull();
+      expect(saveButton()).toBeEnabled();
+    },
+  );
 
   it("인증 단계로 돌아갔다가 다시 오면 앞 결과를 쓰지 않고 새로 테스트한다", async () => {
     // 앱의 기본 staleTime 이 1분이라 결과가 캐시에 남으면 값을 고쳐도 앞 결과가 보인다.
@@ -160,6 +165,47 @@ describe("TestStep", () => {
     renderStep("http", client);
     expect(await screen.findByText("저장 준비 완료")).toBeInTheDocument();
     expect(previewTestMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("테스트가 도는 중에 돌아갔다가 다시 와도 앞 결과를 쓰지 않는다", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+    });
+    let finishFirst: (result: unknown) => void = () => {};
+    previewTestMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = resolve;
+      }),
+    );
+    const first = renderStep("http", client);
+    await waitFor(() => expect(previewTestMock).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    previewTestMock.mockResolvedValueOnce({
+      success: false,
+      code: "SOMETHING_NEW",
+      message: "second result",
+    });
+    renderStep("http", client);
+    finishFirst({ success: true, message: "first result" });
+
+    expect(await screen.findByText("second result")).toBeInTheDocument();
+    expect(previewTestMock).toHaveBeenCalledTimes(2);
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("실패한 테스트를 저절로 다시 보내지 않는다", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 0 } },
+    });
+    previewTestMock.mockResolvedValue({
+      success: false,
+      code: "SOMETHING_NEW",
+      message: "raw server text",
+    });
+    renderStep("http", client);
+    expect(await screen.findByText("raw server text")).toBeInTheDocument();
+    expect(previewTestMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([

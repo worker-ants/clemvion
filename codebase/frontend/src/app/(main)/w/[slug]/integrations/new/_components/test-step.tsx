@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -62,12 +62,17 @@ export function TestStep({
   onSave,
   t,
 }: TestStepProps) {
+  // 이 단계에 들어올 때마다 바뀌는 값. 키에 자격 증명을 넣지 않는 대신 이 값으로 앞 시도와 나눈다. 없으면 인증 단계로
+  // 돌아가 값을 고쳐도 앞 값의 결과(끝난 것과 아직 도는 것)가 보인다.
+  const [attempt] = useState(() => Math.random().toString(36).slice(2));
   const test = useQuery({
-    queryKey: ["integrations", "preview-test", serviceType, authType],
+    queryKey: ["integrations", "preview-test", serviceType, authType, attempt],
     enabled: !skipProbe,
     refetchOnWindowFocus: false,
-    // 키에 자격 증명을 넣지 않으므로 결과를 남기지 않는다. 남기면 인증 단계로 돌아가 값을 고쳐도 앞 결과가 보인다.
+    // 다시 쓰지 않는 키라 결과를 남기지 않는다.
     gcTime: 0,
+    // 실패도 테스트의 결과다. 다시 보내면 외부 서버를 한 번 더 부르고 사용자의 동시 실행 몫도 더 쓴다.
+    retry: false,
     queryFn: async () => {
       const result = await integrationsApi.previewTest({
         serviceType,
