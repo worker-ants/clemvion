@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 24
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "a2f2b7042e4049f63742f338498d318fd0e71596550461e31d16182549396c4a"
+content_hash: "427fb1d9471478897c28ee85edf1f37ad7ed04c90fcdc29368606436dde72d87"
 read_as: "approved_fallback"
-task: "CLE-T-HPCQMC"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "848c26b4b769b77a87517982ca5e8a58177deda70f33dba42e8948c932b4ca77"
-etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
+mirror_sha256: "5aa5b47df6ddcb6490b07cc142fd3d6fbddf04be9f909c3fa36fedd1e3d7604a"
+etag: "sha256-ad34ffe92e8acd644ffd8f08a5b7976b4cf36407d734504de71bb9b4681aa043"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `BACKGROUND_BODY_INPUT_WAIT` | `EngineErrorCode` const | Background 본문에서 입력을 기다려야 해 `skipped` 로 닫은 노드. 실행 행에는 쓰지 않는다 | [본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) |
-| `CALLER_WAIT_TIMEOUT` · `CALLER_ENDED` · `CALLER_LOST` | `EngineErrorCode` const | 결과를 기다리던 쪽이 시한이 지났거나 끝났거나 없어져 끊은 자식 실행. `CALLER_LOST` 는 `running` 이던 자식이면 `failed`, 나머지는 모두 `cancelled` 다 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
+| `CALLER_WAIT_TIMEOUT` · `CALLER_ENDED` · `CALLER_LOST` | `EngineErrorCode` const | 결과를 기다리던 쪽이 시한이 지났거나, 끝났거나 신호가 끊겼거나, 없어져 끊은 자식 실행. `CALLER_LOST` 는 `running` 이던 자식이면 `failed`, 나머지는 모두 `cancelled` 다 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
 | `CALLED_EXECUTION_INPUT_WAIT` | `EngineErrorCode` const | 결과를 기다리는 자식 실행에서 노드가 입력 대기를 내 `failed` 로 끝낸 자식 실행과 `skipped` 로 닫은 노드 | [입력 대기를 허용하지 않는다](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다) |
 
 상수로 한 번 더 옮기지 않는 이유는 `codebase/backend/src/nodes/core/error-codes.ts` 의 JSDoc 에 있다. 에러 코드 전체 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 다.
@@ -85,7 +85,7 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 | output_data | JSONB? | 노드 출력. 응답·발행 때 자격 증명 값 패턴을 가린다(DB 는 원문 보존). 범위는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) |
 | error | JSONB? | 에러 정보 `{ code, message, stack? }` |
 | retry_count | Integer | 재시도 횟수 |
-| interaction_data | JSONB? | 사용자 인터랙션 기록(Form 제출이나 버튼 클릭). `{ interactionType: "form_submitted" \| "button_click" \| "button_continue", buttonId?, buttonLabel?, clickedAt, clickedBy }`. 여기의 `interactionType` 은 **사용자가 한 행동의 기록**(사용자 행동 기록) enum 이다. 노드의 대기 상태를 나누는 대기 표면(`WaitingInteractionType`: `form` / `buttons` / `ai_conversation` / `ai_form_render`)과 **이름만 같고 다른 enum** 이다. 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md). 이 필드와 AI 노드의 `output_data.messages` 가 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 분산 기준이며 실행 뒤 타임라인 UI 가 이것으로 다시 구성한다. |
+| interaction_data | JSONB? | 사용자 인터랙션 기록(Form 제출이나 버튼 클릭). `{ interactionType: "form_submitted" \| "button_click" \| "button_continue", buttonId?, buttonLabel?, clickedAt, clickedBy }`. 여기의 `interactionType` 은 **사용자가 한 행동의 기록**(사용자 행동 기록) enum 이다. 노드의 대기 상태를 나누는 대기 표면(`WaitingInteractionType`: `form` / `buttons` / `ai_conversation` / `ai_form_render` / `sop_confirmation`)과 **이름만 같고 다른 enum** 이다. 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md). 이 필드와 AI 노드의 `output_data.messages` 가 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 분산 기준이며 실행 뒤 타임라인 UI 가 이것으로 다시 구성한다. |
 
 **행 생성**:
 
@@ -144,7 +144,6 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 
 **인덱스**: `(owner_id, workflow_id)` 는 사용자의 그 워크플로우 데이터셋 조회용이다. `(workspace_id, visibility)` 는 워크스페이스 공유본 목록 필터용이다.
 
-
 ## 구현 위치
 
 - `codebase/backend/src/modules/executions/entities/execution.entity.ts` (실행 엔티티)
@@ -188,3 +187,4 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+

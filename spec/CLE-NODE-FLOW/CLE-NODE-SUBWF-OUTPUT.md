@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-OUTPUT"
 title: "워크플로우 호출 노드 — 출력 구조"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "70c959fe450b9dfa9ff314dbe93ceb23862a2be0b0c7d9c5b93f959f0dc6cd7d"
+content_hash: "d8e6643e4afc8f36e5c933e1f88bc3b64b2ac17ff5d54a35f5e74c4f2f4edbae"
 read_as: "approved_fallback"
-task: "CLE-T-BHBXYK"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "c1497a21c0fc0ec076dacf458f2f25947d6367dd89fd986d51adb449a6e26844"
-etag: "sha256-0a07d6ea2d7bbd57ba80df62433d84a54b284bebc9626da0b2fdd81dd80c7caa"
+mirror_sha256: "c9a1b699a107289baae6af087697e1338700de3339026de15fe073a91271c0af"
+etag: "sha256-17e9668bc69df2afe246f856fa0924e43ace130844f33d0a85fd0442cf0bdd3c"
 ---
 ## 개요
 
@@ -148,7 +148,7 @@ etag: "sha256-0a07d6ea2d7bbd57ba80df62433d84a54b284bebc9626da0b2fdd81dd80c7caa"
 
 - 엔진은 노드를 실행할 때마다 이 값을 그 출력으로 바꾼다. 끝나는 노드가 둘 이상이면 실행 순서에서 마지막 노드의 출력이다.
 - 비활성 노드는 실행하지 않으므로 이 값을 바꾸지 않는다.
-- `skip_node` 로 건너뛴 노드가 마지막이면 값은 `undefined` 다. 같은 실행에서 그 노드가 앞서 쓴 출력이 있으면 그 값이다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)).
+- `skip_node` 로 건너뛴 노드가 마지막이면 값은 `undefined` 다. 같은 실행에서 그 노드가 앞서 쓴 출력이 있어도 같다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)).
 - 실행한 노드가 진입점 트리거뿐이면 서브 워크플로우 입력이다.
 - 컨테이너 노드가 마지막이면 컨테이너의 완료 출력이다.
 - 서브 워크플로우가 Parallel 로 끝나면(`done` 뒤에 노드가 없으면) Parallel 의 완료 출력이다. 병렬 분기 노드가 Parallel 안에서 실행된 뒤 완료 출력이 쓰이기 때문이다. `PARALLEL_ENGINE=off` 경로에는 완료 출력이 없어 앞 규칙대로 마지막으로 실행한 노드의 출력이다.
@@ -185,8 +185,9 @@ etag: "sha256-0a07d6ea2d7bbd57ba80df62433d84a54b284bebc9626da0b2fdd81dd80c7caa"
 
 Parallel 노드가 병렬 분기 결과를 「출력을 쓴 노드 가운데 위상 순서가 가장 늦은 노드」 로 정하면서 두 문서의 "마지막 노드" 가 다르게 읽힐 수 있게 됐다. 그래서 지금 엔진 동작(`executeInline` 이 노드를 실행할 때마다 반환값을 바꾼다)을 정의로 적었다.
 
-기각한 대안은 Parallel 처럼 출력을 쓴 노드로 좁히는 안이다. 반환값이 바뀌어 기존 워크플로우 동작이 달라지고 엔진 코드를 바꿔야 한다. 기존 워크플로우 영향은 없다.
+기각한 대안은 Parallel 처럼 출력을 쓴 노드로 좁히는 안이다. 그러면 반환값이 바뀌어 기존 워크플로우의 동작이 달라진다. 고른 정의는 그때의 엔진 동작을 그대로 적은 것이라 기존 워크플로우에 영향이 없다.
 
 2026-11-19 에 이 값을 마지막 노드의 핸들러 `output` 으로 정했다(NERV Task `CLE-T-JDYHCF`). 근거와 기각한 대안은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#실행-결과와-서브워크플로-결과도-핸들러-output-을-싣는다)에 있다.
+
 
 

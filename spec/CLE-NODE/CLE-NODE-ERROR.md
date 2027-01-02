@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "5ee2b6153fa46f3ddcae462582b530a73428ea1fc98f6e1d00636069139a998d"
+content_hash: "e9b17f20824cb7e9d729c21e3b06e7257d167141ba301f29dce8e51714f78ab0"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-4EGBWV"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "a44e4382e6d4622e1eea65cba792886746b986bbdce52df234b81880f8d68804"
-etag: "sha256-8fe3232b90a41446020fcee3cd22b6b006e261e5722858094f7b050b8a6c9b35"
+mirror_sha256: "7524965b3344cc32d4e466132da71519150756610e9410b2712489691faad990"
+etag: "sha256-1656f93fd08f40eb0c2505d874725aef6c37202dc80e4545b79cc84cbd84936a"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -83,6 +83,7 @@ flowchart TD
    - 노드 실행 상태(`NodeExecution.status`)를 `skipped` 로 둔다.
    - 에러 정보는 `NodeExecution.error = { message: "..." }` 에 남긴다.
    - 엔진은 이 노드의 출력을 실행 캐시에 쓰지 않는다. 다음 노드는 이 노드에서 오는 입력이 빈 값(`undefined`)인 채로 실행한다.
+   - 같은 노드가 이 실행에서 앞서 쓴 출력도 실행 캐시에서 지운다. 반복의 다음 회차나 되돌아가는 연결선으로 다시 실행한 노드를 건너뛰어도 다음 노드는 빈 값을 받는다. 서버를 다시 시작해 실행을 되살릴 때도 같다([되살리는 자료](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
    - 고른 포트가 없으므로 `error` 를 뺀 출력 연결선이 모두 활성화된다.
    - [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#병렬-분기의-노드-집합과-위상-순서) 의 병렬 분기 안에서 건너뛴 노드는 출력을 쓰지 않으므로 그 병렬 분기의 결과 노드 후보가 아니다(REQ-PARALLEL-030).
 3. 기본 출력 사용(`use_default_output`)
@@ -141,7 +142,6 @@ flowchart TD
 ## 미결 사항
 
 - **워크플로우 수준 자동 재시도의 구현 상태**: 4절은 트리거·스케줄 자동 실행에 워크플로우 설정 재시도(기본 0, 최대 5)를 약속하고 [비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md)은 자동 재시도 요구를 구현 완료로 표시한다. 그러나 워크플로우 설정(`Workflow.settings`)에는 재시도 키가 없고([워크플로우 데이터와 저장 흐름](../CLE-WF/CLE-WF-DATA.md)) 시작 큐(`execution-run`)는 `attempts:1` 로 애플리케이션 재시도를 하지 않는다([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md)). 코드에서 구현을 찾지 못했다. 결정 필요: 4절을 미구현으로 표시하고 비기능 요구사항을 노드 재시도 기준으로 다시 쓸지, 기능을 구현할지.
-- **되돌아가는 연결선으로 다시 실행한 노드를 건너뛸 때 남는 앞 출력** (info): 노드 건너뛰기는 출력을 쓰지 않으므로 그 노드가 같은 실행에서 앞서 쓴 출력이 실행 캐시에 남는다. 다음 노드의 입력, 연결선 활성화, [서브 워크플로우의 최종 노드 출력](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#최종-노드-출력) 이 모두 그 앞 출력을 따른다. 건너뛸 때 앞 출력을 지울지 결정 필요.
 
 ## 구현 위치
 
@@ -208,6 +208,17 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 **기존 워크플로우 영향**: 엔진 동작은 바꾸지 않았으므로 실행 결과는 그대로다. 건너뛴 노드의 출력을 `null` 과 엄격하게 비교하던 표현식은 처음부터 빈 값을 받아 왔으므로 빈 값도 함께 검사하도록 고쳐야 한다.
 
+### 건너뛴 노드는 앞서 남긴 출력도 지운다
+
+결정일: 2027-01-02
+
+같은 노드를 한 실행에서 여러 번 실행하면 앞 실행의 출력이 실행 캐시에 남아 있었다. 그 노드를 이번에 건너뛰면 다음 노드가 지난 회차의 값을 이번 값으로 알고 계속 진행했다. 에러가 난 회차에 다른 회차의 값으로 메일을 보내거나 저장할 수 있으므로 앞 출력을 지우기로 했다.
+
+- 기각한 대안은 앞 출력을 그대로 두는 안이다. 마지막으로 성공한 값을 이어 쓰고 싶으면 그 값을 변수에 담으면 된다. 반대로 지난 회차의 값인지는 다음 노드에서 알아낼 방법이 없다.
+- 지우는 것은 노드 건너뛰기뿐이다. 비활성 노드는 실행한 적이 없어 앞 출력도 없다. 이번 회차에 타지 않은 갈래의 노드는 지우지 않는다. 실행하지 않은 노드라서 `$node["…"]` 로 읽으면 마지막으로 실행한 결과가 나오는 것이 맞다.
+
+**기존 워크플로우 영향**: 반복 안에서 노드를 건너뛸 때 지난 회차의 출력을 받던 워크플로우는 이제 빈 값을 받는다.
+
 ### throw 한 실패의 `error.code` 를 반복 결과와 같은 규칙으로 고른다
 
 결정일: 2026-11-13
@@ -223,3 +234,4 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 - 원래 클래스 이름을 `error.details.name` 에 함께 남긴다: 옛 분기를 옮기기는 쉽다. 하지만 [노드 출력 규약 3.2.1](CLE-NODE-OUTPUT.md#321-details-의-공통-표준-필드) 에 없는 공통 필드를 새로 만들어야 한다. 지금 이 값을 읽는 길은 표현식 하나뿐이라 그 비용이 얻는 값보다 크다고 봤다.
 - 바꾸지 않고 `error.name` 을 예외로 둔다: 카탈로그 밖 값이 계속 나가고 반복 결과와 값이 갈린다.
 - 카탈로그에 없는 실패에 이 정책 전용 새 코드를 쓴다: 카탈로그 등재를 먼저 해야 하고 같은 실패가 반복 결과(`UNKNOWN_ERROR`)와 다른 코드를 낸다. 질문에 예로 든 `NODE_EXECUTION_FAILED` 는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) §6.6 이 노드 출력에 더 이상 쓰지 않는다고 적은 옛 코드라 그대로 쓸 수도 없다.
+

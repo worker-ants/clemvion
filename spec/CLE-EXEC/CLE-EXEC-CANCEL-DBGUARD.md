@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-DBGUARD"
 title: "노드 취소 — DB 관측 취소 가드"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "23c5e02786be90d0cde4a600138ea8a7b4d40d5099baab5fd7e28753adf0383f"
+content_hash: "81d6a940a2587027667c4774669572b6ff8cfdbb61885654f76bd7a7a3642a72"
 read_as: "approved_fallback"
-task: "CLE-T-BHBXYK"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "303a55f2059d6b5c9235ae6fd6c4482b420b429df5b6645e1fa79e4d9d31f389"
-etag: "sha256-67052f768e91eeb57e7b82e75b9c8760b3eed54524c43b78fa0d67cb19167155"
+mirror_sha256: "0446ae4a816e94758908318f455576727b31fe60fe9e56b9854032b75417444c"
+etag: "sha256-99c9919634d4750fe1d1a2e9074a5cb58e8c16cc03b5540c04f51799855ecc33"
 ---
 ## 개요
 
@@ -98,7 +98,7 @@ park·재개 경로는 실행을 메모리에 읽은 뒤 **다시 읽지 않는�
 - `finalizeCancelledExecution` 은 **앱 수준 `??` 병합**을 쓴다. 메모리 값이 비었을 때만 채운다. 조건부 UPDATE 가 0행이면 행을 다시 읽어 DB 가 `CANCELLED` 면 이벤트를 내고 다른 종결이면 건너뛴다.
 - `finalizeGuarded`(마지막 턴 재시도)는 **SQL `COALESCE(col, :new)`** 를 쓴다. 다시 읽기(`SELECT`)와 `UPDATE` 사이의 창을 믿지 않으려는 것이다. UPDATE 문이 그 순간의 DB 값을 다시 평가하므로 그 사이 다른 트랜잭션이 값을 채웠어도 덮지 않는다. 앱 수준 병합은 `SELECT` 시점 스냅샷으로 판단하므로 같은 창을 닫지 못한다.
 
-두 방식 모두 "먼저 커밋된 취소 시각이 기준" 이라는 같은 계약을 지킨다.
+두 방식 모두 "먼저 커밋된 취소 시각이 기준" 이라는 같은 계약을 지킨다. 노드 실행 행에서는 `markNodeCancelled` 가 같은 계약을 지킨다. 이미 취소로 닫힌 행이면 저장된 `finishedAt`·`durationMs` 를 그대로 둔다.
 
 `finalizeCancelledExecution` 의 0행 처리는 2026-08-15 에 두 번 고쳤다. 처음에는 호출자가 UPDATE 결과를 읽지 않아 이미 선점된 실행에도 `EXECUTION_CANCELLED` 가 나갔다. 1차 수정은 형제 `finalizeFailedExecution` 을 그대로 따라 0행이면 무조건 건너뛰게 했는데 그러자 **사용자가 누른 실행 중지가 바깥에 알려지지 않았다**. `stop()` 이 `running`·`pending` 경로에서 이벤트를 내지 않아 이 함수가 유일한 알림 지점이었기 때문이다. 그래서 0행의 두 가지 뜻(`stop()` 이 이미 마감함, 다른 종결자가 이김)을 DB 에 실제로 남은 값으로 가르게 했다. UPDATE 가 썼는지만으로는 둘을 가를 수 없다.
 
@@ -134,3 +134,4 @@ park·재개 경로는 실행을 메모리에 읽은 뒤 **다시 읽지 않는�
 결정일: 2026-11-14
 
 규칙 13~15 의 종결 가드는 먼저 커밋된 상태와 종결 컬럼(`finished_at`·`duration_ms`)을 덮지 않으려는 장치다. 규칙 16 의 가산은 `active_running_ms` 하나만 쓰고 그 컬럼들을 건드리지 않으므로 가드가 막을 대상이 아니다. 0행이라고 이 가산까지 버리면 중지된 실행의 실행 시간에서 마지막 구간이 빠진다. 결정 근거는 [REST 중지 실행의 마지막 구간은 중지 시각까지 센다](CLE-EXEC-DATA-MODEL.md#rest-중지-실행의-마지막-구간은-중지-시각까지-센다) 에 있다.
+

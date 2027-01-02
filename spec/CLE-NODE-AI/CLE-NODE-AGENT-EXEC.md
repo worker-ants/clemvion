@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-EXEC"
 title: "AI 에이전트 노드 — 실행 로직"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "8afdb21fb4d955c1b4d9762dd44f2472b556359df3060315a936a0a41e6da557"
+content_hash: "082f6b25f5d386e9efd682f0c687630fed396be39b808fdb3ef71a1db59d0119"
 read_as: "approved_fallback"
-task: "CLE-T-XVDRT1"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "512c274d2e8a1240d2157f252516b262f59164ac6e9e1e4eafae815c059c67d4"
-etag: "sha256-36081d5661caaea7f0069c2bc41e52a675988e5095eaf1db8973b1fb5e1d6e87"
+mirror_sha256: "b179a2f235a4bc51a5a9abb1638f9b9edc28418df9683e499a705d1bdf3396ef"
+etag: "sha256-ff25e0175d7f5f8a16de48abe233941c9fbc4723e8ee9954cd21e0a0b5ad8d07"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ etag: "sha256-36081d5661caaea7f0069c2bc41e52a675988e5095eaf1db8973b1fb5e1d6e87"
 3. **에이전트 메모리 회수**(`persistent`, LLM 호출 전 동기): [메모리 범위 키](../CLE-AI/CLE-AI-MEMORY.md#메모리-범위-키)로 `agent_memory` 에서 top-k 의미 검색(`memoryTopK`·`memoryThreshold`)을 해 결과를 시스템 프롬프트 안정 프리픽스에 넣는다. 회수 수는 `meta.memory.recalledCount` 다. 구현은 `AiMemoryManager.injectMemoryContext`, 단일 기준은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 다.
 4. **대화 맥락 주입**(LLM 호출 전)
     - `manual`: `contextScope ≠ 'none'` 이면 `ConversationThreadService.getThreadExcludingNode(context, this.nodeId)` 로 자기 턴을 뺀 스레드를 가져와 `messages` 모드면 messages 앞에, `system_text` 모드면 시스템 프롬프트 끝에(`thread-renderer`) 붙인다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 길이 상한으로 버린 턴 수는 `meta.contextInjection.droppedTurns` 다. 대화 맥락 설정은 이 분기에서만 적용한다.
-    - `summary_buffer`·`persistent`: working-memory(자기 이력 + 주입 스레드) 추정 토큰이 `memoryTokenBudget` 을 넘으면 오래된 턴부터 롤링 요약으로 줄인다. 추정은 언어 인식 휴리스틱이다(토큰당 문자 수: 라틴·ASCII 약 4, 한·중·일 약 1.7, 그 밖 약 3). provider tokenizer 정확 카운트가 아닌 근사이며, 지식 저장소 청킹의 `char/3`(`text-chunker`)과 다른 경로다. 요약 블록은 회수 블록과 같은 안정 프리픽스에, 압축하지 않은 최근 원문 턴은 휘발성 꼬리에 둔다. 요약은 임계치에 닿을 때만 갱신한다(매 턴 재요약 금지). 요약 답이 [불완전](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)하면 버리고 이전 요약과 원문 턴을 그대로 둔다. 요약 LLM 호출은 `summaryModelConfigId` 설정을, 비어 있으면 노드 main LLM 을 쓴다. 요약은 `ConversationThread.runningSummary`·`summarizedUpToSeq` 에 둔다. `meta.memory.summarized`·`tokenBudgetUsed` 로 결과를 보인다.
+    - `summary_buffer`·`persistent`: working-memory(자기 이력 + 주입 스레드) 추정 토큰이 `memoryTokenBudget` 을 넘으면 오래된 턴부터 롤링 요약으로 줄인다. 추정은 언어 인식 휴리스틱이다(토큰당 문자 수: 라틴·ASCII 약 4, 한·중·일 약 1.7, 그 밖 약 3). provider tokenizer 정확 카운트가 아닌 근사이며, 지식 저장소 청킹의 `char/3`(`text-chunker`)과 다른 경로다. 요약 블록은 회수 블록과 같은 안정 프리픽스에, 압축하지 않은 최근 원문 턴은 휘발성 꼬리에 둔다. 요약은 임계치에 닿을 때만 갱신한다(매 턴 재요약 금지). 도구 항목(`ai_tool`)은 압축 범위에 들지만 요약할 글에서는 뺀다. 요약 답이 [불완전](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)하면 버리고 이전 요약과 원문 턴을 그대로 둔다. 요약 LLM 호출은 `summaryModelConfigId` 설정을, 비어 있으면 노드 main LLM 을 쓴다. 요약은 `ConversationThread.runningSummary`·`summarizedUpToSeq` 에 둔다. `meta.memory.summarized`·`tokenBudgetUsed` 로 결과를 보인다.
 5. **`ai_user` 턴 누적**: `userPrompt` 를 풀어낸 직후 LLM 호출 전에 한 번 넣는다.
 6. **LLM 호출**: 시스템 프롬프트와 `userPrompt` 로 부르고 `tools` 에 위 도구를 싣는다. 진입점은 `executeSingleTurn` 이다.
 7. **`ai_assistant` 턴 누적**: 정상 종료면 최종 `output.result.response`(json 모드는 `JSON.stringify`)를, 조건으로 나갈 때도 분기 직전 마지막 응답을 넣는다. 도구 반복 중 assistant 응답과 도구 결과(지식 저장소·MCP·조건·일반 도구)는 `includeToolTurns: true` 일 때만 넣는다. 결과는 LLM 에 돌려준 문자열 그대로이고 실행하지 않은 호출의 결과도 넣는다. 표시 도구(`render_*`)의 결과는 넣지 않는다.
@@ -207,3 +207,4 @@ dry-run 여부는 도구 프로바이더 실행 문맥의 `ProviderExecCtx.dryRu
 ### 멀티턴 누적 messages 물리 압축
 
 처음에는 멀티턴 요약을 system 프리픽스에 더하기만 하고 누적 `messages` 는 지우지 않았다(짝이 깨질 걱정). 그러면 누적 messages 가 계속 늘어 절감이 프리픽스에 그쳤다. 모든 tool_use 의 tool_result 는 다음 `user` 메시지 전에 끝나므로, `user` 경계에서만 자르면 짝을 가르지 않고 오래된 교환을 지울 수 있다. `manual` 은 대상이 아니다.
+

@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-PIPELINE"
 title: "응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "5b65fe3369184c802a525e6d173b93e6c0f3ebd74b6168cc9033fb6eb139d9aa"
-read_as: "approved"
-task: null
+content_hash: "6a38ebae8642b4971161420ed665c10850b586cc9c3d10521785dcede1a832d2"
+read_as: "approved_fallback"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "51a49318876658c7c1a92c8f7aa0bb076d61d0cb74d05cc064ac0db9607ef365"
-etag: "sha256-41a5cd739c91e3ed725740bac319ca100f0de7096987cd1d1ae9dca4df35cbcc"
+mirror_sha256: "9ab7458e77fd0707f2b322f65a97917a423ba995ff1789bc4eeef0c23e715a59"
+etag: "sha256-5571225750f4ba11fdca58def3b646290831d829dd01943d6d40e43730f14443"
 ---
 ## 개요
 
@@ -79,24 +79,26 @@ etag: "sha256-41a5cd739c91e3ed725740bac319ca100f0de7096987cd1d1ae9dca4df35cbcc"
 두 층에서 지킨다.
 
 1. **함수 안**: `deepRedactObject` 는 자격 증명 키의 값이 **이미 마스킹 마커면 덮지 않는다**(`isMaskedMarker(v) ? v : VALUE_MASK_MARKER`). 앞 층이 남긴 키 마커가 값 마커로 바뀌면 두 마스킹 마커의 뜻 구분이 사라진다. 키 이름 판정의 이야기이고 헤더 값 검증 에러 패턴은 예외다(규칙 5, §3.10).
-2. **호출 순서**: `WebsocketService.toFanoutEnvelope` 은 아래 네 단계이고 **뒤에서 다시 마스킹하지 않는다.** 4단계가 payload 에 붙이는 것은 서버가 만든 식별자 `triggerId` · `workflowId` 뿐이다. 라우팅 정보 `chatChannel` 은 payload 밖 `routing` 필드에 실리고 키 이름 마스킹(`sanitizePayloadForWs`, §7 표 4행)만 거친다. 뒤에서 값 마스킹을 다시 걸면 그 키 마커를 값 마커로 덮는다(그 키 마커는 기존 테스트가 고정하는 계약이다).
+2. **호출 순서**: `WebsocketService.toFanoutEnvelope` 은 아래 다섯 단계이고 **뒤에서 다시 마스킹하지 않는다.** 5단계가 payload 에 붙이는 것은 서버가 만든 식별자 `triggerId` · `workflowId` 뿐이다. 라우팅 정보 `chatChannel` 은 payload 밖 `routing` 필드에 실리고 키 이름 마스킹(`sanitizePayloadForWs`, §7 표 4행)만 거친다. 뒤에서 값 마스킹을 다시 걸면 그 키 마커를 값 마커로 덮는다(그 키 마커는 기존 테스트가 고정하는 계약이다).
 
 ```mermaid
 flowchart LR
   A[maskWireEnvelope<br/>wire 단계 마스킹] --> B[stripExternalOnlyFields<br/>디버그 필드 제거]
   B --> C[allowlistFanoutNodeOutput<br/>fail-closed 허용 목록]
-  C --> D[attachRoutingContext<br/>triggerId·workflowId 부착]
+  C --> D[omitFanoutThreadToolTurns<br/>대화 스레드의 도구 항목 제거]
+  D --> E[attachRoutingContext<br/>triggerId·workflowId 부착]
 ```
 
 - 노드 이벤트의 `error` 는 1단계 앞에서 에러 표면 마스커를 지난다(2027-01-01, [실행 표면 §3.6](CLE-API-EGRESS-SURFACE.md#36-실행노드-이벤트-발행의-자유-텍스트)). 1단계는 이미 `***` 인 값을 다시 바꾸지 않는다.
 - 3단계 `allowlistFanoutNodeOutput`(2026-08-24)은 fail-closed 허용 목록이다. 앞의 `stripExternalOnlyFields` 가 이름을 아는 것을 빼는 deny-list(fail-open)인 반면, 이쪽은 `nodeOutput`·`buttonConfig.nodeOutput`·`output` **세 자리**에서 아는 것만 남긴다. AI 노드의 `config` 도 이 단계에서 뺀다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
-- 2~4단계의 순서는 `toFanoutEnvelope` 함수 본문이 지키는 순서다. 3단계 허용 목록은 최상위 `nodeOutput`·`output` 과 `buttonConfig.nodeOutput` 안쪽만 좁히고 다른 최상위 키는 건드리지 않는다. 그래서 4단계가 붙이는 서버 식별자 `triggerId`·`workflowId` 는 허용 목록 대상이 아니다.
+- 4단계 `omitFanoutThreadToolTurns`(2027-01-02)는 최상위 `conversationThread` 에서 `ai_tool` 항목과 남은 항목의 `toolCalls` 를 뺀다. 규칙은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md#규칙) 12 가 정한다.
+- 2~5단계의 순서는 `toFanoutEnvelope` 함수 본문이 지키는 순서다. 3단계 허용 목록은 최상위 `nodeOutput`·`output` 과 `buttonConfig.nodeOutput` 안쪽만 좁히고 다른 최상위 키는 건드리지 않는다. 그래서 5단계가 붙이는 서버 식별자 `triggerId`·`workflowId` 는 허용 목록 대상이 아니다.
 - **라우팅 정보는 payload 밖에 둔다(2026-11-20).** fanout 이벤트는 payload 와 별도 필드 `routing: { chatChannel }` 을 함께 담는다. `routing` 은 fanout 이벤트 타입(`FanoutExecutionChannelEvent`)의 필드이고 값 마스킹과 허용 목록을 거친 payload 와 따로 붙는다. `routing` 을 읽는 것은 서버 안 채팅 채널 dispatcher(`ChatChannelDispatcher`)뿐이고 발송 대상을 `event.routing` 에서 찾는다. SSE 와 EIA 알림 웹훅은 payload 만 직렬화하므로 **외부 소비자에는 `chatChannel` 이 실리지 않는다.** 채널 정보가 필요한 워크플로우는 실행 입력 `inputData.chatChannel` 을 자기 출력에 싣는다(Rationale 「`chatChannel` 을 외부 fanout payload 에서 뺀 이유」).
 - **1단계 → fanout 진입과 subject 입력은 타입으로 묶었다(2026-11-06).** `maskWireEnvelope` 는 파일 안 brand 를 붙인 이벤트 봉투(`MaskedWireEnvelope`)를 돌려주고 `toFanoutEnvelope` 는 그 타입만 받는다. `FanoutEnvelope` 를 만드는 곳은 `toFanoutEnvelope` 하나다. `executionEventSubject` 는 payload 가 `FanoutEnvelope` 인 `FanoutExecutionChannelEvent` 만 받는다. 그래서 값 마스킹을 건너뛴 이벤트 봉투나 `toFanoutEnvelope` 를 지나지 않은 이벤트 봉투를 subject 에 넣으면 빌드가 깨진다. 소비처가 보는 `executionEvents$` 의 `ExecutionChannelEvent` 에는 brand 를 걸지 않았다(Rationale 「fanout 봉투를 타입으로 묶은 이유」).
 - **타입이 막지 못하는 것이 남는다.**
   - 타입 단언(`as`)은 막지 못한다. brand 가 붙은 이벤트 봉투를 spread 해 필드를 더하는 것도 막지 못한다.
   - 표지 타입(`FanoutEnvelope`·`MaskedWireEnvelope`·`FanoutExecutionChannelEvent`)으로의 단언이 정한 자리(`toFanoutEnvelope`·`maskWireEnvelope`) 밖에 없는지, subject 에 넣는 payload 가 `toFanoutEnvelope` 의 결과인지는 소스 스캔 테스트(`websocket-fanout-envelope.spec.ts`)가 본다. 타입 이름으로 찾으므로 별칭을 거친 단언은 잡지 못한다.
-  - `toFanoutEnvelope` 안 2~4단계(strip → allowlist → attach)의 순서는 여전히 한 함수 안의 규율이다. 컴파일러도 가드도 그 순서를 보지 않는다. 그래서 여기 적는다.
+  - `toFanoutEnvelope` 안 2~5단계(strip → allowlist → omit → attach)의 순서는 여전히 한 함수 안의 규율이다. 컴파일러도 가드도 그 순서를 보지 않는다. 그래서 여기 적는다.
 - **순서 계약의 확인 범위는 `toFanoutEnvelope` 경로다.** 종결 에러 payload(`TerminalErrorPayload`)는 그 대상이 아니다(2026-08-29 전수 확인). 그 payload 를 채우는 `toTerminalErrorPayload` 호출부는 **5곳이고 모두 발행 쪽**(`chat-channel.dispatcher` 1, `execution-engine.service` 3, `retry-turn.service` 1, DB 쓰기 0)이다. 마스킹은 `sanitizeErrorMessage` 가 아니라 `redactTerminalError` → `deepRedactErrorSecrets`(§7 표 2행)라는 **별도 관문**으로 걸린다. `sanitizeErrorMessage` 의 실제 범위는 실패 알림과 Background 본문 실행 이벤트다. 두 경로는 방어 강도가 달라 하나의 "전 경로 불변식" 으로 묶지 않는다.
 
 ## 7. 마스커 좌표계
@@ -216,4 +218,5 @@ NERV Task `CLE-T-FTA848` 에서 사람이 정한 결정 (a)다. 구현은 NERV T
 - **기각한 대안 (b)**: `chatChannel` 을 외부 필드로 문서화하고 세 키(`provider` · `conversationKey` · `channelUserKey`)로 좁힌다. 문서에 없던 필드라 이 필드를 쓰는 소비자가 없다. 최종 사용자 식별자를 외부로 보낼 이유도 없다. 그래서 계약으로 굳히지 않고 뺐다.
 - **마스커는 합치지 않는다(carve-out 유지)**: 두 마스커가 서로 다른 불변식을 지킨다는 기존 결정을 잇는다([좌표계를 문서로 둔 이유](#좌표계를-문서로-둔-이유) 의 기각한 대안 「세 상한을 하나로 합쳐 좌표계를 없앤다」). 그 결정은 깊이 상한을 두고 내렸고 키 패턴도 같은 이유로 갈라 둔다. WebSocket 쪽 `CREDENTIAL_KEY_PATTERN` 에는 공용본의 `x[_-]api[_-]?key` 가 없다. 이 차이가 외부 표면에 남던 자리는 값 마스킹 뒤에 붙는 `chatChannel` 하나였다. 이제 그 객체는 외부로 나가지 않으므로 키 패턴을 합칠 새 이유도 생기지 않았다(§7). 코드 JSDoc 의 «REST 표면 전용» 서술은 «값 마스킹 뒤에 붙는 서버 조립 객체에만 쓰인다» 로 고친다.
 - **호환성 주의**: 외부 wire 에서 `chatChannel` 필드가 빠진다. SSE 프레임과 EIA 알림 웹훅 본문의 `payload` 가 그 자리다. 저장소에 CHANGELOG 가 없어 이 항목과 구현 PR 본문에 남긴다.
+
 

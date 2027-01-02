@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-COMMANDS"
 title: "WebSocket 이벤트와 명령 — 실행 제어 명령과 ack"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "00f8f487aa36831d7a88217380ad2a4cfe36273b4c9f78f111e2857b525571e5"
+content_hash: "eff32aece267f25d3db7da300a83b4135fc953f3fb7a238f88cbef5b89231f83"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "d074084d0d74fbf0bf3615d39b09db4e1be290c71c2a9ce3945c44eb2f0a319e"
-etag: "sha256-c727b8bc387241adc87474eedb58e33eca890c1e408d0513cef679e3929de22f"
+mirror_sha256: "5d9e7bff2959b19932a3e658c6508616de02c5b7864016170844fc90bfe90752"
+etag: "sha256-7ba81cce8852d3c643235787134ce641609227e140ffaa4c1531a0535ef431ab"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -109,7 +109,7 @@ etag: "sha256-c727b8bc387241adc87474eedb58e33eca890c1e408d0513cef679e3929de22f"
 | `INVALID_BUTTON_ID` | 존재하지 않는 버튼 ID |
 | `INVALID_EXECUTION_STATE` | 실행이 기대한 상태가 아님(네 명령은 입력 대기를, `retry_last_turn` 은 `failed` 를 기대). WebSocket 전용 코드다. REST 진입점은 422 `INVALID_STATE` 로 적는다(의도한 분리) |
 | `EXECUTION_MESSAGE_TOO_LONG` | `submit_message` 메시지가 최대 길이(10000자)를 넘음. 발행 쪽 동기 검증(typed `MessageTooLongError`) |
-| `VALIDATION_ERROR` | `submit_form` 필드 검증 실패(필수, 타입, minLength·maxLength, min·max, 정규식, select·radio 선택지, `type:'file'` MIME·크기·개수). 발행 쪽 `continueExecution` 관문이 노드 설정의 필드 정의로 동기 검증한다(typed `FormValidationError`). EIA REST 의 `400 VALIDATION_ERROR` 와 같은 뜻, 같은 검증 지점이다. SOP 에이전트 노드에 온 `submit_form` 은 필드 정의 대신 카드 응답 형식(`decision` 세 값, `caseId` · `actionId` 문자열, `version` 정수, `changes` 객체)을 같은 관문에서 검사한다. 대기 표면이 `sop_confirmation` 이든 `ai_conversation` 이든 같다. 키가 지금 카드와 다르기만 한 응답은 거부하지 않는다. 실행 상태는 유지되어 다시 제출할 수 있다. ack 는 평면 `{ success:false, error, errorCode:'VALIDATION_ERROR' }` 이고 **필드별 `details[]` 가 없다.** 필드별 상세(`{field,message,code}`)는 EIA REST 경로(`400` body `error.details[]`, [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))에서만 준다. WebSocket 클라이언트는 사람용 `error` 문자열로 폼을 다시 보인다 |
+| `VALIDATION_ERROR` | `submit_form` 필드 검증 실패(필수, 타입, minLength·maxLength, min·max, 정규식, select·radio 선택지, `type:'file'` MIME·크기·개수). 발행 쪽 `continueExecution` 관문이 노드 설정의 필드 정의로 동기 검증한다(typed `FormValidationError`). EIA REST 의 `400 VALIDATION_ERROR` 와 같은 뜻, 같은 검증 지점이다. AI 에이전트가 `render_form` 으로 띄운 폼의 응답은 필드 정의로 검증하지 않고 그대로 LLM 에 넘긴다. SOP 에이전트 노드에 온 `submit_form` 은 필드 정의 대신 카드 응답 형식(`decision` 세 값, `caseId` · `actionId` 문자열, `version` 정수, `changes` 객체)을 같은 관문에서 검사한다. 대기 표면이 `sop_confirmation` 이든 `ai_conversation` 이든 같다. 키가 지금 카드와 다르기만 한 응답은 거부하지 않는다. 실행 상태는 유지되어 다시 제출할 수 있다. ack 는 평면 `{ success:false, error, errorCode:'VALIDATION_ERROR' }` 이고 **필드별 `details[]` 가 없다.** 필드별 상세(`{field,message,code}`)는 EIA REST 경로(`400` body `error.details[]`, [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))에서만 준다. WebSocket 클라이언트는 사람용 `error` 문자열로 폼을 다시 보인다 |
 | `EXECUTION_INTERNAL_ERROR` | 재개 처리 중 typed `ExecutionError` 가 아닌 내부 에러(DB, 서드파티, 예기치 못한 throw). ack `error` 는 **고정 일반 문자열**이고 내부 `error.message` 는 클라이언트에 보내지 않는다(서버 로그 전용) |
 
 **큐 적재 실패**: 재개 메시지를 재개 큐에 넣지 못하면(Redis 장애 등) 네 명령은 실패 ack `{ success: false, error: 'Continuation could not be queued. Please try again.' }` 를 돌려준다. `errorCode` 는 싣지 않는다. 실행은 입력 대기 그대로다. ack 는 서버에 저장되지 않으므로 클라이언트가 같은 명령을 다시 보내면 새로 처리된다. 같은 실패를 REST `/continue` 와 EIA REST 는 503 `EXECUTION_ENQUEUE_FAILED` 로 알린다. EIA 에서 503 을 받는 요청의 범위는 [EIA 수신 API와 SSE 「명령 에러」](../CLE-IX/CLE-EIA-INBOUND.md#명령-에러) 에 있다. `retry_last_turn` 의 큐 적재 실패는 §2.4 에 있다. 진입점별 표면의 기준은 [큐 워커와 동시 실행 제한 「발행 결과와 ack 에러 표면」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-결과와-ack-에러-표면) 이다.
@@ -216,3 +216,4 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 뷰어의 입력 대기 응답을 막기로 했다([근거](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#입력-대기-응답은-편집자-이상만-한다)). 소켓은 연결할 때의 토큰 클레임만 들고 있고 클레임에 역할이 없다. 연결할 때 읽어 둔 역할을 쓰는 안은 기각했다. 그 뒤 뷰어로 내려간 멤버가 토큰 만료까지 응답할 수 있어서 요청마다 역할을 읽는 HTTP 와 달라진다. 실행 엔진의 재개 메서드에서 검사하는 안도 기각했다. EIA 와 채팅 채널이 같은 메서드를 써서 외부 사용자의 응답까지 막힌다.
 
 게이트웨이는 `@Roles()` 를 쓸 수 없어([전송 계층](CLE-API-WS.md#1-전송-계층)) 핸들러가 검사를 직접 부른다. 새 명령이 검사를 빠뜨리지 않도록 판정은 함수 하나에 두고, `execution.*` 명령 전부가 뷰어를 거부하는지 `websocket.gateway.spec.ts` 가 핸들러 목록을 읽어 확인한다.
+
