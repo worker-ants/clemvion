@@ -341,7 +341,6 @@
     "codebase/backend/src/nodes/integration/cafe24/metadata/date-descriptions.ts": 1,
     "codebase/backend/src/nodes/integration/cafe24/metadata/index.ts": 2,
     "codebase/backend/src/nodes/integration/cafe24/metadata/metadata.spec.ts": 2,
-    "codebase/backend/src/nodes/integration/cafe24/metadata/planned.ts": 1,
     "codebase/backend/src/nodes/integration/cafe24/metadata/public-meta.spec.ts": 1,
     "codebase/backend/src/nodes/integration/cafe24/metadata/public-meta.ts": 3,
     "codebase/backend/src/nodes/integration/cafe24/metadata/restricted-approval.ts": 2,

@@ -194,10 +194,10 @@ export const integrations = {
   recommendedBadge: "권장",
   approvalRequiredBadge: "별도 승인",
   approvalRequiredTooltip:
-    "카페24 본사 승인이 필요한 권한이에요. 미승인 상태로 동의를 시도하면 invalid_scope 로 실패하거나, 인증 후 호출 시 403 이 반환될 수 있어요.",
+    "카페24 별도 승인이 필요한 권한이에요. 미승인 상태로 동의를 시도하면 invalid_scope 로 실패하거나, 인증 후 호출 시 403 이 반환될 수 있어요.",
   approvalInquiryLink: "Cafe24 개발자센터 문의 →",
   cafe24RestrictedScopeNotice:
-    "선택한 권한 중 카페24 본사 승인이 필요한 항목이 있어요 ({{count}}개). 미승인 상태로 진행하면 OAuth 또는 호출 단계에서 실패할 수 있어요.",
+    "선택한 권한 중 카페24 별도 승인이 필요한 항목이 있어요 ({{count}}개). 미승인 상태로 진행하면 OAuth 또는 호출 단계에서 실패할 수 있어요.",
   cafe24RestrictedApprovalApiError:
     "이 권한은 카페24 별도 승인이 필요해요 — {{scopes}}",
   cafe24ScopeWarning:

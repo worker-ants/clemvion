@@ -64,7 +64,7 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 | 값 | 의미 | 백엔드 메타데이터 |
 |-----|------|------|
 | `supported` | 노드/MCP Bridge 에서 호출 가능 | `CAFE24_OPERATIONS_BY_RESOURCE[resource]` 에 row 존재 |
-| `planned` | 카탈로그에 등재만, 미구현. UI 의 Operation 드롭다운에 **disabled + "지원 예정" 배지** 로 노출 | `CAFE24_OPERATIONS_BY_RESOURCE` (supported 메타데이터) 에는 row 없음. 단 전용 mirror `CAFE24_PLANNED_BY_RESOURCE` (`metadata/planned.ts`) 에 `{ id, paginated? }` row 가 존재해야 하며, 이 mirror 가 `GET /nodes/definitions` 로 노출돼 프론트 Operation select 의 "지원 예정" 배지를 구동한다. catalog 의 모든 `planned` row ↔ mirror 는 §4 규칙8 로 양방향 강제. 현재 18 resource 전부 planned 0 이므로 mirror (`planned.ts`) 도 모두 빈 배열 |
+| `planned` | 카탈로그에 등재만, 미구현. UI 의 Operation 드롭다운에 **disabled + "지원 예정" 배지** 로 노출 | `CAFE24_OPERATIONS_BY_RESOURCE` (supported 메타데이터) 에는 row 없음. 단 전용 mirror `CAFE24_PLANNED_BY_RESOURCE` (`metadata/planned.ts`) 에 `{ id, paginated? }` row 가 존재해야 하며, 이 mirror 가 `GET /nodes/definitions` 로 노출돼 프론트 Operation select 의 "지원 예정" 배지를 구동한다. catalog 의 모든 `planned` row ↔ mirror 는 §4 규칙8 로 양방향 강제. `planned` 행이 없는 resource 는 mirror (`planned.ts`) 에 빈 배열로 둔다 |
 | `deprecated` | Cafe24 가 제거 또는 deprecate 했고 우리 노드에서도 더 이상 호출 안 함. **본 도메인은 외부 API operation 폐기 상태다. 스펙 문서 자체의 폐기를 뜻하던 옛 스펙 frontmatter `status: archived`(NERV 전환 단계 5 에서 걷었다. [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE-MIGRATION) R-4)와는 별 도메인이다** | row 없으면 정상. 있으면 마이그레이션 대상 |
 
 `planned` 행의 `method`/`path`/`scope` 가 `?` 인 경우, 구현 시점에 공식 docs 를 다시 검증한 뒤 `supported` 로 승격시키며 정확한 값으로 갱신한다.
@@ -97,7 +97,7 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 
 | Resource | Supported | Planned | Cafe24 docs sub-resource 수 |
 |----------|-----------|---------|---|
-| [store](./store.md) | 105 | 0 | 50+ |
+| [store](./store.md) | 105 | 1 | 50+ |
 | [product](./product.md) | 62 | 0 | 28 |
 | [order](./order.md) | 104 | 0 | 47 |
 | [customer](./customer.md) | 22 | 0 | 12 |
@@ -105,7 +105,7 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 | [design](./design.md) | 9 | 0 | 3 |
 | [promotion](./promotion.md) | 33 | 0 | 10 |
 | [application](./application.md) | 17 | 0 | 8 |
-| [category](./category.md) | 17 | 0 | 5 |
+| [category](./category.md) | 17 | 2 | 5 |
 | [collection](./collection.md) | 15 | 0 | 5 |
 | [supply](./supply.md) | 20 | 0 | 6 |
 | [shipping](./shipping.md) | 15 | 0 | 5 |
@@ -115,9 +115,9 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 | [mileage](./mileage.md) | 8 | 0 | 5 |
 | [notification](./notification.md) | 12 | 0 | 7 |
 | [translation](./translation.md) | 9 | 0 | 4 |
-| **합계** | **485** | **0** | **~250** |
+| **합계** | **485** | **3** | **~250** |
 
-> 18 resource 전부 0-planned. `store.md` 의 `privacy_*` id 명명 우려 (별 `privacy` resource 와 prefix 충돌) 는 별 트랙으로 follow-up 가능.
+> `planned` 행은 `category` 의 `mains_update` · `mains_delete` 와 `store` 의 `socials_apple_update` 세 개다(아래 Rationale 의 G-3l 정정). `store.md` 의 `privacy_*` id 명명 우려 (별 `privacy` resource 와 prefix 충돌) 는 별 트랙으로 follow-up 가능.
 
 > "Cafe24 docs sub-resource 수" 는 공식 docs 좌측 사이드바에서 본 resource 그룹 아래의 두 번째 레벨 항목 수다. 각 sub-resource 마다 통상 2~5 operation 이 존재하므로 operation 합계는 ~500.
 
@@ -141,6 +141,7 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 
 - 경로: `codebase/api-catalogs/cafe24/<resource>/<entity_id>.md` (예: `store/activitylogs.md`, `product/products.md`).
 - `<entity_id>` 는 Cafe24 docs 의 sub-resource 식별자 (kebab-case — docs anchor 식별자와 동일 형식, 예: `appstore-orders`). 한 resource 내 unique.
+- 중첩 sub-resource 는 `__` 로 부모와 자식을 잇고 각 세그먼트는 kebab-case 로 쓴다 (예: `category/categories__decorationimages.md`, `community/boards__articles__comments.md`). NERV 사본의 키는 `CLE-C24-<RESOURCE>-<ENTITY>` 다. 대문자로 쓰고 `__` 는 `--` 로 바꾼다 (예: `CLE-C24-CATEGORY-CATEGORIES--DECORATIONIMAGES`). `-` 와 `__` 로만 갈리는 이름은 [`../README.md`](../README.md) 의 「카탈로그를 바꿀 때」 4번을 따른다.
 - frontmatter: `resource`, `entity`, `cafe24_docs` (공식 docs anchor URL), `source` (추출 출처·일자).
 - **frontmatter 검증 범위**: 본 field-level 파일은 생성기 산출물(레퍼런스)이라 frontmatter(`id`/`status`) 검증 대상이 아니다. 카탈로그 최상위 `<resource>.md` 인덱스의 `id` · `status` · `code:` 는 `codebase/backend/src/nodes/integration/api-catalog-index-frontmatter.spec.ts` 가 검증한다. 2026-10-02 `codebase/api-catalogs/` 로 옮기기 전에는 spec frontmatter 가드가 같은 일을 했다(근거 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE-MIGRATION) R-7).
 
@@ -159,6 +160,7 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
   - **응답 body 샘플 (Response)**: HTML 의 request/response 예시는 JS 가 런타임에 별도 JSON 에서 주입하므로 정적 저장본엔 빈 `<pre>` 로만 남는다. 실제 샘플은 code 엔드포인트 `https://developers.cafe24.com/docs/code/api/admin/shell/<data-resource>.json` 에 operation 별 `{"<METHOD>_<Title>":{"<Title>":{"REQUEST","RESPONSE"}}}` 형태로 존재하며, 생성기가 entity 별로 fetch 해 `RESPONSE` 를 옮긴다. URL 의 `shell` 은 코드샘플 언어(shell/java/python/node/php/go) 중 하나일 뿐 — RESPONSE 는 언어무관이라 shell 하나만 받는다. `<data-resource>` 는 entity id 의 hyphen 을 underscore 로 치환한 값.
 - docs 가 type 컬럼을 별도 제공하지 않으므로(설명문 내 산문 형태) 본 카탈로그도 `제약`(형식·길이·최대값·날짜 등 `<em>` 노트)과 `설명`을 그대로 옮긴다. 정식 type 추론은 backend 메타데이터 작업(`cafe24-api-metadata.md`) 의 몫.
 - docs 개정 시 **동일 추출 파이프라인으로 재생성**한다 — 생성기는 [`_generator.py`](./_generator.py) (`python3 _generator.py <docs-full-page.html>` — 응답 fetch 포함, 캐시는 `.resp-cache/` gitignore. `--no-responses` 로 HTML 만 생성 가능). 결정적·멱등이므로 재실행해도 손댄 적 없는 파일은 그대로다. 재생성으로 바뀐 파일의 NERV 사본도 고친다. 어느 사본을 같은 작업에서 고치는지는 [`../README.md`](../README.md) 의 「사본 갱신 범위」 를 따른다. 손으로 행을 추가할 때도 반드시 공식 docs 를 출처로 한다.
+- **지금은 생성기가 응답 샘플을 받지 못한다 (2027-01-02 확인)**: 위 code 엔드포인트가 404 를 돌려준다(`mains` · `socials_apple` 두 entity 로 확인). 공식 문서는 operation 마다 페이지가 하나인 `https://apidocs.cafe24.com/docs/guide/intro` 로 옮겼다. 새 페이지는 OpenAPI 문서 형식이고 옛 형식의 JSON 을 주는 주소는 찾지 못했다. 생성기가 읽는 HTML 표와 JSON 구조가 달라 주소만 바꿔서는 돌지 않는다. 지금 있는 필드 파일은 옮기기 전 문서에서 뽑은 것이다. 생성기가 새 문서를 읽도록 고치기 전에는 다시 생성하지 않고, 값을 확인할 때는 새 문서의 operation 페이지를 본다.
 - **응답 래퍼 ↔ 요청 파라미터 이름 충돌 회귀 검증(수동)**: 응답 body 의 래퍼 객체/배열 이름이 동일 entity 의 요청 파라미터명과 충돌하는 경우(`order`/`category` 등), `resp_param_rows` 의 cross-map fallback 은 스칼라 필드에만 적용되고 컨테이너(obj/arr)는 `(응답 객체)`/`(목록)` 라벨로 유지돼야 한다. 재생성 후 해당 entity(예: `application/appstore-orders.md`, `order/orders.md`, `store/orders-setting.md`, `store/users.md`)의 응답 표에서 래퍼 행이 정렬 파라미터 설명("정렬 순서 asc…") 등 스칼라 설명을 가져오지 않았는지 확인한다.
 
 ### 7.4 동기 검사와의 관계
@@ -169,7 +171,7 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 
 ## 8. operation 제거 절차
 
-§6(등재)의 역과정. operation 을 카탈로그·메타데이터에서 내릴 때:
+[「신규 operation 등재 절차」](#6-신규-operation-등재-절차)의 역과정이다. operation 을 카탈로그·메타데이터에서 내릴 때:
 
 1. backend 메타데이터 `<resource>.ts` 의 operation row 삭제.
 2. 본 카탈로그 index `<resource>.md` 의 표 row + 관련 seed note/footnote 삭제.
@@ -179,6 +181,8 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
 6. 이 디렉토리의 파일을 먼저 고치고, 바뀐 파일의 NERV 사본(`CLE-C24-CATALOG` 과 그 하위 문서)을 뒤따라 고친다([`../README.md`](../README.md)).
 
 > **`deprecated`(§3) 와 outright 제거의 구분**: `status: deprecated` 는 **Cafe24 공식 문서에 한 번 등재됐다가 폐기된** operation 의 전환 상태에만 쓴다. 반대로 **docs 에 한 번도 등재된 적 없는 미문서화 seed**(과거 Chrome 식별 기반으로 추가됐으나 공식 docs 에 부재 확정된 row)는 `deprecated` 단계 없이 **outright 제거**가 적합하다 — 사용자에게 노출할 폐기 안내 대상이 아니라 처음부터 비동작(404)이던 항목이기 때문이다.
+
+> **필드 문서도 함께 본다**: docs 부재를 근거로 operation 을 내리거나 `KNOWN_DOCS_ABSENT` 에 올릴 때는 그 entity 의 필드 문서(§7)와 공식 문서의 operation 페이지를 먼저 대조한다. 필드 문서에 그 operation 절이 있으면 부재로 정하지 않고 공식 문서를 다시 확인한다.
 
 ## Rationale
 
@@ -190,3 +194,6 @@ resource 이름은 `Cafe24Resource` enum (`codebase/backend/src/nodes/integratio
   - 받아들인 비용: 사본은 초안과 사람 승인을 거쳐 고치므로 정본보다 늦을 수 있다. 사본이 정본과 어긋났는지 확인하는 자동 검사도 없다. 그 사이의 영향은 NERV 에서 카탈로그를 읽는 사람과 에이전트에만 간다. 테스트와 생성기는 정본을 읽는다. 어긋나면 정본이 이긴다. 그래서 카탈로그를 바꾸는 작업이 바뀐 파일의 사본도 함께 고친다(§6 · §8). 생성기를 다시 돌려 바뀐 파일이 많을 때(필드 파일 222편 · 색인 18편이 한꺼번에 바뀔 수 있다)의 범위는 [`../README.md`](../README.md) 의 「사본 갱신 범위」 에 있다.
   - 옮기며 바뀐 가드: 최상위 색인의 frontmatter 검증은 spec 가드에서 `api-catalog-index-frontmatter.spec.ts` 로 넘어갔다. 이 테스트는 색인 `<resource>.md` 마다 `id` 가 `<resource>` 인지, `status: implemented` 이면 `code:` 가 하나 이상 있고 적힌 경로가 모두 실재하는지 본다. 필드 파일(`<resource>/<entity>.md`)은 대상이 아니다(§7.1).
 - **미문서화 seed 9개 outright 제거 (G-3l, 2026-06-27)**: `customer_get/update`·`coupon_get/delete`·`applications_list`·`webhooks_list`·`mains_update/delete`·`socials_apple_settings_get` 는 Cafe24 공식 docs(Latest 2026-03-01)에 부재한 backwards-compat seed 였다. 2026-06-02 시점에는 production 검증 전이라 `KNOWN_DOCS_ABSENT` allowlist 면제 + JSDoc ⚠ 로 **현행 유지**하기로 했다(지운 작업 문서의 §G-2. 문서 경로는 이 항목 끝에 있다). 그러나 2026-06-03 공식 docs 전체 HTML(authoritative) 확보로 **최종 API 부재가 확정**됐고, 해당 operation 이 wire 상 이미 비동작(404)이라 호환 영향이 없음을 근거로 **사용자가 전부 제거를 결정**(2026-06-27). 위 §8 의 outright-제거 경로(미문서화 seed)에 해당하며 `deprecated` 전환은 부적합하다. 결정 이력은 전환 단계 3(`aaa40f2a0`)에서 지운 작업 문서 `plan/in-progress/cafe24-backlog-residual.md` §G-3l 에 있었다(git 이력). 제거 후 드리프트 가드 `catalog-docs-drift.spec.ts` 의 `KNOWN_DOCS_ABSENT` 는 빈 set 으로 수렴했다.
+  - **정정 (2027-01-02, NERV Task `CLE-T-PJ71CT`)**: 9개 가운데 `mains_update` · `mains_delete` 는 공식 문서에 있다. 2026-06-01 판부터 최신 2026-12-01 판까지 [`PUT /mains/{display_group}`](https://apidocs.cafe24.com/docs/2026-06-01/admin/put-mains-by-display-group) 과 [`DELETE /mains/{display_group}`](https://apidocs.cafe24.com/docs/2026-06-01/admin/delete-mains-by-display-group) 페이지가 있고, 필드 문서 [`category/mains.md`](./category/mains.md) 의 두 절과 맞다. 위에 적은 「부재」 와 「비동작(404)」 은 이 둘에는 맞지 않는다. 나머지 7개는 새 문서에도 없다. 앞선 판정은 필드 문서의 두 절과 대조하지 않아 틀렸다. 삭제한 설정 조회 `socials_apple_settings_get` 은 없는 경로(`socials/apple/settings`)를 가리켰고, 실제로 있는 것은 `GET · PUT /socials/apple` 이다. 지운 seed 는 path 를 `mains/{main_code}` 로 적었고 공식 문서의 표기는 `mains/{display_group}` 이다.
+    - 되살린 행: `category` 의 `mains_update` · `mains_delete` 와, 필드 문서에만 있고 색인에 없던 `store` 의 `socials_apple_update`(`PUT /socials/apple`)를 `planned` 로 올렸다. method · path · scope 는 2026-12-01 판에서 확인했다.
+    - `planned` 로 둔 이유: 쇼핑몰을 호출해 확인하지 않았다. 호출 경로는 `supported` 만 찾으므로 실행은 달라지지 않는다. Cafe24 노드의 작업 선택 목록에는 고를 수 없는 「지원 예정」 줄로 보인다.

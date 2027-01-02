@@ -11,7 +11,7 @@ code:
 
 base URL: `https://{mall_id}.cafe24api.com/api/v2/admin/`
 
-> **일부 operation 별도 승인 필요** — `mall.read_store` / `mall.write_store` 자체는 일반 사용 가능하지만, 안의 일부 operation (Activitylogs, Menus, Naverpay/Kakaopay setting, Paymentgateway 관련, Financials paymentgateway) 은 카페24 본사가 별도 승인한 클라이언트만 사용할 수 있다. 해당 row 만 `restricted: operation` 으로 표기되며, 대응 backend 메타데이터의 `restrictedApproval.level='operation'` + `approvalGroup` 이 `activitylogs` / `menus` / `naverpay_setting` / `kakaopay_setting` / `pg_settings` 중 하나로 채워진다. 자매 일반 operation 의 `restricted` 컬럼은 빈칸 유지. 명단 SoT: [Cafe24 별도 승인 scope 「Operation 단위 별도 승인 (store scope 안의 일부)」](CLE-C24-SCOPES#2-operation-단위-별도-승인-store-scope-안의-일부).
+> **일부 operation 별도 승인 필요** — `mall.read_store` / `mall.write_store` 자체는 일반 사용 가능하지만, 안의 일부 operation (Activitylogs, Menus, Naverpay/Kakaopay setting, Paymentgateway 관련, Financials paymentgateway) 은 Cafe24 가 별도 승인한 클라이언트만 사용할 수 있다. 해당 row 만 `restricted: operation` 으로 표기되며, 대응 backend 메타데이터의 `restrictedApproval.level='operation'` + `approvalGroup` 이 `activitylogs` / `menus` / `naverpay_setting` / `kakaopay_setting` / `pg_settings` 중 하나로 채워진다. 자매 일반 operation 의 `restricted` 컬럼은 빈칸 유지. 명단 SoT: [Cafe24 별도 승인 scope 「Operation 단위 별도 승인 (store scope 안의 일부)」](CLE-C24-SCOPES#2-operation-단위-별도-승인-store-scope-안의-일부).
 
 ## 표
 
@@ -105,6 +105,7 @@ base URL: `https://{mall_id}.cafe24api.com/api/v2/admin/`
 | `sms_setting_get` | SMS 설정 조회 | Retrieve SMS settings | GET | `sms/setting` | read |  |  | supported | [↗](https://developers.cafe24.com/docs/ko/api/admin/#retrieve-sms-settings) |
 | `sms_setting_update` | SMS 설정 수정 | Update SMS settings | PUT | `sms/setting` | write |  |  | supported | [↗](https://developers.cafe24.com/docs/ko/api/admin/#update-sms-settings) |
 | `socials_apple_get` | Apple 로그인 연동 상세 | Apple login sync details | GET | `socials/apple` | read |  |  | supported | [↗](https://developers.cafe24.com/docs/ko/api/admin/#apple-login-sync-details) |
+| `socials_apple_update` | Apple 로그인 연동 수정 | Apple login sync settings | PUT | `socials/apple` | write |  |  | planned | [↗](https://developers.cafe24.com/docs/ko/api/admin/#apple-login-sync-settings) |
 | `socials_kakaosync_get` | 카카오 싱크 상세 | Kakao sync details | GET | `socials/kakaosync` | read |  |  | supported | [↗](https://developers.cafe24.com/docs/ko/api/admin/#kakao-sync-details) |
 | `socials_kakaosync_update` | 카카오 싱크 수정 | Kakao sync updates | PUT | `socials/kakaosync` | write |  |  | supported | [↗](https://developers.cafe24.com/docs/ko/api/admin/#kakao-sync-updates) |
 | `socials_naverlogin_get` | 네이버 로그인 상세 | Naver login details | GET | `socials/naverlogin` | read |  |  | supported | [↗](https://developers.cafe24.com/docs/ko/api/admin/#naver-login-details) |

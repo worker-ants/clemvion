@@ -2,19 +2,19 @@
 id: "CLE-INT-OAUTH-INSTALL"
 title: "OAuth 연결과 토큰 갱신 — 설치 우선 흐름과 App URL"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-OAUTH"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-OAUTH"]
 area: "CLE-INT"
-content_hash: "8fa1df76904d7c8baa3b07d95c6341c3759ce5330b7699d87b9e16bfbba6bd1d"
+content_hash: "53bada8a4b87e3202ad3ebdf8ee48869705287148148294383b5c1ca05959f67"
 read_as: "approved_fallback"
-task: "CLE-T-22PSME"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "cbb45e840b3de243ce33c532f1917635374874923055277b21513928e264670e"
-etag: "sha256-15b82bf4ae3f503ce0449976823b2c3571217bc48fc03004d235b3b488ce7df8"
+mirror_sha256: "8d5a06122b3f9b62f9f90ea119ec2655b442ea07c00d7269b09a8137c129cad9"
+etag: "sha256-20a59b17579225d76ccbc9df91beae54314f027e56bd1c956899c4041764fbc5"
 ---
 ## 개요
 
@@ -99,18 +99,20 @@ sequenceDiagram
 | 순서 | 검사 | 실패 응답 |
 | --- | --- | --- |
 | ① | IP 잠금 | 429 `CAFE24_INSTALL_RATE_LIMITED` (MakeShop 은 `MAKESHOP_INSTALL_RATE_LIMITED`. 노드의 `MAKESHOP_RATE_LIMITED` 와 다른 코드다) |
-| ② | 설치 토큰 형식 | 404, 실패 카운트 |
-| ③ | 필수 파라미터(`mall_id`·`timestamp`·`hmac`) | 400 `CAFE24_INSTALL_MISSING_PARAMS` |
+| ② | 설치 토큰 형식 | 404 `CAFE24_INSTALL_INVALID_TOKEN` (MakeShop 은 `MAKESHOP_INSTALL_INVALID_TOKEN`), 실패 카운트 |
+| ③ | 필수 파라미터(`mall_id`·`timestamp`·`hmac`. MakeShop 은 `mall_id` 대신 `shop_uid`) | 400 `CAFE24_INSTALL_MISSING_PARAMS` (MakeShop 은 `MAKESHOP_INSTALL_MISSING_PARAMS`) |
 | ④ | timestamp ±5분 | 400 `CAFE24_INSTALL_REPLAY` (MakeShop 은 `MAKESHOP_INSTALL_REPLAY`) |
 | ⑤ | MakeShop 만: `shop_uid` 형식(SSRF 가드) | 400 `MAKESHOP_INVALID_SHOP_UID` |
-| ⑥ | 설치 토큰으로 한 행 조회(상태 무관, V043 부분 UNIQUE). Cafe24 는 실패하면 `tryRecoverByMallId` 회복 | 404 `CAFE24_INSTALL_INVALID_TOKEN` (통합 삭제, 설치 기한 만료로 설치 토큰이 지워짐, 회복 실패) |
-| ⑦ | `mall_id`·앱 유형 일치와 HMAC(`client_secret`) timing-safe 비교 | 403 `CAFE24_INSTALL_INVALID_HMAC` |
-| ⑧ | `(mall_id, timestamp, hmac)` nonce 재사용 검사(Redis, 없으면 건너뜀) | 재사용 거절 |
+| ⑥ | 설치 토큰으로 한 행 조회(상태 무관, V043 부분 UNIQUE). Cafe24 는 실패하면 `tryRecoverByMallId` 회복 | 404 `CAFE24_INSTALL_INVALID_TOKEN` (통합 삭제, 설치 기한 만료로 설치 토큰이 지워짐, 회복 실패). MakeShop 은 회복 없이 404 `MAKESHOP_INSTALL_INVALID_TOKEN` |
+| ⑦ | `mall_id`·앱 유형 일치와 HMAC(`client_secret`) timing-safe 비교. MakeShop 은 행이 다른 `shop_uid` 에 묶이지 않았는지와 HMAC | 403 `CAFE24_INSTALL_INVALID_HMAC` (MakeShop 은 `MAKESHOP_INSTALL_INVALID_HMAC`) |
+| ⑧ | `(mall_id, timestamp, hmac)` nonce 재사용 검사(MakeShop 은 `mall_id` 자리에 `shop_uid`. Redis, 없으면 건너뜀) | 400 `CAFE24_INSTALL_REPLAY` (MakeShop 은 `MAKESHOP_INSTALL_REPLAY`) |
 | ⑨ | MakeShop 설치 대기 분기만: 같은 `(워크스페이스, shop_uid)` 연결됨 행 | 409 `MAKESHOP_ALREADY_CONNECTED` |
 
 `CAFE24_INSTALL_MISSING_PARAMS` 는 capability 토큰 가정(설치 토큰은 추측할 수 없다)과 무관한 파라미터 누락이라 404·403 합산 정책과 별개 코드다. HMAC 실패의 세 갈래(`mall_id` 불일치, `client_secret` 없음, HMAC 불일치)는 같은 403 을 돌려준다. 대신 `logger.warn` 에 갈래, URL 과 DB `mall_id` 의 일치 여부, DB 앱 유형·상태·사유, 설치 토큰 앞뒤 4자를 남긴다. `client_secret` 은 절대 로그에 남기지 않는다(`SECRET_LEAK_PATTERNS` 정책).
 
 ⑨ 는 연결됨 행만 본다. 오류·만료됨인 같은 상점 행이 남아 있으면 ⑨ 를 지난 뒤 `shop_uid` 를 `mall_id` 컬럼에 쓰는 순간 상점 식별자 UNIQUE(V072) 위반이 나고 같은 409 `MAKESHOP_ALREADY_CONNECTED` 로 바뀐다. 그래서 오류·만료됨 행이 남은 상점에 MakeShop 통합을 다시 등록해 설치하려면 기존 통합을 먼저 지워야 한다. 순서는 사용처 교체, 기존 통합 삭제, 재등록과 ShopStore 앱 설치다. 사용처가 남아 있으면 삭제가 409 `INTEGRATION_IN_USE` 로 막힌다([통합 관리](CLE-INT-MANAGE.md#사용처-추적과-삭제-차단)). 설치 기한이 지나 만료된 행(`install_timeout`)은 예외다. 만료할 때 상점 식별자를 비우므로 이 위반을 내지 않는다. 그 행을 지우지 않아도 다시 설치할 수 있다. 만료 행의 이름은 그대로라 같은 이름으로 begin 하면 409 `INTEGRATION_NAME_TAKEN` 이다.
+
+⑨ 를 지난 MakeShop 요청은 `shop_uid` 를 통합 행에 쓴다. 이때 begin 과 같은 잠금을 잡고 행을 다시 읽어 ⑥ · ⑦ 을 한 번 더 판정한다. 잠금을 기다리는 사이 행이 지워졌거나 설치 토큰이 바뀌었으면 404, begin 이 `client_secret` 을 바꿨거나 행이 다른 `shop_uid` 에 묶였으면 403 이다. 설치 대기가 아니게 됐으면 쓰지 않고 상세 화면으로 302 한다. 쓰는 값은 `shop_uid` 뿐이다. Cafe24 설치는 통합 행에 쓰지 않아 이 단계가 없다. 잠금을 쓰는 이유는 [설치 대기 행 재사용 「설치 대기 행 잠금에 대기 상한을 걸고 설치 콜백도 같은 잠금을 쓴다」](CLE-INT-OAUTH-PENDING.md#설치-대기-행-잠금에-대기-상한을-걸고-설치-콜백도-같은-잠금을-쓴다) 에 있다.
 
 보안 계층을 한 표로 모으면 이렇다.
 
@@ -118,7 +120,7 @@ sequenceDiagram
 | --- | --- |
 | Rate limit 1층 | `@Throttle` 로 IP 마다 센다. 설치 엔드포인트와 콜백의 한도 수치와 저장소는 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 §7 표와 「저장소」 가 정본이다. 공유 Redis 로 서버 인스턴스 사이에 함께 세고 Redis 장애 때는 서버 인스턴스마다 메모리로 센다 |
 | Rate limit 2층 | 설치 토큰 조회·HMAC **실패**만 IP 별로 세어 임계치를 넘으면 429 로 잠근다. 성공한 설치(302)는 세지 않으므로 정상 사용자는 걸리지 않는다. Redis 로 pod 사이에 공유한다 |
-| 재사용 | timestamp ±5분 창과 `(mall_id, timestamp, hmac)` Redis nonce 캐시 |
+| 재사용 | timestamp ±5분 창과 `(mall_id, timestamp, hmac)` Redis nonce 캐시. 잠금 대기 초과(503)로 끝난 요청은 nonce 를 지워 같은 URL 로 다시 시도할 수 있게 한다. 지우지 못하면 재시도가 `*_INSTALL_REPLAY` 로 막히고, ±5분 창은 그대로다 |
 | 위조 | raw query 의 HMAC-SHA256(`client_secret`), timing-safe 비교 |
 | 오래된 URL | `tryRecoverByMallId`: 같은 `mall_id` 후보의 HMAC 을 대조해 정확히 1개가 맞으면 자동 회복(Cafe24 만) |
 
@@ -137,11 +139,16 @@ sequenceDiagram
 
 **실패 응답**: 실패 본문은 에러 응답 봉투 `{ error: { code, message, requestId } }` 다. 이 엔드포인트는 응답을 직접 써서 전역 예외 필터를 거치지 않으므로 컨트롤러가 봉투를 조립하고 `requestId` 를 응답마다 새로 발급한다. ①~③ 가드는 늘 JSON 으로 답한다. 그 뒤 서비스가 거절하고 요청의 `Accept` 에 `text/html` 이 있으면 에러 코드·메시지·`requestId` 와 «통합 상세 페이지에서 현재 App URL 을 확인해 Cafe24 Developers 를 갱신하세요» 안내가 담긴 간단한 HTML 페이지를 보인다. 주로 만나는 경우는 404(회복 실패 포함)다. JSON 을 기대하는 API 클라이언트에는 JSON 응답을 준다.
 
+**잠금 대기 초과**: 행 잠금을 기다리다 상한(5초)을 넘기면(PostgreSQL `55P03`) 503 `SERVICE_UNAVAILABLE` 과 고정 문구로 답한다. 쓴 값은 남지 않는다. 원문은 로그에만 남기고 IP 실패로 세지 않는다.
+
 **예상 밖 예외**: 설치 처리 중 에러 코드가 없는 예외가 나면 `CAFE24_INSTALL_FAILED`·`MAKESHOP_INSTALL_FAILED` 로 답한다. 코드가 없는 4xx `HttpException` 이면 그 상태와 메시지를 싣는다. 5xx `HttpException` 이면 코드가 있든 없든 그 상태와 코드(없으면 `*_INSTALL_FAILED`)를 두고 메시지를 고정 문구로 가린다. 그 밖의 예외(DB·런타임 오류 등)는 500 과 고정 문구로 답한다. 어느 경우든 IP 실패로 세지 않는다. 가린 예외(5xx `HttpException` 포함)의 메시지와 스택은 `requestId`·서비스와 함께 `logger.error` 로만 남긴다. 로그에 남기기 전에 비밀 값 모양의 문자열을 가린다(`SECRET_LEAK_PATTERNS` 정책). 설치 토큰은 이 로그에 넣지 않는다.
 
 ## 구현 위치
 
 - `codebase/backend/src/modules/integrations/third-party-oauth.controller.ts` (`/api/3rd-party/**`, rate limit, 설치 엔드포인트 실패 응답 조립과 예상 밖 예외 가림)
+- `codebase/backend/src/modules/integrations/integration-oauth.service.ts` (설치 요청 검증과 상태별 이동, MakeShop `shop_uid` 쓰기 `projectMakeshopShopUid`)
+- `codebase/backend/src/modules/integrations/install-failure-response.ts` (예외를 실패 응답으로 바꾸는 `resolveInstallFailure`)
+- `codebase/backend/src/common/db/lock-wait-timeout-response.ts`, `lock-timeout.ts` (잠금 대기 초과 응답과 대기 상한)
 - `codebase/backend/src/modules/integrations/services/install-error.template.ts` (설치 실패 HTML 페이지)
 - `codebase/backend/src/modules/integrations/cafe24-install-nonce-cache.service.ts`, `cafe24-install-rate-limit.service.ts`
 - `codebase/frontend/src/app/(main)/w/[slug]/integrations/new/page.tsx` (추가 흐름, 설정 안내 화면, begin 의 이름 충돌 표시)
