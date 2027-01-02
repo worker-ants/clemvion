@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "9e4faf436be3b94c3829a0a09a17fb7157f9464cd46960c4e354ecfc5f2de136"
+content_hash: "482b838cc43782cdcfe386bc83cd53efdcbac93b9e2e42af961c50ce40cdc5af"
 read_as: "approved_fallback"
 task: "CLE-T-KJJ68T"
 source_paths: []
-mirror_sha256: "cf37c62832c9ec4fcc112740856907665317fe154242b5614d8945cba1699ca0"
-etag: "sha256-eb06814d91528df97c2b956249ed71384e5ae125c14c39265336a71738fbf8ab"
+mirror_sha256: "4a74c718614b7cccb61a402aabfd1c8d587861c82e60926db1ebcb4c568e41d7"
+etag: "sha256-9d485de75320ded69e17e87a82b1474dfabce476e2b66a3cb822f2e267caf2d5"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -37,7 +37,7 @@ etag: "sha256-eb06814d91528df97c2b956249ed71384e5ae125c14c39265336a71738fbf8ab"
 - OAuth 통합은 권한 범위(OAuth scope, `credentials.scopes`)를 `scopes: string[]` 로 함께 저장한다.
 - 서비스 유형과 인증 유형의 조합은 백엔드 서비스 레지스트리(`service-registry.ts`)에 등록된 것만 받는다. 등록되지 않은 조합의 거부는 [통합 관리](CLE-INT-MANAGE.md) 의 `INTEGRATION_INVALID_SERVICE` 다.
 - 연결 테스트 결과 코드는 `IntegrationTestResult.code` 이름공간이다. 노드 출력의 `output.error.code`([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md))와 다른 이름공간이며, 값 형식은 같은 UPPER_SNAKE_CASE 다.
-- Email · Database · HTTP/REST · Webhook 연결 테스트의 실패 문구에 싣는 오류 원문은 [공용 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md#13-마스커의-종류)을 거친 뒤 길이를 자른다.
+- Email · Database · HTTP/REST · Webhook · Cafe24 · MakeShop 연결 테스트의 실패 문구에 싣는 오류 원문은 [공용 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md#13-마스커의-종류)을 거친 뒤 길이를 자른다.
 
 | 서비스 유형 | 통합 인증 유형 | 연결 테스트 | 쓰는 곳 |
 | --- | --- | --- | --- |
