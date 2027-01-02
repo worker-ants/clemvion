@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isActiveConversationPhase,
   isTextInputSurface,
@@ -82,6 +82,12 @@ export function Panel({ state, config, actions }: PanelProps) {
   const showSessionControls = isActiveConversationPhase(phase);
   // 새 대화/종료 실행 전 가벼운 확인(2단계) — 진행 중 대화·히스토리 유실 오조작 방지(§3.1).
   const [confirming, setConfirming] = useState<ConfirmKind | null>(null);
+
+  // 실패 안내는 본문 맨 아래에 뜬다. 긴 폼을 제출하다 실패하면 화면 밖이라 안내가 보이는 자리로 옮긴다.
+  const commandFailedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (commandFailed) commandFailedRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [commandFailed]);
 
   return (
     <section className="wc-panel" aria-label={t("panel.ariaLabel")}>
@@ -220,7 +226,7 @@ export function Panel({ state, config, actions }: PanelProps) {
         )}
         {/* 명령 실패는 대화를 끝내지 않는다 — 같은 표면에서 다시 보낸다(REQ-WCWIDGET-053). 서버 원문은 보이지 않는다. */}
         {commandFailed && !isEnded && (
-          <div className="wc-error" role="alert">
+          <div ref={commandFailedRef} className="wc-error" role="alert">
             {t("error.commandFailed")}
           </div>
         )}

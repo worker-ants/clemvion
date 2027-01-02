@@ -354,6 +354,26 @@ describe("Panel — 명령 실패 안내 (error.commandFailed, REQ-WCWIDGET-053)
     expect(screen.getByRole("alert")).toHaveTextContent("We couldn't process that");
   });
 
+  it("안내가 새로 뜰 때만 보이는 자리로 스크롤한다(긴 폼 아래에 가려지지 않게)", () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const panel = (o: Partial<WidgetState>) => (
+        <Panel state={makeState(o)} config={BASE_CONFIG} actions={BASE_ACTIONS} />
+      );
+      const { rerender } = render(panel({}));
+      expect(scroll).not.toHaveBeenCalled();
+      rerender(panel({ commandFailed: true }));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(screen.getByRole("alert"));
+      rerender(panel({ commandFailed: true, unread: 1 }));
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it("phase=ended 면 commandFailed 가 남아 있어도 안내를 그리지 않는다", () => {
     render(
       <Panel
