@@ -1,3 +1,4 @@
+import { redactSecrets } from '../../shared/utils/sanitize-error-message';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 
 /**
@@ -12,4 +13,12 @@ export function clampMessage(raw: string | undefined): string {
   return raw.length > MCP_ERROR_MESSAGE_MAX_LEN
     ? raw.slice(0, MCP_ERROR_MESSAGE_MAX_LEN)
     : raw;
+}
+
+/**
+ * 연결 테스트가 잡은 오류의 원문을 결과에 싣는 문구로 바꾼다. 연결 테스트 결과는 자격 증명을 볼 수 없는 멤버에게도 보이므로
+ * 자격 증명 꼴의 값을 가린 뒤에 길이를 자른다.
+ */
+export function testFailureMessage(raw: string | undefined): string {
+  return clampMessage(redactSecrets(raw ?? ''));
 }

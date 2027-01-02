@@ -1,5 +1,5 @@
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
-import { clampMessage } from './clamp-message';
+import { clampMessage, testFailureMessage } from './clamp-message';
 
 describe('clampMessage', () => {
   it.each([undefined, ''])('%p 이면 Unknown error', (raw) => {
@@ -10,5 +10,24 @@ describe('clampMessage', () => {
     const atLimit = 'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN);
     expect(clampMessage(atLimit)).toBe(atLimit);
     expect(clampMessage(`${atLimit}overflow`)).toBe(atLimit);
+  });
+});
+
+describe('testFailureMessage', () => {
+  it.each([undefined, ''])('%p 이면 Unknown error', (raw) => {
+    expect(testFailureMessage(raw)).toBe('Unknown error');
+  });
+
+  it('자격 증명 꼴의 값을 가리고 나머지는 남긴다', () => {
+    expect(testFailureMessage('login failed: password=hunter2 (535)')).toBe(
+      'login failed: *** (535)',
+    );
+  });
+
+  it('길이 상한에 걸린 값도 가린 뒤에 자른다', () => {
+    const head = `${'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN - 14)} `;
+    expect(testFailureMessage(`${head}password="hunter2 rest"`)).toBe(
+      `${head}***`,
+    );
   });
 });

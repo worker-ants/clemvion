@@ -1,4 +1,11 @@
-import { createServer, type AddressInfo, type Server, Socket } from 'node:net';
+import {
+  connect,
+  createServer,
+  type AddressInfo,
+  type Server,
+  Socket,
+} from 'node:net';
+import * as smtpHostGuard from '../../nodes/integration/send-email/smtp-host-guard';
 import { restoreEnvAfterEach } from '../../shared/testing/env';
 import {
   verifySmtpConnection,
@@ -91,4 +98,39 @@ describe('verifySmtpConnection (실제 nodemailer)', () => {
       });
     },
   );
+
+  it('시간이 넘은 뒤에 열린 소켓은 대화 없이 닫고 시간 초과로 실패한다', async () => {
+    let opened: Socket | undefined;
+    const guarded = jest
+      .spyOn(smtpHostGuard, 'guardedSmtpGetSocket')
+      .mockReturnValue((_options, callback) => {
+        const socket = connect(target.port, '127.0.0.1', () => {
+          setTimeout(() => callback(null, { connection: socket }), 200);
+        });
+        opened = socket;
+      });
+    try {
+      await expect(verifySmtpConnection(target, 50)).rejects.toThrow(
+        'SMTP connection test timed out',
+      );
+      expect(opened?.destroyed).toBe(true);
+    } finally {
+      guarded.mockRestore();
+    }
+  });
+
+  it('소켓을 열지 못하면 그 오류로 실패한다', async () => {
+    const guarded = jest
+      .spyOn(smtpHostGuard, 'guardedSmtpGetSocket')
+      .mockReturnValue((_options, callback) =>
+        callback(new Error('socket refused')),
+      );
+    try {
+      await expect(verifySmtpConnection(target)).rejects.toThrow(
+        'socket refused',
+      );
+    } finally {
+      guarded.mockRestore();
+    }
+  });
 });

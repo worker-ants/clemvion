@@ -381,22 +381,27 @@ describe('testDatabaseConnection', () => {
       [
         'ER_ACCESS_DENIED_ERROR',
         "Access denied for user 'reader'@'x' (using password: YES)",
+        "Access denied for user 'reader'@'x' (using ***",
       ],
       [
         'ER_DBACCESS_DENIED_ERROR',
         "Access denied for user 'reader'@'%' to database 'app'",
+        "Access denied for user 'reader'@'%' to database 'app'",
       ],
-    ])('%s 는 DB_AUTH_FAILED', async (code, message) => {
-      mockedCreateConnection.mockRejectedValue(driverError(code, message));
+    ])(
+      '%s 는 DB_AUTH_FAILED 이고 자격 증명 꼴의 값은 가린다',
+      async (code, message, shown) => {
+        mockedCreateConnection.mockRejectedValue(driverError(code, message));
 
-      const result = await testDatabaseConnection(mysqlCreds);
+        const result = await testDatabaseConnection(mysqlCreds);
 
-      expect(result).toEqual({
-        success: false,
-        code: 'DB_AUTH_FAILED',
-        message,
-      });
-    });
+        expect(result).toEqual({
+          success: false,
+          code: 'DB_AUTH_FAILED',
+          message: shown,
+        });
+      },
+    );
 
     it.each([
       ['ETIMEDOUT', 'connect ETIMEDOUT'],

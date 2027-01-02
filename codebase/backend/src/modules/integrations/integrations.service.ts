@@ -97,7 +97,7 @@ import {
 import { readMcpConnectParams } from '../mcp/mcp-connect-params';
 import { MCP_ERROR_CODES } from '../mcp/mcp-error-codes';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
-import { clampMessage } from './clamp-message';
+import { clampMessage, testFailureMessage } from './clamp-message';
 import { throwInvalidReferences } from '../../common/utils/reference-in-scope';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
@@ -2328,7 +2328,9 @@ export class IntegrationsService {
       }
       return {
         success: false,
-        message: clampMessage(err instanceof Error ? err.message : String(err)),
+        message: testFailureMessage(
+          err instanceof Error ? err.message : String(err),
+        ),
         code: CONNECTION_TEST_CODES.EMAIL_CONNECT_FAILED,
       };
     }

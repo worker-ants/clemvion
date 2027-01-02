@@ -1171,7 +1171,7 @@ describe('IntegrationsService', () => {
       const verify = jest
         .fn()
         .mockRejectedValue(
-          new Error('Invalid login: 535 Authentication failed'),
+          new Error('Invalid login: 535 Authentication failed password=pw1'),
         );
       const close = jest.fn();
       mockedCreateTransport.mockReturnValue({ verify, close });
@@ -1180,7 +1180,10 @@ describe('IntegrationsService', () => {
 
       expect(result.success).toBe(false);
       expect(result.code).toBe('EMAIL_CONNECT_FAILED');
-      expect(result.message).toContain('Authentication failed');
+      // 결과에는 자격 증명 꼴의 값을 가린 문구만 싣는다.
+      expect(result.message).toBe(
+        'Invalid login: 535 Authentication failed ***',
+      );
       // 실패해도 transporter 는 닫아야 한다 (소켓 누수 방지).
       expect(close).toHaveBeenCalled();
     });
