@@ -1,6 +1,9 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { countCalls } from '../__test-utils__/source-scan';
+import {
+  countCalls,
+  countConsumingQueries,
+} from '../__test-utils__/source-scan';
 import { assertRowArray } from './assert-row-array';
 
 describe('assertRowArray', () => {
@@ -37,19 +40,14 @@ describe('assertRowArray', () => {
  * (ai-review `17_15_21` requirement WARNING 1). helper 추출은 boilerplate 를 줄일 뿐
  * **호출을 잊는 것을 막지 못한다** — 그걸 막는 건 이 테스트다.
  *
- * 두 서비스에서 반환값을 쓰는 raw SQL 호출을 세고, 같은 수의 `assertRowArray` 가 있는지
- * 본다. 5번째 `.query()` 를 추가하면서 가드를 빠뜨리면 **여기가 RED 로 알려준다.**
+ * 두 서비스에서 반환값을 쓰는 raw SQL 호출과 `assertRowArray` 호출을 세고, 파일마다 두 수를
+ * 고정 기대값과 비교한다. UPDATE · DELETE 결과는 `updateReturningRows` 가 맡아서 두 수가 같을
+ * 필요는 없다. `.query()` 를 새로 추가하면 **여기가 RED 로 알려준다.** 그때 가드를 달았는지 본다.
  *
  * 정적 grep 이라 정밀하지 않다 — 그래서 "정확히 어느 줄" 이 아니라 **개수**만 본다.
- * 반환값을 안 쓰는 호출(예: `pg_advisory_xact_lock`)은 `await m.query(` 로 시작하는
- * statement 라 `const ... = await ...query` 패턴에 안 잡힌다.
+ * 무엇을 세고 무엇을 세지 못하는지는 `countConsumingQueries` 에 적혀 있다.
  *
- * **사각지대를 적어 둔다** (`18_19_33` testing INFO 8·7): `let` 선언·구조분해
- * (`const [row] = await ...`)·체이닝 형태의 신규 지점은 아래 정규식에 안 잡혀 GREEN 을
- * 유지한 채 지나간다. `FILES` 도 이 PR 이 손댄 2개로 한정돼 있어 backend 전역 감사는
- * 아니다(`integration-oauth.service.ts` 등 유사 소비 지점은 별도 백로그). 이 가드는
- * **완전한 증명이 아니라 가장 흔한 형태의 재발을 막는 그물**이다 — 넓히려면 정규식이
- * 아니라 AST 가 맞다.
+ * `FILES` 는 손으로 고른 2개라 backend 전역 감사는 아니다.
  */
 describe('자매 지점 전수 — 가드 누락 회귀 가드', () => {
   const SRC = join(__dirname, '..', '..');
@@ -58,16 +56,12 @@ describe('자매 지점 전수 — 가드 누락 회귀 가드', () => {
     'modules/executions/executions.service.ts',
   ];
 
-  // 반환값을 변수에 받는 raw SQL 호출: `const x: T = await <something>.query(`
-  const CONSUMING_QUERY =
-    /const\s+\w+[^=\n]*=\s*\n?\s*await\s+[\w.]*\.query[<(]/g;
-
-  it('반환값을 쓰는 .query() 호출 수 == assertRowArray 호출 수', () => {
+  it('파일마다 반환값을 쓰는 .query() 호출 수와 assertRowArray 호출 수가 고정 기대값과 같다', () => {
     const counts = FILES.map((rel) => {
       const src = readFileSync(join(SRC, rel), 'utf8');
       return {
         rel,
-        queries: (src.match(CONSUMING_QUERY) ?? []).length,
+        queries: countConsumingQueries(src),
         // import 행은 `assertRowArray }` 라 아래 패턴(여는 괄호)에 안 걸린다 —
         // 처음엔 `- 1` 로 빼뒀다가 실측하고 지웠다.
         //
@@ -98,5 +92,18 @@ describe('자매 지점 전수 — 가드 누락 회귀 가드', () => {
         guards: 1,
       },
     ]);
+  });
+
+  it.each([
+    ['한 줄 선언', 'const rows = await m.query(sql);', 1],
+    ['타입 표기', 'const rows: unknown = await this.repo.query<T>(sql);', 1],
+    ['줄바꿈', 'const rows: unknown =\n  await m.query(sql);', 1],
+    ['반환값을 쓰지 않는 호출', 'await m.query(sql);', 0],
+    // 아래 셋은 알려진 한계다. 잡히게 되면 `countConsumingQueries` 의 설명도 함께 고친다.
+    ['let 선언', 'let rows = await m.query(sql);', 0],
+    ['구조분해', 'const [row] = await m.query(sql);', 0],
+    ['체이닝', 'const n = (await m.query(sql)).length;', 0],
+  ])('[캐너리] countConsumingQueries — %s', (_form, src, expected) => {
+    expect(countConsumingQueries(src)).toBe(expected);
   });
 });

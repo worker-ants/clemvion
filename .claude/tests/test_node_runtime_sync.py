@@ -8,7 +8,7 @@
   `check-e2e-playwright-config.py` 는 `playwright:vX.Y.Z-*` 태그만 읽으므로 `node-runtime`
   스테이지는 가드 시야 밖이었다. 다음 상향에서 한 곳만 남으면 frontend e2e 만 운영과 다른
   Node 로 돌고 어떤 테스트도 잡지 못한다.
-- `corepack@0.36.0` 핀이 Dockerfile 두 개에 세 번 들어 있고 "frontend Dockerfile 과 같은 버전을
+- `corepack@0.36.0` 핀이 Dockerfile 두 개에 한 번씩 들어 있고 "frontend Dockerfile 과 같은 버전을
   쓴다" 는 주석만 서로를 가리켰다. 한 곳만 올리면 이미지마다 corepack 이 갈린다.
 - playwright e2e 이미지는 jammy 이미지 위에 공식 node 바이너리를 `/usr/local/bin/node` 로 복사한다.
   복사한 경로가 PATH 에서 실제로 먼저 잡히는 node 와 다르면 복사가 조용히 효과를 잃고 e2e 가 base
@@ -76,8 +76,8 @@ APP_DOCKERFILES = (
 #: `setup-node` 의 `node-version` 이 적힌 곳의 하한. 줄면 파서가 헛도는 것이므로 실패시킨다.
 MIN_SETUP_NODE_SITES = 5
 
-#: `npm install -g corepack@<ver>` 가 적힌 곳의 하한(backend 2 + frontend 1).
-MIN_COREPACK_SITES = 3
+#: `npm install -g corepack@<ver>` 가 적힌 곳의 하한(backend 1 + frontend 1).
+MIN_COREPACK_SITES = 2
 
 
 def _code_lines(text: str) -> list[str]:
@@ -454,6 +454,35 @@ class NodeMajorAgreesTest(unittest.TestCase):
                     set(majors), {self.major},
                     f"{rel}: setup-node 의 node-version {majors} 가 .nvmrc({self.major}) 와 다르다",
                 )
+
+
+class RunnerStageHasNoPackageManagerTest(unittest.TestCase):
+    """두 앱 Dockerfile 의 실행 단계에 npm 을 지우고 다른 패키지 매니저가 없는지 보는 RUN 이 그대로 있는지 본다.
+
+    frontend 이미지는 PR CI 가 빌드하지 않아서 이 줄이 빠지거나 한쪽만 바뀌어도 드러나지 않는다
+    (NERV Task `CLE-T-TQA0TX`).
+    """
+
+    # 줄 전체를 견준다. 일부만 찾으면 끝에 `|| true` 를 붙여 확인 실패를 무시해도 통과한다.
+    EXPECTED = (
+        "RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx"
+        " && ! command -v npm && ! command -v npx && ! command -v corepack"
+        " && ! command -v yarn && ! command -v pnpm"
+    )
+
+    @staticmethod
+    def _removal(path) -> str:
+        """마지막 스테이지에서 전역 `node_modules` 를 지우는 RUN 한 개. 이어진 줄을 한 줄로 합친다."""
+        stage = re.split(r"(?m)^FROM\s", "\n".join(_code_lines(_read(path))))[-1]
+        joined = re.sub(r"\s*\\\n\s*", " ", stage)
+        runs = [ln for ln in joined.splitlines() if ln.startswith("RUN rm -rf /usr/local/lib/node_modules")]
+        assert len(runs) == 1, f"{_rel(path)}: 실행 단계의 npm 제거 RUN 이 {len(runs)}개다"
+        return runs[0]
+
+    def test_both_runner_stages_remove_and_check_the_same_way(self):
+        for path, _ in APP_DOCKERFILES:
+            with self.subTest(file=_rel(path)):
+                self.assertEqual(" ".join(self._removal(path).split()), self.EXPECTED)
 
 
 class CorepackPinAgreesTest(unittest.TestCase):

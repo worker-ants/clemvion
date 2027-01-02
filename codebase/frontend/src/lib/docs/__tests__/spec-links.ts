@@ -199,12 +199,12 @@ function lineForOffset(doc: MaskedDoc, offset: number): number {
  *
  * ## 왜 여기만 정규식인가 (같은 파일의 `headingSlugs` 는 AST 파서를 쓴다)
  *
- * 링크 추출을 `fromMarkdown` AST 순회로 바꾸면 위 §1~§4 를 파서가 대신 지킨다 — 그게
- * 원칙적으로 옳고, 백로그에 올려 뒀다(`harness-review-gate-followups.md`). 지금 안 바꾸는
- * 이유는 **이 스캐너가 CommonMark 와 의도적으로 다른 지점이 있어서**다: `` [a]`code`(b) ``
- * 를 CommonMark 는 링크로 보지 않지만 이 가드는 **본다**(인라인 코드를 지운 뒤 판정 —
- * 전용 회귀 테스트가 그 동작을 고정한다). AST 로 옮기는 것은 그 판정을 바꾸는 결정이라
- * 버그 수정이 아니라 **설계 변경**이고, 그 자체로 한 PR 이다.
+ * 링크 추출은 AST 로 옮기지 않기로 했다(NERV Task `CLE-T-4NDCFY`). `fromMarkdown` 순회로
+ * 바꾸면 위 1~4 를 파서가 대신 지키지만 이 스캐너는 CommonMark 와 일부러 다르게 판정하는
+ * 지점이 있다. `` [a]`code`(b) `` 를 CommonMark 는 링크로 보지 않고 이 가드는 링크로 본다
+ * (인라인 코드를 지운 뒤 판정하고 전용 회귀 테스트가 그 동작을 고정한다). AST 로 옮기면 이
+ * 판정이 사라진다. 위 1~4 는 회귀 테스트가 이미 지키고 있어서 옮겨서 얻는 것이 적다. 정규식이
+ * 놓치는 링크 형태가 새로 나오면 그때 다시 정한다.
  */
 export function extractLinks(absPath: string): MdLink[] {
   const text = fs.readFileSync(absPath, "utf8");
