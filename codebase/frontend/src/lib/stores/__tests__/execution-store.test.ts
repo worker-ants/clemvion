@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   useExecutionStore,
   findReconcilableOptimisticIdx,
@@ -7,6 +7,7 @@ import {
   selectShouldPoll,
   selectSortedNodeResults,
   selectStoreExecutionFinished,
+  shouldUpdateStatus,
 } from "../execution-store";
 import type {
   ConversationItem,
@@ -1447,7 +1448,7 @@ describe("selectStoreExecutionFinished", () => {
 // `execution-polling-policy.ts` 의 `decidePollResponse`)는 요청을 보낸 뒤
 // store 가 바뀌었는지를 `nodeStatuses` · `nodeResults` 의 참조로 가른다. 그래서 두 필드를
 // 쓰는 액션은 값을 제자리에서 고치지 않고 매번 새 참조를 만들어야 한다. 이 계약을 고정한다.
-describe("nodeStatuses · nodeResults 쓰기마다 새 참조 (폴링 응답 폐기 판정의 계약)", () => {
+describe("nodeStatuses · nodeResults 가 바뀌면 새 참조 (폴링 응답 폐기 판정의 계약)", () => {
   beforeEach(() => {
     useExecutionStore.getState().reset();
     useExecutionStore.getState().startExecution("exec-1");
@@ -1461,6 +1462,13 @@ describe("nodeStatuses · nodeResults 쓰기마다 새 참조 (폴링 응답 폐
         useExecutionStore
           .getState()
           .updateNodeStatus("n1", { status: "running" }),
+    ],
+    [
+      "applyNodeRows",
+      () =>
+        useExecutionStore
+          .getState()
+          .applyNodeRows([makeResult({ nodeId: "n1", status: "running" })]),
     ],
     [
       "failExecution(error)",
@@ -1500,6 +1508,17 @@ describe("nodeStatuses · nodeResults 쓰기마다 새 참조 (폴링 응답 폐
           }),
         ),
     ],
+    [
+      "applyNodeRows(같은 행 갱신)",
+      () =>
+        useExecutionStore.getState().applyNodeRows([
+          makeResult({
+            nodeId: "n1",
+            nodeExecutionId: "ne-1",
+            status: "completed",
+          }),
+        ]),
+    ],
     ["startExecution", () => useExecutionStore.getState().startExecution("exec-2")],
     [
       "startHistoryView",
@@ -1521,6 +1540,148 @@ describe("nodeStatuses · nodeResults 쓰기마다 새 참조 (폴링 응답 폐
     expect(before).toHaveLength(1);
     expect(before[0]).toBe(beforeRow);
     expect(beforeRow.status).toBe("running");
+  });
+});
+
+// CLE-T-JDS66D — REST 폴링은 2초마다 실행의 노드 행 전체를 새 객체로 가져온다.
+describe("applyNodeRows (노드 실행 행 일괄 반영)", () => {
+  const store = () => useExecutionStore.getState();
+  const rowsView = () => {
+    const s = store();
+    return {
+      nodeStatuses: s.nodeStatuses,
+      nodeResults: s.nodeResults,
+      nodeResultIndexByExecId: s.nodeResultIndexByExecId,
+      lastIndexByNodeId: s.lastIndexByNodeId,
+      firstNoExecIdIndexByNodeId: s.firstNoExecIdIndexByNodeId,
+      pendingLastTurnRetry: s.pendingLastTurnRetry,
+      isWaitingAiResponse: s.isWaitingAiResponse,
+    };
+  };
+  /** 반복 노드 `loop-body` 의 `count` 회차. 부를 때마다 새 객체다(REST 응답처럼). */
+  const loopRows = (count: number, lastStatus: "running" | "completed") =>
+    Array.from({ length: count }, (_, i) =>
+      makeResult({
+        nodeId: "loop-body",
+        nodeExecutionId: `ne-${i}`,
+        status: i === count - 1 ? lastStatus : "completed",
+        duration: i,
+        outputData: { output: { items: [{ index: i }] } },
+        inputData: { index: i },
+        startedAt: new Date(Date.UTC(2026, 3, 1, 0, 0, i)).toISOString(),
+      }),
+    );
+
+  beforeEach(() => {
+    store().reset();
+    store().startExecution("exec-1");
+  });
+
+  const scenarios: [string, () => void, NodeResult[]][] = [
+    ["빈 store 에 반복 회차", () => {}, loopRows(3, "running")],
+    [
+      "끝난 노드를 되돌리는 낡은 행",
+      () => {
+        store().updateNodeStatus("n1", { status: "completed", duration: 5 });
+        store().addNodeResult(
+          makeResult({ nodeId: "n1", nodeExecutionId: "ne-1" }),
+        );
+      },
+      [makeResult({ nodeId: "n1", nodeExecutionId: "ne-1", status: "running" })],
+    ],
+    [
+      "실행 행 ID 없이 들어온 행에 ID 가 생긴다",
+      () =>
+        store().addNodeResult(
+          makeResult({ nodeId: "n1", nodeLabel: "이름", status: "running" }),
+        ),
+      [
+        makeResult({ nodeId: "n1", nodeLabel: "n1", status: "running" }),
+        makeResult({ nodeId: "n1", nodeExecutionId: "ne-1" }),
+        makeResult({ nodeId: "n1" }),
+      ],
+    ],
+    [
+      "마지막 턴 재시도의 새 행이 실패했다",
+      () => {
+        store().addNodeResult(
+          makeResult({ nodeId: "ai", nodeExecutionId: "ne-1", status: "failed" }),
+        );
+        store().failExecution("boom");
+        store().markLastTurnRetryPending("ne-1");
+      },
+      [
+        makeResult({ nodeId: "ai", nodeExecutionId: "ne-1", status: "failed" }),
+        makeResult({ nodeId: "ai", nodeExecutionId: "ne-2", status: "failed" }),
+      ],
+    ],
+  ];
+  it.each(scenarios)(
+    "행마다 노드 상태와 결과를 쓴 것과 같다 — %s",
+    (_name, seed, rows) => {
+      seed();
+      for (const row of rows) {
+        const current = store().nodeStatuses.get(row.nodeId)?.status;
+        if (shouldUpdateStatus(current, row.status)) {
+          const { status, duration, error, errorCode } = row;
+          store().updateNodeStatus(row.nodeId, {
+            status,
+            duration,
+            error,
+            errorCode,
+          });
+        }
+        store().addNodeResult(row);
+      }
+      const expected = rowsView();
+
+      store().reset();
+      store().startExecution("exec-1");
+      seed();
+      store().applyNodeRows(rows);
+
+      expect(rowsView()).toEqual(expected);
+    },
+  );
+
+  it("같은 응답을 다시 받으면 store 를 바꾸지 않는다", () => {
+    store().applyNodeRows(loopRows(3, "running"));
+    const before = store();
+
+    store().applyNodeRows(loopRows(3, "running"));
+
+    expect(store()).toBe(before);
+  });
+
+  it("바뀐 행만 새로 만든다", () => {
+    store().applyNodeRows(loopRows(3, "running"));
+    const before = store().nodeResults;
+
+    store().applyNodeRows(loopRows(3, "completed"));
+
+    const after = store().nodeResults;
+    expect(after.slice(0, 2).every((row, i) => row === before[i])).toBe(true);
+    expect(after[2]).not.toBe(before[2]);
+    expect(after[2].status).toBe("completed");
+  });
+
+  it("행 수와 무관하게 배열은 한 번만 복사하고 store 는 한 번만 알린다", () => {
+    store().applyNodeRows(loopRows(500, "running"));
+    const onChange = vi.fn();
+    const unsubscribe = useExecutionStore.subscribe(onChange);
+    const rows = loopRows(1000, "completed");
+    const slice = vi.spyOn(Array.prototype, "slice");
+
+    store().applyNodeRows(rows);
+
+    const copies = slice.mock.contexts.filter(
+      (array) => (array as unknown[]).length >= 500,
+    ).length;
+    slice.mockRestore();
+    unsubscribe();
+    expect(copies).toBe(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(store().nodeResults).toHaveLength(1000);
   });
 });
 

@@ -5,6 +5,7 @@ import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-
 import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import {
+  shouldUpdateStatus,
   useExecutionStore,
   type ConversationItem,
   type WaitingInteractionType,
@@ -15,7 +16,6 @@ import {
   applyExecutionSnapshot,
   getCategoryForType,
   inferInteractionTypeFromNodeType,
-  shouldUpdateStatus,
 } from "./apply-execution-snapshot";
 import {
   messagesToConversationItems,

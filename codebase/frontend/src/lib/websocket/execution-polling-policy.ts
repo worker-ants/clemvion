@@ -156,7 +156,7 @@ export type PollResponseDecision = "apply" | "discard" | "stop";
  *   기다리는 중이면(`selectAwaitingLastTurnRetry`) 멈추지 않는다.
  * - 요청을 보낸 뒤 다른 경로(WS 이벤트 · 사용자의 대기 응답)가 노드 상태 · 노드 결과 ·
  *   실행 상태를 바꿨으면 `discard`. 노드 상태와 노드 결과는 참조로 가른다. store 는 두
- *   필드를 쓸 때마다 새 참조를 만든다(`execution-store.ts` 의 필드 설명과 계약 테스트).
+ *   필드의 값이 바뀌면 새 참조를 만든다(`execution-store.ts` 의 필드 설명과 계약 테스트).
  * - 그 밖에는 `apply`.
  */
 export function decidePollResponse(
