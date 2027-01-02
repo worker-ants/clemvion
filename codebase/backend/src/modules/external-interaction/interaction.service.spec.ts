@@ -1459,6 +1459,8 @@ describe('InteractionService.getStatus', () => {
           },
         },
       }).getStatus(IEXT_CTX);
+      // 폼이 실리지 않아도 아래 단언은 통과하므로 실린 것부터 본다.
+      expect(JSON.stringify(r)).toContain('pendingFormToolCall');
       expect(JSON.stringify(r)).not.toContain('sk-live-LEAKED-1234');
     });
 

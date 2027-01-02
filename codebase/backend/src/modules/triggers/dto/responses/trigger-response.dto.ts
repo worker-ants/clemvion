@@ -33,14 +33,9 @@ export class TriggerWorkflowRefDto {
   @ApiProperty()
   name: string;
 
-  /**
-   * 워크플로우 활성 여부. `false` 면 트리거가 활성이어도 새 실행이 시작되지 않는다.
-   *
-   * 서버는 `workflow` 를 싣는 응답에 늘 함께 싣는다. 나중에 더한 필드라 이 값이 없는 응답을 받은 클라이언트는
-   * 활성 여부를 모르는 것으로 다룬다.
-   */
-  @ApiPropertyOptional()
-  isActive?: boolean;
+  /** 워크플로우 활성 여부. `false` 면 트리거가 활성이어도 새 실행이 시작되지 않는다. */
+  @ApiProperty()
+  isActive: boolean;
 }
 
 /** 트리거 응답 DTO */
