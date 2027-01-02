@@ -51,7 +51,7 @@ export class DocumentError extends Error {
 
 /**
  * 모델 설정을 찾거나 모델을 부르다 난 에러. 원래 문구를 그대로 두어 재시도 판정과 로그가 달라지지 않는다. 모델 SDK 의
- * 에러는 응답 헤더와 본문을 속성으로 들고 있어서 `cause` 로 붙이지 않는다(NERV `CLE-OBS-LOGGING` 의 부착 기준 C2).
+ * 에러는 응답 헤더와 본문을 속성으로 들고 있어서 `cause` 로 붙이지 않는다([에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 의 조건 2).
  * 다시 부를지 정하는 상태 코드와 대기 시간만 숫자로 옮긴다.
  */
 class ModelCallError extends Error {

@@ -317,8 +317,8 @@ export class ExpressionResolverService {
       return `${result as string}`;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      // `cause` 부착 기준: spec/5-system/3-error-handling.md §6.3.1 (C1 AND C2).
-      // C1 — 위 `message` 가 원본 `err.message` 를 이미 싣는다. C2 — 여기 도달하는 것은
+      // [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 의 두 조건을 모두 만족한다.
+      // 조건 1 — 위 `message` 가 원본 `err.message` 를 이미 싣는다. 조건 2 — 여기 도달하는 것은
       // 표현식 평가 예외라 message·name 밖에 민감 속성이 붙지 않는다. 실측(2026-08-29):
       // `ExpressionError` 의 부가 own property 는 `code`(ErrorCode enum) 와
       // `position`(정수 오프셋) 뿐이다 — `packages/expression-engine/src/errors.ts`.

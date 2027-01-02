@@ -6,7 +6,7 @@ import { ErrorCode, ExpressionError } from '../errors';
  *
  * 왜 여기(패키지)인가 — 이 계열의 에러는 backend 의 두 곳에서 `new Error(..., { cause })`
  * 로 감싸져 나가고, 그 부착이 안전한 근거가
- * `spec/5-system/3-error-handling.md` §6.3.1 의 **C2**("`err` 가 message·name 밖의 민감
+ * [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 의 **조건 2**("`err` 가 message·name 밖의 민감
  * 정보를 속성으로 들고 있지 않다")다. 그 소비처(backend spec)에서 잠그면 **거기서 실제로
  * 지나가는 클래스만** 잠기고, 나머지는 조용히 새로 생긴다 — 실제로 그렇게 됐다:
  * 소비처 캐너리가 3종만 지나가는 상태에서 리뷰가 4번째(`FunctionError`)를 뮤테이션으로
@@ -16,7 +16,7 @@ import { ErrorCode, ExpressionError } from '../errors';
  * 로 바꾼다. 새 하위 클래스가 추가되면 아래 `SUBCLASSES` 의 전수성 단언이 먼저 RED 를
  * 내므로, 커버리지가 조용히 좁아지지 않는다.
  *
- * 측정 축이 **enumerable** own key 인 이유: C2 가 막으려는 것은 pg 드라이버의
+ * 측정 축이 **enumerable** own key 인 이유: 조건 2 가 막으려는 것은 pg 드라이버의
  * `detail`/`hint`, HTTP 응답 헤더, 커넥션 문자열처럼 **직렬화에 딸려 나오는** 값이다.
  * `JSON.stringify` 와 object spread 는 enumerable 만 본다. 표준 `message`/`stack` 은
  * own 이지만 non-enumerable 이라 여기 안 잡히는 것이 맞다.
@@ -28,7 +28,7 @@ import { ErrorCode, ExpressionError } from '../errors';
  * 정본으로 두고 backend 쪽은 이 파일을 가리키게 했다. 정본을 **아래층 패키지**에 둔 이유는
  * 에러 클래스 자체가 이 패키지 것이고, 그래야 참조가 위층(backend)으로 향하지 않기 때문이다.
  */
-describe('ExpressionError 계열의 own-property 모양 (§6.3.1 C2 캐너리)', () => {
+describe('ExpressionError 계열의 own-property 모양 (조건 2 캐너리)', () => {
   /** 비민감 화이트리스트 — `code` 는 enum 문자열, `position` 은 입력 안의 정수 오프셋. */
   const ALLOWED_KEYS = ['code', 'name', 'position'];
 

@@ -729,7 +729,7 @@ describe('GlobalExceptionFilter', () => {
      *
      * 이건 가정이 아니라 실측이다 — 처음엔 표식을 안쪽 에러에만 뒀더니 아래
      * `HttpException` 케이스가 유출 뮤턴트를 **놓쳤다**(봉투에 `"cause":{}` 만 실림).
-     * 저장소가 `expression-resolver.service.spec.ts` 의 C2 캐너리에서 "축이 enumerable
+     * 저장소가 `expression-resolver.service.spec.ts` 의 조건 2 캐너리에서 "축이 enumerable
      * own key 인 이유" 로 적어 둔 바로 그 함정이다.
      */
     function sensitiveCause(): Error {

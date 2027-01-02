@@ -451,8 +451,8 @@ export class CodeHandler implements NodeHandler {
         script = await isolate.compileScript(wrapUserCode(code));
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        // `cause` 부착 기준: spec/5-system/3-error-handling.md §6.3.1 (C1 AND C2).
-        // C1 — 위 `message` 가 원본을 이미 싣는다. C2 — `isolated-vm` 의 컴파일 예외는
+        // [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 의 두 조건을 모두 만족한다.
+        // 조건 1 — 위 `message` 가 원본을 이미 싣는다. 조건 2 — `isolated-vm` 의 컴파일 예외는
         // `SyntaxError` 이고 own property 가 `message`/`stack` 뿐이라(2026-08-29 실측)
         // message·name 밖에 민감 정보가 붙지 않는다.
         //
