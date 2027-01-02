@@ -944,6 +944,7 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
         2_000,
       );
 
+      expect(lastRowOf('work').status).toBe(NodeExecutionStatus.CANCELLED);
       expect(s.rowOf('row-mid')).toMatchObject({
         status: NodeExecutionStatus.CANCELLED,
         error: { code: 'AbortError' },
@@ -952,6 +953,9 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
         status: NodeExecutionStatus.FAILED,
         outputData: TIMED_OUT,
       });
+      expect(JSON.stringify(s.rowOf('row-outer').outputData)).toContain(
+        '5000ms',
+      );
       expect(s.rowOf('row-top').status).toBe(NodeExecutionStatus.COMPLETED);
       expect(finished()).toEqual(['outer-err', 'top-ok']);
       expect(jest.getTimerCount()).toBe(0);

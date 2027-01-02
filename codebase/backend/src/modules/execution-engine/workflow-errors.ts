@@ -420,7 +420,7 @@ export function isSubWorkflowPassThroughError(err: unknown): boolean {
  * loop 가 본 에러를 throw 한다. run 실패 빌더(`runExecution` / resume)가 본 sentinel
  * 타입을 인지해 `Execution.error.code = EXECUTION_TIME_LIMIT_EXCEEDED` 로 보존한다
  * (임의 Error 의 우발적 `.code` 누수를 막는 `ErrorPortFallbackError` 와 동일 패턴).
- * Code 노드 스크립트 타임아웃 `EXECUTION_TIMEOUT` 과는 별개 — spec §3-error-handling §1.4.
+ * Code 노드의 스크립트 타임아웃은 노드의 `error` 포트로 나가는 `CODE_TIMEOUT` 이고 이 에러와 별개다(CLE-API-ERRCODES-EXEC).
  *
  * W3(ai-review SECURITY) — `.message` 는 고정 문자열만. 누적 ms / 한도 ms 수치는
  * REST API 응답·WS 이벤트에 노출되므로 `activeRunningMs` / `limitMs` 프로퍼티로 분리해

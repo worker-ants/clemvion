@@ -721,7 +721,7 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
   // CLE-T-AMTCYH — 호출 경로는 새 행의 parent_node_execution_id 를 따라 올라가며 찾는다. 노드를 지우면 그 노드의 실행
   // 행이 함께 지워지고(CASCADE) 그 행을 부모로 둔 행의 컬럼은 NULL 이 된다(SET NULL). 이 외래 키 동작은 mock 으로 볼 수 없다.
   describe('G7 · 서브 워크플로우 안 노드의 재시도가 만드는 호출 노드의 새 행', () => {
-    /** 재시도한 호출은 지금 노드 설정의 시간 한도를 0 부터 다시 센다. 설정을 비운 호출 노드라 한도는 기본값 300초다. */
+    /** 재시도한 호출의 한도는 지금 노드 설정으로 정하고 누적 실행 시간은 0 부터 센다. 설정을 비운 호출 노드라 한도는 기본값 300초다. */
     const FRESH_LIMIT = { timeoutMs: 300_000, activeRunningMs: 0 };
 
     async function insertWorkflow(name: string): Promise<string> {
