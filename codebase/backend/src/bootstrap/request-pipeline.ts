@@ -22,10 +22,10 @@ export function registerRequestPipeline(app: INestApplication): void {
   // hooks(1MB)를 먼저 등록해 `/api/hooks/*` 를 1MB 로 파싱(req._body 세팅) → 후행 전역 파서는
   // body-parser 의 idempotency 가드로 hooks 재파싱을 skip. 그 외 라우트는 전역 100KB 적용.
   // 공개 webhook 의 32KB 추가 제한은 PublicWebhookThrottleGuard 가 파싱 후 별도 적용.
-  // (Spec 12-webhook §6·§8.)
+  // 근거: [웹훅 요청 제한과 남용 방어 「본문 크기」](CLE-TRIG-WEBHOOK-LIMIT#본문-크기)
   app.use(HOOKS_ROUTE_PREFIX, ...createHooksBodyParsers());
-  // 절차집 만들기 · 초안 저장 · 가져오기 · 검증만 1MB 로 읽는다(NERV CLE-SOP-BOOK REQ-SOPBOOK-035). 나머지 절차집 요청은
-  // 그대로 넘겨 아래 전역 파서가 100KB 로 읽는다.
+  // 절차집 만들기 · 초안 저장 · 가져오기 · 검증만 1MB 로 읽는다. 나머지 절차집 요청은 그대로 넘겨
+  // 아래 전역 파서가 100KB 로 읽는다. 근거: [절차집 화면과 API 「본문 한도는 1MB 다」](CLE-SOP-BOOK-UI#본문-한도는-1mb-다)
   app.use(PROCEDURE_BOOK_ROUTE_PREFIX, createProcedureBookBodyParser());
   app.use(...createGlobalBodyParsers());
 }

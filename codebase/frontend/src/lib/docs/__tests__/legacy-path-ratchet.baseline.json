@@ -85,7 +85,6 @@
     "codebase/backend/src/common/config/webauthn.config.ts": 1,
     "codebase/backend/src/common/constants/throttle.ts": 1,
     "codebase/backend/src/common/cors/web-chat-cors.ts": 2,
-    "codebase/backend/src/common/interceptors/logging.interceptor.spec.ts": 1,
     "codebase/backend/src/common/utils/password.util.ts": 1,
     "codebase/backend/src/main.ts": 2,
     "codebase/backend/src/modules/agent-memory/agent-memory-admin.service.ts": 1,

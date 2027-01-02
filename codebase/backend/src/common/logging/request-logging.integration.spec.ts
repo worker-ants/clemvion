@@ -52,6 +52,14 @@ class ProbeController {
   }
 }
 
+@Controller()
+class BodySizeController {
+  @Post(['api/hooks/probe', 'api/procedure-books', 'api/other'])
+  size(@Body() body: { text: string }): { length: number } {
+    return { length: body.text.length };
+  }
+}
+
 /** `main.ts` 와 같은 미들웨어 · 본문 파서 등록 함수를 부르고 인터셉터 · 필터를 붙인 앱. */
 describe('요청 로그와 요청 ID', () => {
   let app: INestApplication;
@@ -60,7 +68,7 @@ describe('요청 로그와 요청 ID', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [ProbeController],
+      controllers: [ProbeController, BodySizeController],
       providers: [
         { provide: ConfigService, useValue: { get: () => undefined } },
         { provide: APP_FILTER, useClass: GlobalExceptionFilter },
@@ -128,6 +136,17 @@ describe('요청 로그와 요청 ID', () => {
       .filter((l) => l.context === 'HTTP')
       .map((l) => l.requestId);
     expect([...requestLogIds].sort()).toEqual([...ids].sort());
+  });
+
+  it.each([
+    ['웹훅', '/api/hooks/probe', 201],
+    ['절차집 만들기', '/api/procedure-books', 201],
+    ['그 밖', '/api/other', 413],
+  ])('%s 경로의 본문 한도를 지킨다', async (_name, path, status) => {
+    const res = await request(app.getHttpServer())
+      .post(path)
+      .send({ text: 'a'.repeat(200 * 1024) });
+    expect(res.status).toBe(status);
   });
 
   it('파일을 올린 요청의 로그에도 ID 가 붙는다', async () => {

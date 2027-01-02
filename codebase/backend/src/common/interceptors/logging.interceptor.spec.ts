@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { loggablePath, LoggingInterceptor } from './logging.interceptor';
 
 /**
- * LoggingInterceptor 의 health probe 경로 로그 게이팅 (spec/data-flow/9-observability.md §1.1).
+ * LoggingInterceptor 의 health probe 경로 로그 게이팅 (CLE-OBS-LOGGING 「로그 게이팅」).
  * - health probe 경로(/api/health, /api/health/live):
  *   성공(<400)은 HEALTH_CHECK_LOG=true 일 때만 INFO, 실패(>=400)는 항상 WARN.
  * - 그 외 경로: 기존 동작(항상 INFO).

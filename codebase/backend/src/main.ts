@@ -130,7 +130,8 @@ function setupSwagger(app: INestApplication): void {
 }
 
 async function bootstrap() {
-  // 부팅 판정의 로그부터 같은 형식으로 남도록 가장 먼저 바꾼다(CLE-OBS-LOGGING 「로그 형식」).
+  // 부팅 판정의 로그부터 같은 형식으로 남도록 가장 먼저 바꾼다.
+  // 근거: [로깅과 헬스 체크 「로그 형식」](CLE-OBS-LOGGING#로그-형식)
   const appLogger = new AppLogger({
     format: resolveLogFormat(process.env),
     service: resolveServiceName(process.env),
