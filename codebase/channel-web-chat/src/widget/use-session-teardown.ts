@@ -35,7 +35,7 @@ export function useSessionTeardown(core: SessionCore, generations: SessionGenera
    * **"성공하는 부팅" 의 정의에 supersede 가 포함된다**: 더 새 `wc:boot` 에 대체된(superseded) 시도는
    * config 를 적용하지 못하고 물러나므로 **성공한 것이 아니다** → 리셋을 이행하지 않고 플래그를 남긴
    * 채 끝난다. 그래서 겹친 부팅에서는 리셋이 **그 라운드가 아니라 다음 성공 부팅에서** 이행될 수
-   * 있다 — 소실이 아니라 이월이다(`bootGenRef` JSDoc, CLE-WEBCHAT-SDK 「재전송」).
+   * 있다 — 소실이 아니라 이월이다(`bootGenRef` JSDoc, CLE-WEBCHAT-SDK 「postMessage 프로토콜」).
    *
    * **폐기 로직을 다시 넣지 말 것.** "실패한 부팅은 자기 리셋도 폐기한다" 는 직관적이지만 원리적으로
    * 구현할 수 없다. 지금 지워도 되는지는 다른 겹친 시도가 나중에 성공할지에 달렸고 그건 그 시점에 알 수
