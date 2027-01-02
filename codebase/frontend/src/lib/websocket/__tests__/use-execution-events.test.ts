@@ -3772,6 +3772,42 @@ describe("useExecutionEvents", () => {
   // spec/conventions/conversation-thread.md §9.3 — conversation Preview 의
   // 1차 데이터 소스는 conversationThread.turns snapshot.
   describe("ai_conversation waiting_for_input — conversationThread snapshot 우선", () => {
+    it("nodeOutput.meta.turnDebug 의 LLM 호출 기록을 스레드의 답에 붙인다 (CLE-T-QEAJ4P)", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+      const ai = { nodeId: "ai-1", nodeLabel: "AI Agent", nodeType: "ai_agent" };
+      const call = { requestPayload: { q: 1 }, responsePayload: { a: 1 }, durationMs: 7 };
+
+      getWaitingHandler()({
+        waitingNodeId: "ai-1",
+        waitingNodeType: "ai_agent",
+        interactionType: "ai_conversation",
+        nodeOutput: {
+          conversationConfig: {
+            messages: [
+              { role: "user", content: "질문" },
+              { role: "assistant", content: "답" },
+            ],
+            turnCount: 1,
+            maxTurns: 5,
+          },
+          meta: { turnDebug: [{ turnIndex: 1, llmCalls: [call] }] },
+        },
+        conversationThread: {
+          id: "default",
+          nextSeq: 2,
+          turns: [
+            { ...ai, seq: 0, source: "ai_user", text: "질문" },
+            { ...ai, seq: 1, source: "ai_assistant", text: "답" },
+          ],
+        },
+      });
+
+      expect(
+        useExecutionStore.getState().conversationMessages.at(-1),
+      ).toMatchObject({ type: "assistant", content: "답", ...call });
+    });
+
     function getWaitingHandler() {
       const onCalls = (mockClient.on as Mock).mock.calls;
       return onCalls.find(

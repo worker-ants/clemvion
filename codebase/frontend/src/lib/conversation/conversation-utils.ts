@@ -493,7 +493,7 @@ interface TurnToolCallEntry {
   error?: string;
 }
 
-interface TurnDebugEntry {
+export interface TurnDebugEntry {
   turnIndex: number;
   /** All LLM calls in this turn (1 without tool calls, 2+ with tool calls) */
   llmCalls?: LlmCallEntry[];

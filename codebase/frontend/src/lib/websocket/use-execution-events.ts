@@ -476,12 +476,14 @@ export function useExecutionEvents({
         if (threadTurns?.length) {
           const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;
           if (lastAppliedThreadSeqRef.current !== nextSeq) {
+            const turnDebug = asRecord(nodeOutputObj?.meta)?.turnDebug;
             const items = itemsOfWaitingThread({
               waiting: {
                 nodeId: payload.waitingNodeId,
                 startedAt: conversationWait?.startedAt,
               },
               messages: convConfig?.messages,
+              turnRecords: Array.isArray(turnDebug) ? turnDebug : undefined,
               turns: threadTurns,
               nodeResults,
               prev,
