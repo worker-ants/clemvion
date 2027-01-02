@@ -1346,6 +1346,66 @@ describe('RagSearchService', () => {
         expect(sentChunkIds()).toEqual(['a1', 'b1', 'a2']);
       });
 
+      it.each([
+        [
+          '한쪽이 짧으면 나머지를 긴 쪽에서 채운다',
+          [0.9],
+          ['a1', 'b1', 'b2', 'b3'],
+        ],
+        ['한쪽이 비면 다른 쪽만 쓴다', [], ['b1', 'b2', 'b3']],
+      ] as [string, number[], string[]][])(
+        '묶음의 후보 수가 다를 때 %s',
+        async (_name, first, expected) => {
+          mockDataSource.query
+            .mockResolvedValueOnce([
+              makeKbRow({
+                id: 'kb-1',
+                ...RERANK_ON,
+                embeddingModelConfigId: 'emb-1',
+              }),
+              makeKbRow({
+                id: 'kb-2',
+                ...RERANK_ON,
+                embeddingModelConfigId: 'emb-2',
+              }),
+            ])
+            .mockResolvedValueOnce(rows('a', first))
+            .mockResolvedValueOnce(rows('b', [0.3, 0.2, 0.1]));
+
+          await service.searchWithMeta('q', ['kb-1', 'kb-2'], 'ws-1');
+
+          expect(sentChunkIds()).toEqual(expected);
+        },
+      );
+
+      it('그래프 저장소의 후보는 점수 순서대로 후보 수까지만 리랭킹한다', async () => {
+        const [g1, g2, g3] = rows('g', [0.9, 0.8, 0.7]);
+        mockDataSource.query
+          .mockResolvedValueOnce([
+            makeKbRow({
+              id: 'kb-1',
+              ...RERANK_ON,
+              ragMode: 'graph',
+              rerankCandidateK: 2,
+            }),
+          ])
+          .mockResolvedValueOnce([
+            { ...g1, origin: 'expanded' },
+            { ...g2, origin: 'seed' },
+            { ...g3, origin: 'seed' },
+          ])
+          .mockResolvedValueOnce([{ count: 4 }]);
+
+        const found = await service.searchWithMeta('q', ['kb-1'], 'ws-1');
+
+        expect(sentChunkIds()).toEqual(['g1', 'g2']);
+        expect(found.graphTraversal).toMatchObject({
+          seedChunkCount: 2,
+          expandedChunkCount: 1,
+          traversedEntityCount: 4,
+        });
+      });
+
       it('벡터 저장소와 그래프 저장소의 후보도 합치고 그래프 요약을 함께 돌려준다', async () => {
         mockDataSource.query
           .mockResolvedValueOnce([
@@ -1354,7 +1414,7 @@ describe('RagSearchService', () => {
           ])
           .mockImplementation((sql: string) =>
             Promise.resolve(
-              /WITH/i.test(sql)
+              /\bWITH\b/.test(sql)
                 ? rows('g', [0.5]).map((r) => ({ ...r, origin: 'seed' }))
                 : rows('a', [0.6]),
             ),

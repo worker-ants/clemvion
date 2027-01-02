@@ -341,7 +341,7 @@ export class RagSearchService {
     }
 
     // 주입 ceiling(inject-cap): 명시 top_k(노드 ragTopK 또는 LLM arg) 있으면 그 값,
-    // 미지정 시 내부 상수 RAG_MAX_INJECT_COUNT 까지 동적 컷이 결정 (§3.4).
+    // 미지정 시 내부 상수 RAG_MAX_INJECT_COUNT 까지 동적 컷이 결정한다.
     const injectCap = options?.topK ?? RAG_MAX_INJECT_COUNT;
     const threshold = options?.threshold ?? 0.7;
 
@@ -432,7 +432,8 @@ export class RagSearchService {
               rerank_score_threshold AS "rerankScoreThreshold",
               rerank_llm_config_id AS "rerankLlmConfigId"
        FROM knowledge_base
-       WHERE id = ANY($1::uuid[]) AND workspace_id = $2`,
+       WHERE id = ANY($1::uuid[]) AND workspace_id = $2
+       ORDER BY array_position($1::uuid[], id)`,
       [ids, workspaceId],
     );
   }
@@ -642,7 +643,7 @@ export class RagSearchService {
       workspaceId,
       rerankConfigId: settings.configId,
       rerankLlmConfigId: settings.llmConfigId,
-      // 동적 컷: inject-cap(명시 top_k 또는 내부 ceiling) + token-budget (§3.4).
+      // 동적 컷: inject-cap(명시 top_k 또는 내부 ceiling) + token-budget.
       injectCap: run.injectCap,
       tokenBudget: RAG_INJECT_TOKEN_BUDGET,
       // rerank 점수 컷: KB 설정 우선, 미설정(NULL)이면 런타임 threshold fallback.
@@ -700,7 +701,7 @@ export class RagSearchService {
     const cast = getEmbeddingCastType(dim);
     const castExpr = `${cast}(${dim})`;
 
-    // wide 회수의 recall 보전 (§3.4): HNSW `ef_search`(기본 40)가 LIMIT 미만이면
+    // wide 회수의 recall 보전: HNSW `ef_search`(기본 40)가 LIMIT 미만이면
     // recall@LIMIT 가 저하된다. D1 이 회수폭을 넓혔으므로(RAG_RECALL_K=50 > 40, rerank
     // candidateK 는 최대 200) LIMIT 에 비례해 ef_search 를 상향한다. `SET LOCAL` 이라
     // 트랜잭션 스코프 — 풀 커넥션 오염 없음. (pgvector 표준 GUC — 전 매니지드 동작)
@@ -872,21 +873,16 @@ export class RagSearchService {
       ],
     );
 
-    const seedRows: SearchResult[] = [];
-    const expandedRows: SearchResult[] = [];
-    for (const r of rows) {
-      const s: SearchResult = {
-        chunkId: r.chunkId,
-        documentId: r.documentId,
-        documentName: r.documentName,
-        content: r.content,
-        score: parseFloat(r.score),
-        metadata: r.metadata || {},
-        origin: r.origin === 'seed' ? 'seed' : 'expanded',
-      };
-      if (s.origin === 'seed') seedRows.push(s);
-      else expandedRows.push(s);
-    }
+    const found = rows.map((r): SearchResult => ({
+      chunkId: r.chunkId,
+      documentId: r.documentId,
+      documentName: r.documentName,
+      content: r.content,
+      score: parseFloat(r.score),
+      metadata: r.metadata || {},
+      origin: r.origin === 'seed' ? 'seed' : 'expanded',
+    }));
+    const seedRows = found.filter((r) => r.origin === 'seed');
 
     // 메타 추적: traversed entity 수는 별도 SQL 로 빠르게 조회 (위 CTE 안에서는 LIMIT 처리 후라 정확하지 않을 수 있음).
     let traversedEntityCount = 0;
@@ -920,10 +916,10 @@ export class RagSearchService {
     }
 
     return {
-      rows: [...seedRows, ...expandedRows],
+      rows: found,
       seedChunkCount: seedRows.length,
       traversedEntityCount,
-      expandedChunkCount: expandedRows.length,
+      expandedChunkCount: found.length - seedRows.length,
       maxDepthUsed: maxHops,
     };
   }

@@ -46,9 +46,10 @@ export class RagSearchDto {
   @Max(50)
   topK?: number;
 
-  /** 유사도 임계값 (0~1). 이 값 미만의 청크는 제외됩니다. */
+  /** 점수 하한 (0~1). 리랭킹 여부에 따라 대는 점수가 다르다. */
   @ApiPropertyOptional({
-    description: '유사도 임계값. 이 값 미만의 청크는 결과에서 제외됩니다.',
+    description:
+      '점수 하한. 리랭킹하지 않으면 유사도에 적용합니다. 리랭킹하면 저장소에 정한 하한이 없을 때만 리랭킹 점수에 적용하고 리랭킹에 실패하면 적용하지 않습니다.',
     minimum: 0,
     maximum: 1,
     example: 0.7,
