@@ -13,6 +13,7 @@ import {
   type IntegrationsServiceMock,
 } from '../../../../modules/integrations/__test-utils__/integrations-service.mock';
 import type { Integration } from '../../../../modules/integrations/entities/integration.entity';
+import { integrationNotFoundError } from '../../../../modules/integrations/integration-visibility';
 import { ExecutionLookupScope } from '../../../../modules/integrations/execution-lookup-scope';
 import { TimeoutError } from '../../../../common/utils/with-timeout';
 import { McpHostBlockedError } from '../../../../modules/mcp/mcp-client.service';
@@ -198,6 +199,34 @@ describe('McpToolProvider', () => {
     });
 
     // CLE-T-92RQWB — 실행기가 만든 조회 범위를 그대로 넘겨 다른 프로바이더와 조회를 같이 쓴다.
+    it('쓸 수 없는 통합의 서버만 건너뛰고 다른 서버의 도구는 남긴다', async () => {
+      const missingId = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
+      integrations.getForExecution.mockImplementation((id: string) =>
+        id === missingId
+          ? Promise.reject(integrationNotFoundError())
+          : Promise.resolve(integration),
+      );
+
+      const tools = await provider.buildTools({
+        config: {
+          mcpServers: [
+            { integrationId: missingId },
+            { integrationId: integration.id },
+          ],
+        },
+        workspaceId: 'ws-1',
+        executionId: 'exec-1',
+        nodeId: 'node-1',
+        mcpServerFromExpression: [false, false],
+      });
+
+      expect(tools.map((t) => t.name)).toEqual([
+        'mcp_aaaaaaaa__echo',
+        'mcp_aaaaaaaa__now',
+      ]);
+      expect(mcpClient.connect).toHaveBeenCalledTimes(1);
+    });
+
     it('실행기가 넘긴 통합 조회 범위로 조회한다', async () => {
       const scope = new ExecutionLookupScope();
       await provider.buildTools({

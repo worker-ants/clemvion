@@ -162,20 +162,20 @@ export class ExploreToolsService {
   }
 
   /**
-   * 요청자가 편집 중인 워크플로우의 작성자인지 본다. 워크플로우를 찾지 못하거나 작성자를 모르면 작성자가 아니다. 개인 통합은
-   * 워크플로우 작성자가 통합 소유자일 때만 쓰이므로, 작성자가 아닌 요청자에게는 자기 개인 통합도 통합 목록 도구와 통합 · MCP
-   * 서버 후보에서 뺀다(REQ-ASSIST-062).
+   * 어시스턴트가 요청자에게 보여 줄 통합의 범위. 개인 통합은 워크플로우 작성자가 통합 소유자일 때만 쓰인다. 그래서 요청자가
+   * 편집 중인 워크플로우의 작성자가 아니면 자기 개인 통합도 빼고 조직 통합만 담는다(REQ-ASSIST-062). 워크플로우를 찾지
+   * 못하거나 작성자를 모르면 작성자가 아닌 것으로 본다. 통합 목록과 통합 · MCP 서버 후보가 함께 쓴다.
    */
-  async requesterIsWorkflowAuthor(
+  async integrationScopeFor(
     workspaceId: string,
     workflowId: string,
     userId: string,
-  ): Promise<boolean> {
+  ): Promise<'organization' | undefined> {
     const workflow = await this.workflowRepo.findOne({
       where: { id: workflowId, workspaceId },
       select: { id: true, createdBy: true },
     });
-    return workflow?.createdBy === userId;
+    return workflow?.createdBy === userId ? undefined : 'organization';
   }
 
   async listIntegrations(
@@ -191,17 +191,12 @@ export class ExploreToolsService {
       .andWhere(integrationVisibilityClause('i'), {
         [INTEGRATION_USER_PARAM]: userId,
       });
-    if (
-      !(await this.requesterIsWorkflowAuthor(
-        workspaceId,
-        currentWorkflowId,
-        userId,
-      ))
-    ) {
-      qb.andWhere('i.scope = :organizationScope', {
-        organizationScope: 'organization',
-      });
-    }
+    const scope = await this.integrationScopeFor(
+      workspaceId,
+      currentWorkflowId,
+      userId,
+    );
+    if (scope) qb.andWhere('i.scope = :scope', { scope });
     if (category) {
       qb.andWhere('i.service_type = :t', { t: category });
     }

@@ -123,7 +123,7 @@ describe('ExploreToolsService — listIntegrations', () => {
     });
     // 요청자가 작성자면 자기 개인 통합도 남는다.
     expect(qb.andWhere).not.toHaveBeenCalledWith(
-      'i.scope = :organizationScope',
+      'i.scope = :scope',
       expect.anything(),
     );
     expect(result).toEqual({ ok: true, items: [] });
@@ -146,8 +146,8 @@ describe('ExploreToolsService — listIntegrations', () => {
         where: { id: CURRENT_WF, workspaceId: 'ws-1' },
         select: { id: true, createdBy: true },
       });
-      expect(qb.andWhere).toHaveBeenCalledWith('i.scope = :organizationScope', {
-        organizationScope: 'organization',
+      expect(qb.andWhere).toHaveBeenCalledWith('i.scope = :scope', {
+        scope: 'organization',
       });
     },
   );

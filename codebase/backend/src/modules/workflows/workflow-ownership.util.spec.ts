@@ -52,7 +52,7 @@ describe('assertWorkflowInWorkspace', () => {
 });
 
 describe('lockWorkflowInWorkspace', () => {
-  it('워크스페이스로 거른 워크플로우 행을 FOR UPDATE 로 잠그고 돌려준다', async () => {
+  it('워크스페이스로 거른 워크플로우 행을 FOR NO KEY UPDATE 로 잠그고 돌려준다', async () => {
     const workflow = { id: 'wf-1', workspaceId: 'ws-1' };
     const manager = { findOne: jest.fn().mockResolvedValue(workflow) };
 
