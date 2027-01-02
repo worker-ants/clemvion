@@ -2,19 +2,19 @@
 id: "CLE-NODE-EMAIL"
 title: "Send Email 노드"
 type: "feature"
-version: 16
+version: 18
 status: "approved"
 requirements: ["REQ-EMAIL-001", "REQ-EMAIL-002", "REQ-EMAIL-003", "REQ-EMAIL-004", "REQ-EMAIL-005", "REQ-EMAIL-006", "REQ-EMAIL-007", "REQ-EMAIL-008", "REQ-EMAIL-010", "REQ-EMAIL-011", "REQ-EMAIL-012", "REQ-EMAIL-013", "REQ-EMAIL-014", "REQ-EMAIL-015", "REQ-EMAIL-016", "REQ-EMAIL-017", "REQ-EMAIL-018", "REQ-EMAIL-019", "REQ-EMAIL-020", "REQ-EMAIL-021", "REQ-EMAIL-022", "REQ-EMAIL-023", "REQ-EMAIL-024", "REQ-EMAIL-025", "REQ-EMAIL-026", "REQ-EMAIL-027", "REQ-EMAIL-028", "REQ-EMAIL-029", "REQ-EMAIL-030", "REQ-EMAIL-031"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "62400c4e64eaa7b75c3717c034a2135faa1459d66415e4c49040d57161fb95e0"
+content_hash: "6148ebcfab9691682f16c5f5413805c31eb0a87ed95ba5e6c19796869c7bb538"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-9B8CDS"
 source_paths: ["spec/4-nodes/4-integration/3-send-email.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "a1ceee5245f7f88e4053d492116e0895b89ac2906611a9d32a85b3eb8fd4b0a3"
-etag: "sha256-19e78b57bfe0d2531584940df32cd669154bde2c73915bb49133dbcf347ccc66"
+mirror_sha256: "770b9c2f9efa909be52a11a17370503980acfe3b476dad2bcd6fa5d70781c172"
+etag: "sha256-47cb811fa2382d7e62c4b941c02a24855b41791a3c0dc65e775d664d1cec4e54"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/3-send-email.md`, `spec/4-nodes/_product-overview.md` (§7.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -138,7 +138,7 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 - 직접 TLS · STARTTLS 는 nodemailer 가 그 소켓 위에서 맺는다. SNI 와 인증서 검증의 이름은 transport 의 `host` 그대로다.
 - IP 리터럴 host 는 조회를 거치지 않아 8단계 검사가 판정한다. 해석 실패는 판정하지 않고 전송 오류로 둔다.
 - 막히면 catch 가 nodemailer 가 감싼 오류의 `cause` 사슬에서 판정 오류를 찾아 REQ-EMAIL-030 대로 바꾼다. 활동 로그를 남기기 전에 바꾼다.
-- `ALLOW_PRIVATE_HOST_TARGETS=true` 면 `getSocket` 을 싣지 않는다. 그러면 nodemailer 가 자기 해석기로 연결한다.
+- `ALLOW_PRIVATE_HOST_TARGETS=true` 면 노드 발송에는 `getSocket` 을 싣지 않는다. 그러면 nodemailer 가 자기 해석기로 연결한다. [Email 연결 테스트](../CLE-INT/CLE-INT-AUTH.md#email-smtp)는 이때도 판정 없이 `getSocket` 으로 소켓을 직접 연다.
 
 ## 출력 구조
 
@@ -163,7 +163,7 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 | `INTEGRATION_SERVICE_UNAVAILABLE` | 실행 컨텍스트에 `__workspaceId` 가 없음(배포 구성 에러, REQ-EMAIL-022). 공통 베이스 `acquireIntegration` 이 `IntegrationError` 로 던진다. 통합을 얻기 전이라 활동 로그는 남지 않는다 |
 
 - `execute()` 의 try/catch 에서 `IntegrationError` 를 잡은 경우에만 그 `code` 가 `output.error.code` 로 **직접** 나온다(`EMAIL_HOST_BLOCKED`·`EMAIL_NO_RECIPIENTS`·`INTEGRATION_INCOMPLETE`·`INTEGRATION_TYPE_MISMATCH`·`INTEGRATION_NOT_CONNECTED`·`INTEGRATION_SERVICE_UNAVAILABLE`). nodemailer 전송 실패를 포함한 그 밖의 모든 throw 는 `EMAIL_SEND_FAILED` 로 바뀐다. 예외는 연결 시점 판정의 차단이다. catch 가 `cause` 사슬에서 판정 오류를 찾아 `EMAIL_HOST_BLOCKED` 로 바꾼다.
-- `output.error.message` 는 `IntegrationHandlerBase.sanitizeMessage` 가 비밀 토큰(`Bearer …`, `password=…`, 32자 이상 hex·base64 등)을 `***` 로 가린 뒤 나간다. `output.error.details.to` 는 `maskEmailForErrorDetails` 로 로컬 파트를 가린다(`alice@example.com` → `a***@example.com`).
+- `output.error.message` 는 `IntegrationHandlerBase.sanitizeMessage` 가 비밀 토큰(`Bearer …`, `password=…`, 32자 이상 hex·base64 등)을 `***` 로 가린 뒤 나간다. `output.error.details.to` 는 `maskEmail` 로 로컬 파트를 가린다(`alice@example.com` → `a***@example.com`).
 
 ### 이 노드에서 나오지 않는 코드
 
