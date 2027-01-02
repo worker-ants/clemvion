@@ -18,19 +18,24 @@ import { isHttpContext } from '../utils/http-context';
  */
 const HEALTH_PROBE_PATHS = new Set(['/api/health', '/api/health/live']);
 
-/** 로그에 남길 경로. 쿼리는 빼고 이름에 `token` 이 든 경로 변수의 값은 가린다. */
+/** 값이 비밀인 경로 변수. 웹훅 경로는 [비밀 키 역할](CLE-TRIG-WEBHOOK-API#비밀성)을 한다. */
+const SECRET_PATH_PARAM = /token|^endpointPath$/i;
+
+/** 로그에 남길 경로. 쿼리는 빼고 값이 비밀인 경로 변수는 가린다. */
 export function loggablePath(
   path: string,
   params: Record<string, unknown> | undefined,
 ): string {
-  const tokens = Object.entries(params ?? {})
-    .filter(([name]) => /token/i.test(name))
+  const secrets = Object.entries(params ?? {})
+    .filter(([name]) => SECRET_PATH_PARAM.test(name))
     .map(([, value]) => value);
-  if (tokens.length === 0) return path;
+  if (secrets.length === 0) return path;
   return path
     .split('/')
     .map((segment) =>
-      tokens.includes(decodePathSegment(segment)) ? VALUE_MASK_MARKER : segment,
+      secrets.includes(decodePathSegment(segment))
+        ? VALUE_MASK_MARKER
+        : segment,
     )
     .join('/');
 }

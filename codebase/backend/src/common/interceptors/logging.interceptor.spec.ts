@@ -188,6 +188,12 @@ describe('loggablePath', () => {
     ['경로 변수가 없으면', '/a/b', undefined, '/a/b'],
     ['token 이름이 아니면', '/a/b', { id: 'b' }, '/a/b'],
     ['token 값을 가린다', '/a/fake-1/c', { inviteToken: 'fake-1' }, '/a/***/c'],
+    [
+      '웹훅 엔드포인트 경로를 가린다',
+      '/api/hooks/fake-1/embed-config',
+      { endpointPath: 'fake-1' },
+      '/api/hooks/***/embed-config',
+    ],
     ['인코딩한 값', '/a/fake%2B1', { token: 'fake+1' }, '/a/***'],
     ['디코딩할 수 없는 값', '/a/fake%ZZ', { token: 'fake%ZZ' }, '/a/***'],
   ])('%s', (_name, path, params, expected) => {
