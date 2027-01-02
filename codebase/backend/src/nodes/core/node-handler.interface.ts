@@ -324,6 +324,12 @@ export interface ParallelBranchContext extends ExecutionContext {
    * 분기가 실행되는 일은 없다. 핸들러는 읽지 않는다.
    */
   branchWrittenNodeIds: Set<string>;
+  /**
+   * 이번 병렬 분기 실행에서 건너뛰어 앞서 남긴 출력을 지운 노드 ID 집합. 분기가 끝나면 엔진이 바깥
+   * 컨텍스트의 사본에서도 같은 노드의 출력을 지운다. 한 노드는 이 집합과 `branchWrittenNodeIds`
+   * 가운데 마지막에 일어난 쪽에만 있다. 핸들러는 읽지 않는다.
+   */
+  branchClearedNodeIds: Set<string>;
 }
 
 /**

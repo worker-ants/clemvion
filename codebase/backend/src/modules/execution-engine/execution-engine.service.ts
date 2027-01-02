@@ -7426,6 +7426,7 @@ export class ExecutionEngineService
 
       switch (result.action) {
         case 'skip':
+          this.clearNodeOutput(context, node.id);
           nodeExecution.status = NodeExecutionStatus.SKIPPED;
           nodeExecution.error = {
             message: err instanceof Error ? err.message : String(err),
@@ -9154,6 +9155,26 @@ export class ExecutionEngineService
   }
 
   /**
+   * 건너뛴 노드가 앞선 실행에서 남긴 출력을 캐시에서 지운다. 컨테이너의 다음 회차나 되돌아가는
+   * 연결선으로 다시 실행한 노드는 앞 실행의 출력이 캐시에 남아 있어서, 지우지 않으면 다음 노드가
+   * 그 값을 이번 입력으로 받는다. 병렬 분기 안이면 그 분기의 사본에서도 지우고 바깥 컨텍스트에서
+   * 지울 수 있게 적어 둔다({@link publishBranchOutputsToParent}).
+   */
+  private clearNodeOutput(context: ExecutionContext, nodeId: string): void {
+    this.contextService.clearNodeOutputs(this.contextKeyOf(context), nodeId);
+    this.dropCachedOutput(context, nodeId);
+  }
+
+  /** {@link clearNodeOutput} 의 사본 반영 단계. 분기 사본이 아니면 적을 곳이 없다. */
+  private dropCachedOutput(context: ExecutionContext, nodeId: string): void {
+    delete context.nodeOutputCache[nodeId];
+    delete context.structuredOutputCache?.[nodeId];
+    const branch = context as Partial<ParallelBranchContext>;
+    branch.branchWrittenNodeIds?.delete(nodeId);
+    branch.branchClearedNodeIds?.add(nodeId);
+  }
+
+  /**
    * {@link commitNodeOutput} 의 사본 반영 단계. 등록된 컨텍스트의 캐시와 `context` 의
    * 캐시가 같은 객체면(분기 밖, 컨테이너 반복 컨텍스트) 아무것도 하지 않는다. 다르면
    * (병렬 분기 사본) 방금 쓴 항목을 사본에 옮기고 노드 ID 를 분기 컨텍스트의
@@ -9181,6 +9202,9 @@ export class ExecutionEngineService
       }
       context.nodeOutputCache[nodeId] = registered.nodeOutputCache[nodeId];
       written.add(nodeId);
+      (context as Partial<ParallelBranchContext>).branchClearedNodeIds?.delete(
+        nodeId,
+      );
     }
     const registeredStructured = registered.structuredOutputCache;
     if (
@@ -9602,6 +9626,9 @@ export class ExecutionEngineService
     const written = branchContext.branchWrittenNodeIds;
     for (const nodeId of written) {
       this.syncParallelBranchCacheEntry(parentContext, nodeId);
+    }
+    for (const nodeId of branchContext.branchClearedNodeIds) {
+      this.dropCachedOutput(parentContext, nodeId);
     }
     return written;
   }

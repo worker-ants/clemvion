@@ -75,10 +75,15 @@ function latestOutputs(
     ? []
     : grouped.calls[0].map(({ row }) => row).toReversed();
   const outputs = new Map<string, StoredOutput>();
+  const seen = new Set<string>();
   for (const row of [...topLevelRows, ...grouped.rows]) {
-    if (outputs.has(row.nodeId)) continue;
+    if (seen.has(row.nodeId)) continue;
     const stored = restoreRow({ row })?.stored;
     if (stored) outputs.set(row.nodeId, stored);
+    // 건너뛴 노드에는 출력이 없다. 더 먼저 완료한 행의 출력을 대신 쓰지 않는다.
+    if (stored || row.status === NodeExecutionStatus.SKIPPED) {
+      seen.add(row.nodeId);
+    }
   }
   return outputs;
 }
