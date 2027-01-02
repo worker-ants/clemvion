@@ -106,43 +106,42 @@ export function TestStep({
       ? unverifiedSuccessMessage(test.data, t)
       : undefined;
 
+  const view = pending
+    ? {
+        icon: (
+          <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--muted-foreground))]" />
+        ),
+        title: t("integrations.testingCredentials"),
+        description: t("integrations.runningProbe"),
+      }
+    : failed
+      ? {
+          icon: <XCircle className="h-8 w-8 text-red-500" />,
+          title: t("integrations.validationFailed"),
+          description: message ?? t("integrations.checkAuthRetry"),
+        }
+      : unverified
+        ? {
+            icon: <AlertTriangle className="h-8 w-8 text-amber-500" />,
+            title: t("integrations.connectionUnverified"),
+            description: unverified,
+          }
+        : {
+            icon: <CheckCircle2 className="h-8 w-8 text-green-500" />,
+            title: t("integrations.readyToSave"),
+            description:
+              webhookReachedMessage(serviceType, test.data?.statusCode, t) ??
+              t("integrations.readyMessage", { service: service.name, name }),
+          };
+
   return (
     <div className="space-y-6 rounded-lg border border-[hsl(var(--border))] p-6">
       <div className="flex items-center gap-3">
-        {pending ? (
-          <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--muted-foreground))]" />
-        ) : failed ? (
-          <XCircle className="h-8 w-8 text-red-500" />
-        ) : unverified ? (
-          <AlertTriangle className="h-8 w-8 text-amber-500" />
-        ) : (
-          <CheckCircle2 className="h-8 w-8 text-green-500" />
-        )}
+        {view.icon}
         <div>
-          <h2 className="text-lg font-semibold">
-            {pending
-              ? t("integrations.testingCredentials")
-              : failed
-                ? t("integrations.validationFailed")
-                : unverified
-                  ? t("integrations.connectionUnverified")
-                  : t("integrations.readyToSave")}
-          </h2>
+          <h2 className="text-lg font-semibold">{view.title}</h2>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            {pending
-              ? t("integrations.runningProbe")
-              : failed
-                ? (message ?? t("integrations.checkAuthRetry"))
-                : (unverified ??
-                  webhookReachedMessage(
-                    serviceType,
-                    test.data?.statusCode,
-                    t,
-                  ) ??
-                  t("integrations.readyMessage", {
-                    service: service.name,
-                    name,
-                  }))}
+            {view.description}
           </p>
         </div>
       </div>
