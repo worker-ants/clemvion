@@ -7,7 +7,7 @@ import {
 import type { Node } from '../../nodes/entities/node.entity';
 import {
   groupRowsByCall,
-  isDisabled,
+  isSkippedByPolicy,
   type RowsByCall,
 } from './node-execution-rows';
 import { firstInputOf, restoreRow, type StoredOutput } from './restored-step';
@@ -86,9 +86,7 @@ function latestOutputs(
     if (stored) outputs.set(row.nodeId, stored);
     // 에러 처리 정책으로 건너뛴 노드에는 출력이 없다. 더 먼저 완료한 행의 출력을 대신 쓰지 않는다.
     // 비활성 노드의 행은 넘긴다. 실행 중에도 정책으로 건너뛸 때만 앞선 출력을 지운다.
-    const skippedByPolicy =
-      row.status === NodeExecutionStatus.SKIPPED && !isDisabled(row);
-    if (stored || skippedByPolicy) seen.add(row.nodeId);
+    if (stored || isSkippedByPolicy(row)) seen.add(row.nodeId);
   }
   return outputs;
 }

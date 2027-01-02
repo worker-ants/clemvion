@@ -188,6 +188,7 @@ import {
 import { extractBackgroundRunId } from './utils/extract-background-run-id';
 import { closeRowIfRunning } from './utils/close-running-row';
 import {
+  isSkippedByPolicy,
   latestRowInCall,
   withoutBackgroundBodyRows,
 } from './utils/node-execution-rows';
@@ -5827,8 +5828,9 @@ export class ExecutionEngineService
     nodeExecution.outputData = null;
     nodeExecution.error = errorEnvelope ?? null;
     nodeExecution.finishedAt = finishedAt;
+    const keptDurationMs = keptFinishedAt ? nodeExecution.durationMs : null;
     nodeExecution.durationMs =
-      (keptFinishedAt ? nodeExecution.durationMs : null) ??
+      keptDurationMs ??
       finishedAt.getTime() - nodeExecution.startedAt.getTime();
     try {
       await this.nodeExecutionRepository.save(nodeExecution);
@@ -8040,8 +8042,10 @@ export class ExecutionEngineService
 
   /**
    * 주어진 실행(executionId)에서 지정 노드들의 출력이 있는 **최신** 완료 행을
-   * 조회한다. 컨테이너 반복 등으로 한 노드가 여러 NodeExecution 을 가질 수 있어
+   * 조회한다. 컨테이너 반복 등으로 한 노드의 NodeExecution 이 여러 개일 수 있어
    * finishedAt DESC 정렬 후 노드별 첫 행만 취한다. 단일 노드 실행 입력 pre-seed 전용.
+   * 그보다 늦게 에러 처리 정책으로 건너뛴 행이 있으면 그 노드는 결과에서 뺀다. 실행
+   * 중에도 건너뛴 노드의 앞선 출력은 쓰지 않는다({@link isSkippedByPolicy}).
    * 동일 finishedAt 동점 시 순서가 비결정적이지 않도록 id DESC 로 tie-break 한다.
    */
   private async getLatestPredecessorRows(
@@ -8056,12 +8060,23 @@ export class ExecutionEngineService
       where: {
         executionId,
         nodeId: In(predecessorNodeIds),
-        status: NodeExecutionStatus.COMPLETED,
+        status: In([
+          NodeExecutionStatus.COMPLETED,
+          NodeExecutionStatus.SKIPPED,
+        ]),
       },
       order: { finishedAt: 'DESC', id: 'DESC' },
     });
+    const settled = new Set<string>();
     for (const row of rows) {
-      if (!result.has(row.nodeId) && row.outputData != null) {
+      if (settled.has(row.nodeId)) continue;
+      if (isSkippedByPolicy(row)) {
+        settled.add(row.nodeId);
+      } else if (
+        row.status === NodeExecutionStatus.COMPLETED &&
+        row.outputData != null
+      ) {
+        settled.add(row.nodeId);
         result.set(row.nodeId, row);
       }
     }

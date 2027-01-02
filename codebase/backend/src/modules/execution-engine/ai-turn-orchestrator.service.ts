@@ -358,8 +358,9 @@ export class AiTurnOrchestrator {
    * 호출 시점 Execution 은 RUNNING(driveResumeAwaited 전이). re-park 시
    * {@link emitAiWaitingForInput} 가 RUNNING→WAITING_FOR_INPUT 으로 되돌리며
    * `_resumeCheckpoint`(§1.3) + `conversation_thread`(V084) + `user_variables`(V085)
-   * 를 durable 영속 → 다음 turn rehydration 무손실. (응답은 `handleAiMessageTurn` 가
-   * `AI_MESSAGE` 로, 이어 re-park 가 `EXECUTION_WAITING_FOR_INPUT` 로 emit.)
+   * 를 durable 영속 → 다음 turn rehydration 무손실. 응답(`AI_MESSAGE`)과
+   * `EXECUTION_WAITING_FOR_INPUT` 은 그 전이를 커밋한 뒤에 보낸다
+   * ({@link reparkAiResumeTurn}).
    *
    * @param opts 재진입 opt-in. `applyRetryLastTurn` 만 켜고 일반 resume turn 은 넘기지
    *   않는다. 종료 turn 의 `finalizeAiNode` 와 계속 turn 의 re-park 에 그대로 넘긴다
@@ -1152,7 +1153,7 @@ export class AiTurnOrchestrator {
         // 턴을 시작하기 전이라 컨텍스트가 없을 일은 사실상 없다. 없으면 취소 이벤트의
         // `parentNodeExecutionId` 를 채울 수 없으므로 행을 닫지 않고 취소만 그대로 넘긴다.
         this.logger.warn(
-          `handleAiMessageTurn: ExecutionContext absent on turn-boundary ` +
+          `guardTurnBoundaryCancellation: ExecutionContext absent on turn-boundary ` +
             `cancel guard — execution=${executionId} node=${node.id}. ` +
             `Skipping paired NodeExecution cancel-marking (best-effort).`,
         );
@@ -1190,7 +1191,7 @@ export class AiTurnOrchestrator {
     // caller stack 을 출력 — `[ctx-trace]` prefix 로 grep.
     if (!this.contextService.getContext(contextKey)) {
       this.logger.warn(
-        `handleAiMessageTurn: ExecutionContext absent on LLM-resume — ` +
+        `settleWaitingTurn: ExecutionContext absent on LLM-resume — ` +
           `execution=${executionId} node=${node.id}. ` +
           `Treating as graceful no-op (likely cancelled/failed during await). ` +
           `Race source diagnosis: look for [ctx-trace] deleteContext logs prior.`,
@@ -1339,7 +1340,7 @@ export class AiTurnOrchestrator {
           await this.nodeExecutionRepository.save(nodeExec);
         } catch (err) {
           this.logger.error(
-            `handleAiMessageTurn: failed to persist NodeExecution.outputData for ` +
+            `persistWaitingTurnOutput: failed to persist NodeExecution.outputData for ` +
               `executionId=${executionId} nodeId=${node.id}: ${
                 err instanceof Error ? err.message : String(err)
               }`,
@@ -1348,7 +1349,7 @@ export class AiTurnOrchestrator {
       }
     } else {
       this.logger.warn(
-        `handleAiMessageTurn: nodeExec missing for executionId=${executionId} ` +
+        `persistWaitingTurnOutput: nodeExec missing for executionId=${executionId} ` +
           `nodeId=${node.id} — DB outputData persist skipped, cross-tab snapshot ` +
           `will lag in-memory turn state until next NODE_COMPLETED.`,
       );

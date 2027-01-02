@@ -1,3 +1,4 @@
+import { In } from 'typeorm';
 import { ExecutionEngineService } from './execution-engine.service';
 import {
   ExecutionCancelledError,
@@ -282,7 +283,10 @@ describe('ExecutionEngineService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             executionId: 'prev-exec',
-            status: NodeExecutionStatus.COMPLETED,
+            status: In([
+              NodeExecutionStatus.COMPLETED,
+              NodeExecutionStatus.SKIPPED,
+            ]),
           }),
         }),
       );
@@ -302,6 +306,102 @@ describe('ExecutionEngineService', () => {
         processed: true,
         input: { seeded: 42 },
       });
+    });
+
+    it.each([
+      ['정책으로 건너뛴 행', { message: 'boom' }, { manual: 1 }],
+      ['비활성 노드의 행', null, { seeded: 42 }],
+    ])(
+      '완료 뒤에 %s 이 있을 때 상류 출력을 쓸지 정한다',
+      async (_label, error, expectedInput) => {
+        passThroughCreate();
+        const seenInputs: unknown[] = [];
+        (mockHandler.execute as jest.Mock).mockImplementation(
+          async (input: unknown) => {
+            seenInputs.push(input);
+            return mockOutput({ processed: true });
+          },
+        );
+        mockNodeExecutionRepo.find.mockResolvedValueOnce([
+          {
+            id: 'ne-prev-2',
+            executionId: 'prev-exec',
+            nodeId: 'node-1',
+            status: NodeExecutionStatus.SKIPPED,
+            error,
+            outputData: null,
+            finishedAt: new Date(),
+          },
+          {
+            id: 'ne-prev-1',
+            executionId: 'prev-exec',
+            nodeId: 'node-1',
+            status: NodeExecutionStatus.COMPLETED,
+            outputData: mockOutput({ seeded: 42 }),
+            finishedAt: new Date(Date.now() - 1000),
+          },
+        ]);
+
+        await service.execute(
+          workflowId,
+          { manual: 1 },
+          {
+            workspaceId: 'ws-1',
+            executedBy: 'u1',
+            singleNodeId: 'node-2',
+            previousExecutionId: 'prev-exec',
+          },
+        );
+        await flushPromises();
+        await flushPromises();
+
+        expect(seenInputs).toEqual([expectedInput]);
+      },
+    );
+
+    it('건너뛴 행보다 늦게 완료한 행이 있으면 그 출력을 쓴다', async () => {
+      passThroughCreate();
+      const seenInputs: unknown[] = [];
+      (mockHandler.execute as jest.Mock).mockImplementation(
+        async (input: unknown) => {
+          seenInputs.push(input);
+          return mockOutput({ processed: true });
+        },
+      );
+      mockNodeExecutionRepo.find.mockResolvedValueOnce([
+        {
+          id: 'ne-prev-2',
+          executionId: 'prev-exec',
+          nodeId: 'node-1',
+          status: NodeExecutionStatus.COMPLETED,
+          outputData: mockOutput({ seeded: 2 }),
+          finishedAt: new Date(),
+        },
+        {
+          id: 'ne-prev-1',
+          executionId: 'prev-exec',
+          nodeId: 'node-1',
+          status: NodeExecutionStatus.SKIPPED,
+          error: { message: 'boom' },
+          outputData: null,
+          finishedAt: new Date(Date.now() - 1000),
+        },
+      ]);
+
+      await service.execute(
+        workflowId,
+        {},
+        {
+          workspaceId: 'ws-1',
+          executedBy: 'u1',
+          singleNodeId: 'node-2',
+          previousExecutionId: 'prev-exec',
+        },
+      );
+      await flushPromises();
+      await flushPromises();
+
+      expect(seenInputs).toEqual([{ seeded: 2 }]);
     });
 
     it('비-canonical(bare) predecessor outputData 도 wrapBareAsNodeHandlerOutput 로 안전 seed', async () => {
@@ -1598,13 +1698,14 @@ describe('ExecutionEngineService', () => {
       const ne = Object.assign(makeNodeExec(), {
         status: NodeExecutionStatus.CANCELLED,
         finishedAt,
-        durationMs: 500,
+        // 종료 시각으로 계산한 값과 다르게 둬야 보존과 재계산이 갈린다.
+        durationMs: 123,
       });
 
       await service.markNodeCancelled(ne, node, ctx(), executionId);
 
       expect(ne.finishedAt).toBe(finishedAt);
-      expect(ne.durationMs).toBe(500);
+      expect(ne.durationMs).toBe(123);
       expect(mockWebsocketService.emitNodeEvent).toHaveBeenCalledWith(
         executionId,
         'n-mark',
