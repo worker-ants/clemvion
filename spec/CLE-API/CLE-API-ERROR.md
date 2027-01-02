@@ -2,19 +2,19 @@
 id: "CLE-API-ERROR"
 title: "에러 응답과 클라이언트 처리"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "67aeec943dba91211b7eb2db69166084e7fadebf06ffca8c10e9eae2a6cc46c1"
+content_hash: "c21f8ea6ff59b3ebf22ed8b401b9ba5cf6468d84ef8dece1b81397c490713e72"
 read_as: "approved_fallback"
-task: "CLE-T-J1YA0X"
+task: "CLE-T-DNQE7J"
 source_paths: ["spec/5-system/2-api-convention.md", "spec/5-system/3-error-handling.md"]
-mirror_sha256: "14ea2394a5442b3f980337c0d077353814e21ae9d03202c1293b34abaf174fda"
-etag: "sha256-3e8ceda51096d40f43a9e8bf41867f7a50d0fea7d1cfe2e6d3865e616648e3e0"
+mirror_sha256: "584cd51773cab6f4907a6714c7ab09bf9ef1c62769efb4507dd154dc5d07fb8e"
+etag: "sha256-f1092e8840e6f18f77dc475465e1f1265ef0a2fdf1f76d9791dc7b1a8b81eb1a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/3-error-handling.md` (Overview, §2, §5, Rationale 일부), `spec/5-system/2-api-convention.md` (§5.3, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -170,7 +170,7 @@ OpenAPI 에서는 `ErrorResponseDto` 가 `GlobalExceptionFilter` 출력을 1:1 �
 - 기본값은 `INVALID_FIELD` 다. `CustomValidationPipe` 가 이미 쓰는 일반 코드이고 카탈로그에 등재돼 있어 새로 등재할 필요가 없다.
 - 도메인 특화 사유가 있으면 그 코드를 쓴다(선례: `TRIGGER_ENDPOINT_PATH_CONFLICT`). 이때는 카탈로그 등재가 함께 필요하다.
 - `field` 가 없는 진단 payload 는 대상이 아니다. `details: { errors }`, `{ offenders }`, `{ reason }` 처럼 요청 전체나 집계를 서술하는 자리는 사유가 이미 top-level 특화 `code`(`GRAPH_VALIDATION_FAILED` 등)에 있다. 거기에 `details.code` 를 얹으면 §2.3 의 "겹쳐 쓰지 않는다" 를 어긴다.
-- 자격 증명 교체가 400 `INTEGRATION_TEST_FAILED` 로 거절할 때 싣는 `details: { testCode }` 도 `field` 가 없는 진단 payload 다. `testCode` 는 연결 테스트 결과의 코드이고 에러 코드 카탈로그의 이름공간이 아니다. 그래서 키 이름을 `code` 로 두지 않는다. `details.code` 로 두면 에러 코드로 읽혀 §2.3 의 "겹쳐 쓰지 않는다" 와 부딪힌다([통합 관리 「에러 코드」](../CLE-INT/CLE-INT-MANAGE.md#에러-코드)). 지금 구현은 `testCode` 를 싣지 않는다(NERV Task `CLE-T-XCMNP6`).
+- 자격 증명 교체가 400 `INTEGRATION_TEST_FAILED` 로 거절할 때 싣는 `details: { testCode }` 도 `field` 가 없는 진단 payload 다. `testCode` 는 연결 테스트 결과의 코드이고 에러 코드 카탈로그의 이름공간이 아니다. 그래서 키 이름을 `code` 로 두지 않는다. `details.code` 로 두면 에러 코드로 읽혀 §2.3 의 "겹쳐 쓰지 않는다" 와 부딪힌다([통합 관리 「에러 코드」](../CLE-INT/CLE-INT-MANAGE.md#에러-코드)).
 - [절차집 항목 코드](CLE-API-ERRCODES.md#절차집-항목-코드)는 `details` 바로 아래가 아니라 목록의 항목마다 있어서 요청의 에러 코드로 읽히지 않는다. 그래서 키 이름이 `code` 다.
 
 ### 2.6 top-level 이 이미 특화 코드일 때
@@ -350,4 +350,3 @@ NERV Task `CLE-T-HGBHF2` 에서 더했다. [통합 관리 — 사용처 · 연�
 - **기각한 대안 (a)**: 5xx 를 모두 `INTERNAL_ERROR` 로 바꾸는 것. `WEBAUTHN_DISABLED` · `SERVER_SHUTTING_DOWN` · `EXECUTION_ENQUEUE_FAILED` 처럼 클라이언트가 분기하는 코드를 잃는다.
 - **기각한 대안 (b)**: 발행처마다 문구를 검토해 안전한 것만 통과시키는 것. 새 5xx 발행처가 생길 때마다 같은 누출을 리뷰로 막아야 한다. 그 리뷰를 강제하는 가드는 없다.
 - **대가**: 5xx 문구로 원인을 알리던 발행처(`OAUTH_CONFIG_MISSING`)는 프런트엔드 공용 코드 매핑에 화면 문구를 둬야 한다. 다른 5xx 코드는 화면이 바뀌지 않는다. `WEBAUTHN_DISABLED` 는 이미 공용 매핑에 있고 `EXECUTION_ENQUEUE_FAILED` 는 웹채팅 위젯이 `code` 로 처리하며 `SERVER_SHUTTING_DOWN` 은 원래도 일반 영문 문구였다. 설치 엔드포인트(`@Res` 직접 응답)도 같은 규칙을 따른다([OAuth 설치 엔드포인트](../CLE-INT/CLE-INT-OAUTH-INSTALL.md)).
-

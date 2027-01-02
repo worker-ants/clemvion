@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING-METRICS"
 title: "로깅과 헬스 체크 — 메트릭과 트레이싱"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-LOGGING"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-LOGGING"]
 area: "CLE-OBS"
-content_hash: "9344d18fce0caa219e9ce31eacd9db559f67a4ec161e565a65970ba3d147f4a4"
+content_hash: "625bf2849c8e74dfcf7713327f17b34f8678727ef12c1f167bc4459a9085700f"
 read_as: "approved_fallback"
-task: "CLE-T-MS03K7"
+task: "CLE-T-DNQE7J"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "44ec91cae3172aa12c8c88cc7d37ebd4edb20d2a57ab662fc4b2cb310d2c8157"
-etag: "sha256-4fb48f239f10d048b2f0d82b83ebf5ab16294f780bda71af25831f1965525f76"
+mirror_sha256: "26876a14419a9cb4d17052f7fab9b9e355c5b077be1f7bf05243860b9a5eeb84"
+etag: "sha256-338566d5351c5db3ee89000494ebf597cf897bc9f93c56decd88c060b9d29084"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md`, `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -67,7 +67,7 @@ HTTP 스팬에서 URL 의 경로와 쿼리, 클라이언트 IP 를 지운다. �
 
 ## 비즈니스 메트릭 카탈로그
 
-`OTEL_ENABLED=true` 일 때 `BusinessMetricsService` 가 `metrics.getMeter('clemvion.business')` 로 계측한다(`business-metrics.service.ts`). OTel instrument 이름은 점 표기(`clemvion.*`)이고 Prometheus exporter 가 `clemvion_*` 로 바꾼다. 모든 라벨은 값의 가짓수가 제한돼야 한다(enum, 등록된 모델 수, 노드 타입, 표준 에러 코드).
+`OTEL_ENABLED=true` 일 때 `BusinessMetricsService` 가 `metrics.getMeter('clemvion.business')` 로 계측한다(`business-metrics.service.ts`). OTel instrument 이름은 점 표기(`clemvion.*`)이고 Prometheus exporter 가 `clemvion_*` 로 바꾼다. 모든 라벨은 값의 가짓수가 제한돼야 한다(enum, 등록된 모델 수, 노드 유형, 표준 에러 코드).
 
 라벨을 닫는 방법은 셋이다.
 

@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-USE"
 title: "통합 관리 — 개인 통합 사용 판정"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "89c645d5024f79f733a1f800a2087854171a684b7d4689c6f1cd6d5da352cf19"
+content_hash: "90f67a17629e6a14a467c83a385375cbfd48e0148d245e16739b48ed2f9128e2"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-DNQE7J"
 source_paths: []
-mirror_sha256: "b8d04ec104b0ed147090d0bc83b092d257829cc9fec84f5ca8ac8cf8f5b7a79a"
-etag: "sha256-816c5a1954273a9f7e4f2feb4b6bd3b913af2bd383a9363a3284cbfec8c5a201"
+mirror_sha256: "442d23960b308280867dc911f9c89c224d28cfd78fe23d137db23e70a3838724"
+etag: "sha256-cb549097e566fdc598b05bb23bec429eac478a7ce43838354aff6278cca74ea8"
 ---
 ## 개요
 
@@ -44,7 +44,7 @@ etag: "sha256-816c5a1954273a9f7e4f2feb4b6bd3b913af2bd383a9363a3284cbfec8c5a201"
   - «참조 값이 표현식인지» 는 경로마다 정하는 방법이 다르다. 실행 경로는 평가 전 원본 값이 문자열이고 평가한 값과 같을 때만 리터럴로 보고 원본을 확인하지 못하면 표현식으로 본다([통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용)). 저장 검사와 참조 비우기는 값이 `{{` 를 담은 문자열이면 표현식으로 보고 판정하지 않는다(백엔드 `codebase/backend/src/modules/integrations/node-integration-refs.ts`). 도구 예산 경고 계산은 리터럴 참조만 모으므로 이 조건을 늘 통과시킨다.
 - 판정 함수는 통과하지 못한 이유를 하나 돌려준다. 이유는 «워크플로우 작성자를 알 수 없음», «워크플로우 작성자가 통합 소유자가 아님», «저장자가 통합 소유자가 아님», «통합 소유자가 멤버가 아님», «표현식 참조» 다.
   - 응답과 노드 출력에는 이유를 싣지 않는다. 없는 통합과 같아야 해서다.
-  - 실행 시점 거절은 서버 로그에 WARN 으로 남긴다([로깅과 헬스 체크 「로그 형식」](../CLE-OBS/CLE-OBS-LOGGING.md#로그-형식)). `workspaceId` 는 최상위 필드이고 `nodeId`·`integrationId`·이유(`reason`)는 `context` 에 싣는다. AI 에이전트 노드가 건너뛴 MCP 서버도 같다. 저장 거절과 참조 비우기도 같은 필드에 경로 종류를 더해 남긴다.
+  - 실행 시점 거절은 서버 로그에 WARN 으로 남긴다([로깅과 헬스 체크 「로그 형식」](../CLE-OBS/CLE-OBS-LOGGING.md#로그-형식)). 로그의 `message` 는 객체다. 그 안에 `workspaceId` 를 두고 `nodeId`·`integrationId`·이유(`reason`)는 `message.context` 에 싣는다. AI 에이전트 노드가 건너뛴 MCP 서버도 같다. 저장 거절과 참조 비우기도 같은 필드에 경로 종류를 더해 남긴다.
   - 이유 값은 로그에만 쓰고 응답 에러 코드와 별개다. 이유가 여럿이면 위 목록에서 먼저 나온 것을 돌려준다.
 - 부르는 쪽은 필요한 엔티티를 자기 모듈에 등록해 사실을 모은다. 판정 때문에 다른 기능 모듈을 import 하지 않는다. 개인 통합 가시성 판정(`integration-visibility.ts`)이 같은 모양이다.
 - 통합 선택기와 붙여넣기의 거르기, 어시스턴트의 후보 거르기는 저장에서 거절될 참조를 미리 거르는 장치다. 권위는 저장 검사와 실행 시점 판정에 있다. 화면이 거르지 못한 참조도 저장 검사가 거절한다.
@@ -52,7 +52,7 @@ etag: "sha256-816c5a1954273a9f7e4f2feb4b6bd3b913af2bd383a9363a3284cbfec8c5a201"
 - 통합 선택기와 붙여넣기는 이 판정을 서버에 묻지 않는다. 지금 사용자에게 보이는 개인 통합은 늘 자기 것이라 조건이 «지금 사용자가 워크플로우 작성자인가» 하나로 줄어든다. 지금 사용자와 워크플로우의 `createdBy` 는 화면에 이미 있다.
   - 프런트엔드는 줄인 조건을 `canUseIntegrationInWorkflow`(`codebase/frontend/src/lib/integrations/node-integration-refs.ts`) 한 곳에 둔다. 통합 선택기(`useIntegrationPickBlocked`)와 붙여넣기·복제의 비우기가 모두 이 함수를 쓴다.
   - 붙여넣기·복제는 지금 사용자, 워크플로우 작성자, 통합 목록 가운데 하나라도 모르면 비우지 않고 저장 검사에 맡긴다. 모르는 채로 비우면 쓸 수 있는 참조까지 잃는다.
-- 어시스턴트의 통합 목록 도구와 노드 후보도 같은 사전 거르기다. 판정 함수로 행마다 거르지 않고 요청자가 워크플로우 작성자가 아니면 통합 조회에 `scope = 'organization'` 조건을 더한다(`ExploreToolsService.requesterIsWorkflowAuthor`). 조회가 후보 수를 잘라서(`LIMIT`) 자른 뒤에 거르면 후보가 모자랄 수 있기 때문이다. 권위는 여기서도 저장 검사에 있다.
+- 어시스턴트의 통합 목록 도구와 노드 후보도 같은 사전 거르기다. 판정 함수로 행마다 거르지 않고 요청자가 워크플로우 작성자가 아니면 통합 조회에 `scope = 'organization'` 조건을 더한다(`ExploreToolsService.integrationScopeFor`). 조회가 후보 수를 잘라서(`LIMIT`) 자른 뒤에 거르면 후보가 모자랄 수 있기 때문이다. 권위는 여기서도 저장 검사에 있다.
 
 ## 구현 위치
 
@@ -61,7 +61,7 @@ etag: "sha256-816c5a1954273a9f7e4f2feb4b6bd3b913af2bd383a9363a3284cbfec8c5a201"
 - `codebase/backend/src/modules/integrations/node-integration-refs.ts` · `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` (백엔드. 노드 `config` 의 통합 참조 꺼내기, 저장 검사, 비우기)
 - `codebase/backend/src/nodes/integration/_base/integration-handler-base.ts` (`acquireIntegration` · `assertUsable`)
 - `codebase/backend/src/nodes/ai/ai-agent/mcp-server-ref-use.ts` (MCP 서버마다의 표현식 여부 배열)
-- `codebase/backend/src/modules/workflow-assistant/tools/explore-tools.service.ts` · `candidate-lookup.service.ts` (`requesterIsWorkflowAuthor`, 어시스턴트 후보 거르기)
+- `codebase/backend/src/modules/workflow-assistant/tools/explore-tools.service.ts` · `candidate-lookup.service.ts` (`integrationScopeFor`, 어시스턴트 후보 거르기)
 - `codebase/frontend/src/lib/integrations/*.ts` (프런트엔드 `node-integration-refs.ts`: `canUseIntegrationInWorkflow` 와 붙여넣기 · 복제의 참조 비우기, `use-integration-pick-blocked.ts`: 통합 선택기의 `useIntegrationPickBlocked`, `cleared-integration-refs.ts`: 비운 참조의 경고)
 - `codebase/frontend/src/components/editor/canvas/duplicate-node.ts` (컨텍스트 메뉴 복제의 참조 비우기)
 - 가드: `codebase/backend/src/repo-guards/__tests__/node-row-writers-guard.ts`(노드 `config` 를 쓰는 지점의 허용 목록)
@@ -192,3 +192,4 @@ etag: "sha256-816c5a1954273a9f7e4f2feb4b6bd3b913af2bd383a9363a3284cbfec8c5a201"
   - **늦춰도 되는 이유**: 남는 경로는 이 작업 전부터 있던 결함이다(2026-10-10 발견). 이 작업이 새로 만드는 거절 경로는 쓸 수 없는 개인 통합의 조회 거절이고 그 경로의 기록은 임시 장치가 막는다. 그래서 이 작업이 기록이 남는 경로를 늘리지는 않는다.
   - **일정**: 2026-10-25 기준으로 일정을 정하지 않았고 남는 경로가 실제로 얼마나 나는지는 재지 않았다. 2026-11-05 에 남는 경로를 닫았다(「활동 로그는 얻은 통합에만 쓴다」).
 - 실측한 뒤 배포하기 전까지 생긴 참조는 막지 못한다. 그런 노드는 배포 뒤 실행에서 없는 통합과 같이 실패한다. 0건에서 출발하고 그 사이가 짧아 받아들였다.
+

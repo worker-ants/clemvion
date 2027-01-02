@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING"
 title: "로깅과 헬스 체크"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "ded87de2440ad9424b82ebf1f2f7655f30b1368c0937e5d0260f5931f6ff534f"
+content_hash: "6ab547f17ff206899ac2a046b75b5d1c7fb893c17c5daf5c5a4850646fa310f4"
 read_as: "approved_fallback"
-task: "CLE-T-J1YA0X"
+task: "CLE-T-DNQE7J"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "639e775390f07c193d41ad1a38b24c0af8541c9f058874080a28409cfd14b8e9"
-etag: "sha256-b83471142c35fa7fa7a9635136dd40bdd2bbe181b93c743210c83b46145bd1cf"
+mirror_sha256: "ea3af098f81b8345f0c6a8af171f892da9c5fe45637de4999adddfc63781579f"
+etag: "sha256-610112b98bbf95021b529473477fdde1967736666265d7848d25aa0473cd3feb"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md` (§6 로깅 정책, §7 헬스 체크, Rationale 의 `Error.cause` 항목), `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -104,14 +104,14 @@ flowchart LR
 | `timestamp` | 항상 | UTC ISO 8601 시각 |
 | `level` | 항상 | 「로그 레벨」의 이름. 프레임워크가 남기는 `FATAL` · `VERBOSE` 도 있다 |
 | `service` | 항상 | 서비스 이름. 트레이스의 서비스 이름과 같은 `OTEL_SERVICE_NAME`(기본 `clemvion-backend`) |
-| `message` | 항상 | 로그 문장. 객체를 남기면 객체 그대로다 |
+| `message` | 항상 | 로그 문장. 객체를 남기면 객체 그대로라 그 필드는 `message` 아래에 놓인다 |
 | `context` | 로거에 이름이 있을 때 | 로그를 남긴 클래스나 기능의 이름 |
 | `requestId` | HTTP 요청을 처리하는 중일 때 | 요청 ID |
 | `stack` · `params` | 함께 넘겼을 때 | 스택과 추가 인자 |
 
 필드 순서는 정하지 않는다. NestJS 가 더하는 `pid` 같은 필드도 그대로 남는다.
 
-- **형식 고르기**: 환경 변수 `LOG_FORMAT` 이 `json` 이면 위 형식이고 `text` 면 사람이 읽는 한 줄 텍스트다. 비었거나 모르는 값이면 `NODE_ENV=production` 은 `json`, 그 밖은 `text` 다. 마스킹은 두 형식에 똑같이 적용한다.
+- **형식 고르기**: 환경 변수 `LOG_FORMAT` 이 `json` 이면 위 형식이고 `text` 면 사람이 읽는 한 줄 텍스트다. 로거는 텍스트 줄에 `requestId` 필드를 붙이지 않는다. 메시지 문장에 적은 값은 그대로 나온다. 비었거나 모르는 값이면 `NODE_ENV=production` 은 `json`, 그 밖은 `text` 다. 마스킹은 두 형식에 똑같이 적용한다.
 - **요청 ID**: 요청을 받으면 본문을 읽기 전에 서버가 uuid v4 를 만든다. 그 요청을 처리하는 동안 남긴 로그와 에러 응답이 같은 값을 쓴다. 클라이언트가 보낸 요청 ID 헤더는 읽지 않는다. HTTP 요청이 아닌 일(워커, 예약 작업, WebSocket 메시지, 부팅)의 로그에는 `requestId` 가 없다.
 - **요청 로그**: `LoggingInterceptor` 가 `METHOD 경로 status Nms` 를 남긴다. 쿼리 문자열은 남기지 않는다. 이름에 `token` 이 든 경로 변수의 값은 `***` 로 바꾼다.
 - **범위 밖**: 별도 프로세스로 돌리는 스크립트(`dist/scripts/*`)와 데이터베이스 마이그레이션은 이 로거를 쓰지 않는다.
