@@ -103,8 +103,7 @@ export interface BackgroundExecutionJob {
   /**
    * Snapshot of context.conversationThread at enqueue time — turns 배열까지
    * 새 인스턴스로 복사된다. 백그라운드 본문이 새 turn 을 push 해도 메인 흐름의
-   * thread 가 변형되지 않고, 그 반대도 마찬가지 (PRD 3 §4.11 ND-BG-05 격리
-   * 원칙 / spec/conventions/conversation-thread.md §3.2).
+   * thread 가 변형되지 않고, 그 반대도 마찬가지 (CLE-IX-THREAD-STORE).
    *
    * Optional only for backward-compat: jobs enqueued before this field was
    * introduced (legacy BullMQ payloads) won't carry it; the worker falls

@@ -1318,6 +1318,35 @@ describe('ExecutionEngineService', () => {
         });
       });
 
+      it('설정의 표현식을 평가하지 못하면 UNKNOWN_ERROR 로 error 포트에 나간다', async () => {
+        mockNodeRepo.findBy.mockResolvedValue([
+          {
+            ...throwerNode,
+            config: {
+              ...throwerNode.config,
+              url: '{{ $input.missing.deep }}',
+            },
+          },
+          sinkNode('n-normal', 'normal_node'),
+          sinkNode('n-handle', 'error_sink_node'),
+        ]);
+        mockEdgeRepo.findBy.mockResolvedValue([
+          throwerEdge('e-out', 'out', 'n-normal'),
+          throwerEdge('e-err', 'error', 'n-handle'),
+        ]);
+
+        await service.execute(workflowId, {}, { workspaceId: 'ws-1' });
+        await flushPromises();
+
+        expect(normalExecute).not.toHaveBeenCalled();
+        expect(errorSinkExecute.mock.calls[0][0]).toEqual({
+          error: {
+            code: 'UNKNOWN_ERROR',
+            message: expect.stringContaining('Expression error in config.url'),
+          },
+        });
+      });
+
       it('opens only the error edge, marks the node FAILED and emits NODE_FAILED', async () => {
         mockNodeRepo.findBy.mockResolvedValue([
           throwerNode,

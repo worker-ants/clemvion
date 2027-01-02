@@ -3570,29 +3570,26 @@ describe('AiTurnOrchestrator', () => {
 
     it('(b3-2) 종료 turn AI_MESSAGE 는 출력 meta 의 모델 · 토큰과 마지막 턴의 호출 기록을 싣는다', async () => {
       const lastCall = { model: 'gpt', durationMs: 30 };
-      handlerRegistry.register(
-        'ai_agent',
-        {
-          validate: () => ({ valid: true, errors: [] }),
-          execute: jest.fn(),
-          processMultiTurnMessage: jest.fn().mockResolvedValue({
-            config: { mode: 'multi_turn' },
-            output: { result: { response: '끝', messages: [], turnCount: 2 } },
-            meta: {
-              model: 'gpt',
-              inputTokens: 11,
-              outputTokens: 7,
-              turnDebug: [
-                { llmCalls: [{ model: 'old' }], totalDurationMs: 5 },
-                { llmCalls: [lastCall], totalDurationMs: 40 },
-              ],
-            },
-            status: 'ended',
-            port: 'ended',
-          }),
-          endMultiTurnConversation: jest.fn(),
-        } as unknown as NodeHandler,
-      );
+      handlerRegistry.register('ai_agent', {
+        validate: () => ({ valid: true, errors: [] }),
+        execute: jest.fn(),
+        processMultiTurnMessage: jest.fn().mockResolvedValue({
+          config: { mode: 'multi_turn' },
+          output: { result: { response: '끝', messages: [], turnCount: 2 } },
+          meta: {
+            model: 'gpt',
+            inputTokens: 11,
+            outputTokens: 7,
+            turnDebug: [
+              { llmCalls: [{ model: 'old' }], totalDurationMs: 5 },
+              { llmCalls: [lastCall], totalDurationMs: 40 },
+            ],
+          },
+          status: 'ended',
+          port: 'ended',
+        }),
+        endMultiTurnConversation: jest.fn(),
+      } as unknown as NodeHandler);
       contextService.createContext(executionId, workflowId);
 
       await invoke(executionId, { id: 'ne-term', startedAt: new Date() });

@@ -76,6 +76,11 @@ describe('Expression Engine', () => {
         "Cannot read property 'event' of null",
       );
     });
+
+    it('$env 에 없는 키는 null 로 읽힌다', () => {
+      expect(evaluate('{{ $env.API_URL }}', defaultContext)).toBe('https://api.example.com');
+      expect(evaluate('{{ $env.MISSING }}', defaultContext)).toBeNull();
+    });
   });
 
   // 2. String interpolation
