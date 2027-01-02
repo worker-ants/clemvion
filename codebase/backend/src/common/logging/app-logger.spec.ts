@@ -1,4 +1,5 @@
 import { AppLogger, resolveLogFormat } from './app-logger';
+import { MAX_LOG_VALUE_LENGTH } from './mask-log-value';
 
 /** 로거가 쓴 것을 모아 돌려준다. */
 function capture(run: () => void): string {
@@ -111,6 +112,46 @@ describe('AppLogger', () => {
       expect(written).toContain('password');
       expect(written).not.toContain('secret-6');
     });
+
+    it('직렬화할 수 없는 객체의 배열 · 객체 값 자격 증명도 가린다', () => {
+      const broken = {
+        password: ['fake-1'],
+        nested: { token: { value: 'fake-2' } },
+        toJSON: () => {
+          throw new Error('no json');
+        },
+      };
+      const written = capture(() => logger.log(broken, 'Ctx'));
+      expect(written).toContain('password');
+      expect(written).not.toMatch(/fake-\d/);
+    });
+
+    it('아주 큰 객체는 일부만 싣고 나머지 필드는 그대로 둔다', () => {
+      const big = Object.fromEntries(
+        Array.from({ length: 1_000 }, (_, i) => [`f${i}`, 'a'.repeat(10_000)]),
+      );
+      const written = capture(() =>
+        logger.error(big, 'Error: x\n  at y', 'Ctx'),
+      );
+      const line = JSON.parse(written) as Record<string, unknown>;
+      expect(written.length).toBeLessThan(MAX_LOG_VALUE_LENGTH * 2);
+      expect(Object.values(line.message as object).at(-1)).toBe('[Truncated]');
+      expect(line).toMatchObject({ context: 'Ctx', level: 'ERROR' });
+      expect(String(line.stack)).toContain('at y');
+    });
+
+    it('읽는 양의 한도는 줄마다 새로 시작한다', () => {
+      const text = 'a'.repeat(10_000);
+      const written = capture(() => {
+        for (let i = 0; i < 60; i++) logger.log({ text });
+      });
+      const texts = written
+        .trim()
+        .split('\n')
+        .map((l) => (JSON.parse(l) as { message: { text: string } }).message);
+      expect(texts).toHaveLength(60);
+      expect(texts.every((m) => m.text === text)).toBe(true);
+    });
   });
 
   describe('text', () => {
@@ -179,11 +220,11 @@ describe.each([
     const write = (run: (logger: AppLogger) => void): string =>
       capture(() => run(new AppLogger({ format, service: 'svc' })));
 
-    it.each(MASKED_INPUTS)('%s 을 가린다', (_case, input) => {
+    it.each(MASKED_INPUTS)('%s 을 가린다', (caseName, input) => {
       const written = write((logger) => logger.warn(input(), 'Ctx'));
       expect(written).not.toMatch(LEAK);
       // JSON 의 `error` 필드는 객체 · 배열 속성을 싣지 않는다.
-      if (!(format === 'json' && _case === 'Error 의 속성')) {
+      if (!(format === 'json' && caseName === 'Error 의 속성')) {
         expect(written).toContain('***');
       }
     });

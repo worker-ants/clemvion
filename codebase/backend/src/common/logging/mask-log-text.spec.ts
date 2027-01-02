@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { HEADER_VALUE_ERROR_MAX_LEN } from '../../shared/utils/sanitize-error-message';
 import {
   LOG_TEXT_MASK_MARGIN,
   MAX_LOG_TEXT_LENGTH,
@@ -44,6 +45,24 @@ describe('maskLogText', () => {
     expect(masked).toBe(
       `${'가'.repeat(MAX_LOG_TEXT_LENGTH)}…(+5 chars truncated)`,
     );
+  });
+
+  it('원문이 한도 안이면 가린 뒤에 길어져도 자르지 않는다', () => {
+    const raw = 'a@bc.de '.repeat(MAX_LOG_TEXT_LENGTH / 8);
+    expect(raw).toHaveLength(MAX_LOG_TEXT_LENGTH);
+    expect(maskLogText(raw)).toBe('***@bc.de '.repeat(MAX_LOG_TEXT_LENGTH / 8));
+  });
+
+  it('원문이 한도를 넘고 가린 뒤에 길어지면 실제로 잘라 낸 글자 수를 적는다', () => {
+    const count = MAX_LOG_TEXT_LENGTH / 8 + 1;
+    const masked = '***@bc.de '.repeat(count);
+    expect(maskLogText('a@bc.de '.repeat(count))).toBe(
+      `${masked.slice(0, MAX_LOG_TEXT_LENGTH)}…(+${masked.length - MAX_LOG_TEXT_LENGTH} chars truncated)`,
+    );
+  });
+
+  it('더 읽는 길이는 공용 패턴의 가장 긴 상한보다 크다', () => {
+    expect(LOG_TEXT_MASK_MARGIN).toBeGreaterThan(HEADER_VALUE_ERROR_MAX_LEN);
   });
 
   describe('긴 문자열은 가린 뒤에 자른다', () => {

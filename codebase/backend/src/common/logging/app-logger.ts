@@ -1,8 +1,7 @@
 import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 
-import { VALUE_MASK_MARKER } from '../../shared/utils/sanitize-error-message';
 import { maskLogText } from './mask-log-text';
-import { isMaskedLogEntry, maskLogValue } from './mask-log-value';
+import { LogMaskBudget, maskLogEntry, maskLogValue } from './mask-log-value';
 import { currentRequestId } from './request-context';
 
 // 근거: [로깅과 헬스 체크 「로그 형식」](CLE-OBS-LOGGING#로그-형식)
@@ -32,6 +31,8 @@ function levelName(level: LogLevel): string {
  */
 export class AppLogger extends ConsoleLogger {
   private readonly service: string;
+  /** JSON 한 줄을 만드는 동안 쓴다. 직렬화는 동기라서 줄끼리 섞이지 않는다. */
+  private budget = new LogMaskBudget();
 
   constructor(options: { format: LogFormat; service: string }) {
     super({ json: options.format === 'json' });
@@ -48,7 +49,12 @@ export class AppLogger extends ConsoleLogger {
       string,
       unknown
     >;
-    const { level: _level, timestamp: _timestamp, ...rest } = base;
+    const {
+      level: _level,
+      timestamp: _timestamp,
+      message: resolved,
+      ...rest
+    } = base;
     const requestId = currentRequestId();
     return {
       timestamp: new Date().toISOString(),
@@ -56,6 +62,8 @@ export class AppLogger extends ConsoleLogger {
       service: this.service,
       ...(requestId ? { requestId } : {}),
       ...rest,
+      // 메시지가 아주 크면 그 뒤의 필드가 한도에 걸리므로 마지막에 둔다.
+      message: resolved,
     } as unknown as ReturnType<ConsoleLogger['getJsonLogObject']>;
   }
 
@@ -65,19 +73,20 @@ export class AppLogger extends ConsoleLogger {
     const replaced = super.stringifyReplacer(
       key,
       value instanceof Map || value instanceof Set || value instanceof Error
-        ? maskLogValue(value)
+        ? maskLogValue(value, this.budget)
         : value,
     );
-    if (isMaskedLogEntry(key, replaced)) return VALUE_MASK_MARKER;
-    return typeof replaced === 'string' ? maskLogText(replaced) : replaced;
+    return maskLogEntry(key, replaced, this.budget);
   }
 
   /** 직렬화에 실패하면 상위 클래스가 `inspect` 결과를 돌려준다. 그때는 가린 사본으로 다시 만든다. */
   protected override stringifyJsonLogObject(
     logObject: Record<string, unknown>,
   ): string {
+    this.budget = new LogMaskBudget();
     const line = super.stringifyJsonLogObject(logObject);
     if (line.startsWith('{"')) return line;
+    this.budget = new LogMaskBudget();
     return maskLogText(
       super.stringifyJsonLogObject(
         maskLogValue(logObject) as Record<string, unknown>,
