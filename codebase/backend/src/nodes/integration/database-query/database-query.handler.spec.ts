@@ -901,8 +901,8 @@ describe('DatabaseQueryHandler', () => {
       // 28P01 is class 28 → connection (cross-driver symmetry)
       expect(out.output.error.code).toBe('DB_CONNECTION_ERROR');
       expect(out.output.error.message).not.toContain('hunter2');
-      expect(out.output.error.message).toContain('password=***');
-      expect(out.output.error.message).toContain('Bearer ***');
+      expect(out.output.error.message).not.toContain('abcdefghijklmnop');
+      expect(out.output.error.message).toContain('authentication failed: ***');
       await handler.shutdown();
     });
 

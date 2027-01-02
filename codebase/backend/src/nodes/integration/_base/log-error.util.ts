@@ -1,3 +1,4 @@
+import { redactSecrets } from '../../../shared/utils/sanitize-error-message.js';
 import { IntegrationError } from './integration-error.js';
 
 /**
@@ -21,11 +22,7 @@ export function toLogError(err: unknown): {
   };
 }
 
-/**
- * Redacts likely secret tokens from free-form error messages. Intentionally
- * conservative — we match common secret-looking patterns (long hex/base64
- * strings, `password=…`, `Bearer …`) and replace them with `***`.
- */
+/** 공용 마스킹({@link redactSecrets})에 더해 가리는 모양. */
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
   // password=..., pwd=..., secret=..., token=..., api_key=..., apikey=...
   [/((?:password|pwd|secret|token|api[_-]?key)=)[^&\s"']+/gi, '$1***'],
@@ -35,8 +32,12 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
   [/(?<![A-Za-z0-9+/=._-])[A-Za-z0-9+/=]{32,}(?![A-Za-z0-9+/=])/g, '***'],
 ];
 
+/**
+ * 오류 문구에서 자격 증명 꼴의 값을 `***` 로 가린다. 공용 마스킹을 먼저 거치고 남은 모양을 {@link SECRET_PATTERNS} 로
+ * 가린다. 길이는 자르지 않는다. 자르는 쪽은 이 함수를 거친 값을 자른다.
+ */
 export function sanitizeMessage(input: string): string {
-  let out = input;
+  let out = redactSecrets(input);
   for (const [pattern, replacement] of SECRET_PATTERNS) {
     out = out.replace(pattern, replacement);
   }

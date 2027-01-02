@@ -334,8 +334,7 @@ describe('toLogError', () => {
     const err = new Error('password=supersecret123456 on host db');
     const result = toLogError(err);
     expect(result.code).toBe('INTEGRATION_CALL_FAILED');
-    expect(result.message).toContain('password=***');
-    expect(result.message).not.toContain('supersecret');
+    expect(result.message).toBe('*** on host db');
   });
 });
 
@@ -391,7 +390,7 @@ describe('sanitizeMessage', () => {
   it('masks Bearer tokens', () => {
     expect(
       sanitizeMessage('Authorization Bearer AKIAIOSFODNN7EXAMPLE rejected'),
-    ).toContain('Bearer ***');
+    ).toBe('Authorization *** rejected');
   });
 
   it('masks long opaque blobs', () => {
@@ -402,5 +401,16 @@ describe('sanitizeMessage', () => {
 
   it('leaves short plain text alone', () => {
     expect(sanitizeMessage('connection refused')).toBe('connection refused');
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['http://127.0.0.1:9/', { Authorization: 'Bearer fake-one\nfake-two' }],
+    ['http://fake-user:fake-word@127.0.0.1:9/', {}],
+  ])('저장하는 실패 문구에도 공용 마스킹을 쓴다 (%#)', async (url, headers) => {
+    // 요청을 만들다 실패하므로 아무 데도 연결하지 않는다.
+    const err = await fetch(url, { headers }).catch((err_: unknown) => err_);
+    const { message } = toLogError(err);
+    expect(message).toContain('***');
+    expect(message).not.toMatch(/fake/);
   });
 });
