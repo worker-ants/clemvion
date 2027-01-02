@@ -199,6 +199,19 @@ describe("EditorToolbar — Run with Input (§2.2)", () => {
     });
   });
 
+  it("실행이 시작되면 그 실행을 띄우고 입력 창을 닫는다", async () => {
+    executeMock.mockResolvedValueOnce({ data: { data: { executionId: "e-new" } } });
+    renderToolbar();
+    await openRunWithInput();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("run-with-input-submit"));
+    });
+
+    expect(executionState.startExecution).toHaveBeenCalledWith("e-new");
+    expect(screen.queryByTestId("run-with-input-submit")).toBeNull();
+  });
+
   it("realtime JSON validation: invalid input shows an error and disables Run", async () => {
     renderToolbar();
     await openRunWithInput();

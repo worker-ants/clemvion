@@ -3176,6 +3176,66 @@ describe("useExecutionEvents", () => {
       });
     });
 
+    describe("실행이 끝나 더 받을 것이 없을 때", () => {
+      const delayed = [
+        expect.stringContaining("실시간 업데이트"),
+        expect.objectContaining({ id: "ws-connection-warning" }),
+      ];
+
+      afterEach(() => useExecutionStore.getState().reset());
+
+      it("떠 있던 지연 안내를 닫는다", () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        act(() => vi.advanceTimersByTime(11000));
+        expect(mockToast.warning.mock.calls).toEqual([delayed]);
+        mockToast.dismiss.mockClear();
+
+        act(() => useExecutionStore.getState().completeExecution());
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+
+      it("마지막 턴 재시도를 기다리는 동안은 안내하고 재시도를 그만두면 닫는다", () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        useExecutionStore.getState().failExecution("실패");
+        useExecutionStore.getState().markLastTurnRetryPending("ne-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        act(() => vi.advanceTimersByTime(11000));
+        expect(mockToast.warning.mock.calls).toEqual([delayed]);
+        mockToast.dismiss.mockClear();
+
+        act(() => useExecutionStore.getState().clearLastTurnRetryPending());
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+
+      it("실행 상세 화면에서 끝난 실행을 처음 열면 지연 안내를 띄우지 않는다", () => {
+        // 상세 화면은 열 때 store 를 비우고 REST 응답을 바로 넣는다. 끝난 실행의 응답은 실행 ID 를 채우지 않는다.
+        useExecutionStore.getState().reset();
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        act(() =>
+          applyExecutionSnapshot(createMockExecution({ status: "completed" })),
+        );
+        expect(useExecutionStore.getState().executionId).toBeNull();
+        act(() => vi.advanceTimersByTime(15000));
+
+        expect(mockToast.warning).not.toHaveBeenCalled();
+      });
+
+      it("store 에 남은 다른 실행이 끝난 것에는 반응하지 않는다", () => {
+        useExecutionStore.getState().startExecution("exec-0");
+        useExecutionStore.getState().completeExecution();
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        act(() => vi.advanceTimersByTime(11000));
+
+        expect(mockToast.warning.mock.calls).toEqual([delayed]);
+      });
+    });
+
     it("executionId 변경 시 realtimePhase reset → 새 timer 시작", async () => {
       const { rerender } = renderHook(
         ({ id }: { id: string }) => useExecutionEvents({ executionId: id }),

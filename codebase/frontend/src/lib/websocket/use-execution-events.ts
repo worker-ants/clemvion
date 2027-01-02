@@ -1296,8 +1296,12 @@ export function useExecutionEvents({
   const pollingStopped = useExecutionStore(
     (s) => executionId !== null && s.pollingStoppedFor === executionId,
   );
+  // 실행 상세 화면에서 끝난 실행을 열면 store 에 상태만 들어오고 실행 ID 는 비어 있다. 그래서 ID 가
+  // 비어 있으면 지금 보는 실행의 상태로 본다.
   const nothingToReceive = useExecutionStore(
-    (s) => s.executionId === executionId && !selectShouldPoll(s),
+    (s) =>
+      (s.executionId === null || s.executionId === executionId) &&
+      !selectShouldPoll(s),
   );
 
   // 10초 무수신 → 폴링 대체. 기다리는 동안(`awaiting`)만 잰다. 실행이 바뀌거나 연결이 끊겨
@@ -1328,7 +1332,8 @@ export function useExecutionEvents({
   //    토스트는 그대로 10초 뒤에 뜬다(만료 토큰 재연결처럼 곧 회복되는 실패에서 깜빡이지 않게)
   //  - 폴링도 회복할 수 없는 실패로 멈춤(에디터): 기다리지 않고 「갱신이 멈췄다」로 바꾼다. 같은
   //    id 라 지연 안내가 남지 않는다. 실행이 바뀌거나 실시간 수신이 돌아오면 바로 닫는다
-  //  - 실행이 끝남: 더 받을 것이 없으므로 띄우지 않고 떠 있던 안내도 닫는다
+  //  - 실행이 끝남: 더 받을 것이 없으므로 띄우지 않고 떠 있던 안내도 닫는다(마지막 턴 재시도를
+  //    기다리는 실행은 뺀다)
   //
   // 10초는 느린 dev · cold-start 환경을 고려한 값이다(예전 5초).
   useEffect(() => {

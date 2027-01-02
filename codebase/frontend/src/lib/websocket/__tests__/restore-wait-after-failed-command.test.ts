@@ -11,8 +11,10 @@ vi.mock("../../node-definitions", async () => {
   return { getNodeDefinition: (type: string) => NODE_CAPABILITIES[type] };
 });
 
-import type { RawMessage } from "../../conversation/conversation-utils";
-import { messagesToConversationItems } from "../../conversation/conversation-utils";
+import {
+  messagesToConversationItems,
+  type RawMessage,
+} from "../../conversation/conversation-utils";
 import { useExecutionStore } from "../../stores/execution-store";
 import { restoreWaitAfterFailedCommand } from "../restore-wait-after-failed-command";
 

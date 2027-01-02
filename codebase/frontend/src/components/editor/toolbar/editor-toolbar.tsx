@@ -334,7 +334,7 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
         input: parsedInput,
         parameterValues,
       });
-      // 옮겨 간 워크플로우의 입력 창이 떠 있을 수 있다.
+      // 그 사이 다른 워크플로우로 옮겼으면 거기서 연 입력 창과 입력을 그대로 둔다.
       if (!shown) return;
       setRunWithInputOpen(false);
       setHistoryPickerOpen(false);
