@@ -1,6 +1,7 @@
 import {
   toExternalNodeOutput,
   toExternalWaitingEvent,
+  withPendingFormToolCall,
 } from './external-interaction-type';
 import type { ExecutionChannelEvent } from '../websocket/websocket-events.types';
 
@@ -36,16 +37,30 @@ describe('toExternalNodeOutput', () => {
     expect(source.meta.interactionType).toBe('sop_confirmation');
   });
 
-  it.each([
-    'ai_conversation',
-    'form',
-    'buttons',
-    // ai_form_render 의 외부 표시는 미결이라 바꾸지 않는다(CLE-IX-TYPES 「미결 사항」).
-    'ai_form_render',
-  ])('합칠 값이 없으면(%s) 같은 객체를 돌려준다', (interactionType) => {
-    const source = { interactionType, meta: { interactionType } };
-    expect(toExternalNodeOutput(source)).toBe(source);
+  it('AI 가 띄운 폼의 대기(ai_form_render)도 합치고 폼은 그대로 둔다', () => {
+    const conversationConfig = {
+      pendingFormToolCall: { toolCallId: 't1', formConfig: { fields: [] } },
+    };
+    const source = {
+      interactionType: 'ai_form_render',
+      meta: { interactionType: 'ai_form_render' },
+      conversationConfig,
+    };
+    expect(toExternalNodeOutput(source)).toEqual({
+      interactionType: 'ai_conversation',
+      meta: { interactionType: 'ai_conversation' },
+      conversationConfig,
+    });
+    expect(source.interactionType).toBe('ai_form_render');
   });
+
+  it.each(['ai_conversation', 'form', 'buttons'])(
+    '합칠 값이 없으면(%s) 같은 객체를 돌려준다',
+    (interactionType) => {
+      const source = { interactionType, meta: { interactionType } };
+      expect(toExternalNodeOutput(source)).toBe(source);
+    },
+  );
 });
 
 describe('toExternalWaitingEvent', () => {
@@ -94,5 +109,64 @@ describe('toExternalWaitingEvent', () => {
     ],
   ])('%s 는 같은 객체를 돌려준다', (_label, event) => {
     expect(toExternalWaitingEvent(event)).toBe(event);
+  });
+});
+
+describe('withPendingFormToolCall', () => {
+  const formConfig = { title: '주문 확인', fields: [{ name: 'email' }] };
+  const waitingForm = {
+    output: {
+      result: { message: '이메일을 적어 주세요' },
+      interaction: {
+        type: 'ai_form_render',
+        data: { toolCallId: 't1', formConfig, internal: 'x' },
+        receivedAt: '2027-01-02T00:00:00.000Z',
+      },
+    },
+  };
+
+  it('저장 출력의 폼을 이벤트와 같은 자리에 두 값만 싣는다', () => {
+    const result = withPendingFormToolCall(waitingForm);
+    expect(result).toEqual({
+      ...waitingForm,
+      conversationConfig: {
+        pendingFormToolCall: { toolCallId: 't1', formConfig },
+      },
+    });
+    expect(waitingForm).not.toHaveProperty('conversationConfig');
+  });
+
+  it('conversationConfig 에 있던 값은 남긴다', () => {
+    const result = withPendingFormToolCall({
+      ...waitingForm,
+      conversationConfig: { message: '안녕하세요' },
+    });
+    expect(result.conversationConfig).toEqual({
+      message: '안녕하세요',
+      pendingFormToolCall: { toolCallId: 't1', formConfig },
+    });
+  });
+
+  it.each([
+    ['출력이 없다', {}],
+    ['폼 대기가 아니다', { output: { result: { message: '네' } } }],
+    [
+      '폼을 이미 제출했다',
+      {
+        output: {
+          interaction: { type: 'form_submitted', data: { email: 'a@b.c' } },
+        },
+      },
+    ],
+    [
+      '폼 정의가 없다',
+      {
+        output: {
+          interaction: { type: 'ai_form_render', data: { toolCallId: 't1' } },
+        },
+      },
+    ],
+  ])('%s: 같은 객체를 돌려준다', (_label, source) => {
+    expect(withPendingFormToolCall(source)).toBe(source);
   });
 });

@@ -1386,6 +1386,90 @@ describe('InteractionService.getStatus', () => {
     },
   );
 
+  describe('AI 에이전트가 띄운 폼 대기 (CLE-IX-TYPES 「엔진 다섯 값과 외부 세 값」)', () => {
+    const FORM_CONFIG = {
+      title: '주문 확인',
+      fields: [{ name: 'email', type: 'email', label: '이메일' }],
+    };
+
+    function waitingForm(meta: string, interaction: unknown) {
+      const { service, repo, nodeRepo } = makeMocks();
+      repo.findOne.mockResolvedValue(
+        makeExecution({ status: ExecutionStatus.WAITING_FOR_INPUT }),
+      );
+      nodeRepo.findOne.mockResolvedValue({
+        nodeId: 'n1',
+        node: { type: 'ai_agent' },
+        outputData: {
+          config: { systemPrompt: '작성자 지시문' },
+          output: { result: { message: '이메일을 적어 주세요' }, interaction },
+          meta: { interactionType: meta },
+          _resumeCheckpoint: {
+            pendingFormToolCall: { toolCallId: 't1', formConfig: FORM_CONFIG },
+          },
+        },
+      });
+      return service;
+    }
+
+    const RENDERED = {
+      type: 'ai_form_render',
+      data: { toolCallId: 't1', formConfig: FORM_CONFIG },
+      receivedAt: '2027-01-02T00:00:00.000Z',
+    };
+
+    // 첫 턴에 띄운 폼은 `ai_form_render` 로, 다음 턴부터는 `ai_conversation` 으로 저장된다.
+    it.each(['ai_form_render', 'ai_conversation'])(
+      '저장 값이 %s 여도 ai_conversation 과 폼을 돌려준다',
+      async (meta) => {
+        const r = await waitingForm(meta, RENDERED).getStatus(IEXT_CTX);
+        expect(r.currentNode).toEqual({
+          id: 'n1',
+          type: 'ai_agent',
+          interactionType: 'ai_conversation',
+        });
+        expect(r.context).toEqual({
+          interactionType: 'ai_conversation',
+          waitingNodeId: 'n1',
+          nodeOutput: {
+            output: {
+              result: { message: '이메일을 적어 주세요' },
+              interaction: RENDERED,
+            },
+            meta: { interactionType: 'ai_conversation' },
+            conversationConfig: {
+              pendingFormToolCall: {
+                toolCallId: 't1',
+                formConfig: FORM_CONFIG,
+              },
+            },
+          },
+        });
+      },
+    );
+
+    it('폼에 든 비밀 값은 가린다', async () => {
+      const r = await waitingForm('ai_form_render', {
+        ...RENDERED,
+        data: {
+          toolCallId: 't1',
+          formConfig: {
+            ...FORM_CONFIG,
+            description: 'Authorization: Bearer sk-live-LEAKED-1234',
+          },
+        },
+      }).getStatus(IEXT_CTX);
+      expect(JSON.stringify(r)).not.toContain('sk-live-LEAKED-1234');
+    });
+
+    it('폼을 기다리지 않는 대화 대기에는 폼을 싣지 않는다', async () => {
+      const r = await waitingForm('ai_conversation', undefined).getStatus(
+        IEXT_CTX,
+      );
+      expect(JSON.stringify(r)).not.toContain('pendingFormToolCall');
+    });
+  });
+
   describe('SOP 에이전트 노드 대기 (CLE-EIA-INBOUND-STATUS · CLE-NODE-SOP-CARD 「표면별 표시와 응답」)', () => {
     const CARD = {
       caseId: 'case-1',

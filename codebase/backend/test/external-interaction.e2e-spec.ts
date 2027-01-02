@@ -871,6 +871,75 @@ describe('External Interaction API (e2e)', () => {
     expect(res.body.data.currentNode.interactionType).toBe('buttons');
   }, 30_000);
 
+  // 첫 턴에 폼을 띄우면 저장 표면이 `ai_form_render` 이고 다음 턴부터는 `ai_conversation` 이다. 외부에는 둘 다
+  // `ai_conversation` 과 폼 정의로 보이고 `submit_form` 을 받는다.
+  it.each(['ai_form_render', 'ai_conversation'])(
+    'I-3. AI 가 띄운 폼 대기(저장 표면 %s) — getStatus 에 폼을 싣고 submit_form 을 받는다',
+    async (storedType) => {
+      const { workflowId } = await createTriggerWithInteraction(db, {
+        interactionEnabled: true,
+      });
+      const nodeId = randomUUID();
+      await db.query(
+        `INSERT INTO node (id, workflow_id, type, category, label, config, position_x, position_y, created_at, updated_at)
+         VALUES ($1, $2, 'ai_agent', 'ai', 'Agent', $3, 0, 0, NOW(), NOW())`,
+        [nodeId, workflowId, JSON.stringify({ mode: 'multi_turn' })],
+      );
+      const executionId = randomUUID();
+      await db.query(
+        `INSERT INTO execution (id, workflow_id, status, started_at)
+         VALUES ($1, $2, 'waiting_for_input', NOW())`,
+        [executionId, workflowId],
+      );
+      const formConfig = {
+        title: 'e2e-form',
+        fields: [{ name: 'email', type: 'email', label: 'Email' }],
+      };
+      await db.query(
+        `INSERT INTO node_execution (id, execution_id, node_id, status, output_data, started_at)
+         VALUES ($1, $2, $3, 'waiting_for_input', $4, NOW())`,
+        [
+          randomUUID(),
+          executionId,
+          nodeId,
+          JSON.stringify({
+            meta: { interactionType: storedType },
+            output: {
+              interaction: {
+                type: 'ai_form_render',
+                data: { toolCallId: 'e2e-form-call', formConfig },
+              },
+            },
+          }),
+        ],
+      );
+      const token = interactionToken(executionId);
+
+      const status = await request(BASE_URL)
+        .get(`/api/external/executions/${executionId}`)
+        .set('x-forwarded-for', nextE2eClientIp())
+        .set('Authorization', `Bearer ${token}`);
+      expect(status.status).toBe(200);
+      const { context } = status.body.data;
+      expect(context.interactionType).toBe('ai_conversation');
+      expect(context.nodeOutput.conversationConfig.pendingFormToolCall).toEqual(
+        { toolCallId: 'e2e-form-call', formConfig },
+      );
+
+      const submit = await request(BASE_URL)
+        .post(`/api/external/executions/${executionId}/interact`)
+        .set('x-forwarded-for', nextE2eClientIp())
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          command: 'submit_form',
+          nodeId,
+          data: { email: 'e2e@test.local' },
+        });
+      expect(submit.status).toBe(202);
+    },
+    30_000,
+  );
+
   it('J. getStatus wire — terminal result(COMPLETED) outputData 의 secret 도 마스킹 (EIA §R17)', async () => {
     // 헤드라인 변경분: COMPLETED result 의 outputData 가 실 DB round-trip 으로도 마스킹되는지.
     const { workflowId } = await createTriggerWithInteraction(db, {
