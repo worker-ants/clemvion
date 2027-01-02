@@ -2,19 +2,19 @@
 id: "CLE-ENG-SPECEVIDENCE-MIGRATION"
 title: "스펙과 구현 근거 규약 — NERV 이전 영향과 걷은 결정"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG-SPECEVIDENCE"
 ancestors: ["CLE-VISION", "CLE-ENG", "CLE-ENG-SPECEVIDENCE"]
 area: "CLE-ENG"
-content_hash: "1cd1470e9baf073b8d6be06c266527bb6fdb1de4f2e20d87353b9d785003b541"
-read_as: "approved_fallback"
-task: "CLE-T-15DBHE"
+content_hash: "2b0817cdf729572c1fc5f491dc2d8c6535153d80bd2761e88345e175188c7e14"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "146c5bb1c81a63d5977327815d160a9a8d85d2b3f610dbf9efa0b069fddf13ba"
-etag: "sha256-68760623625d48a97ab49122e51eb812ea985c4ccaed88a5d7be875f26c325f5"
+mirror_sha256: "47978b8f51c9a970f6d04b80557664ba3a0d11acb4902226420ce817136b20ab"
+etag: "sha256-72ddbbb0611ad270bb710600d52245071ed674cab23828ddd6e425ebaf5a2886"
 ---
 ## 개요
 
@@ -78,7 +78,7 @@ Rationale 번호는 분리 전 번호를 그대로 쓴다. 이 문서에 없는 
 
 반면 카탈로그 최상위 `<resource>.md` 인덱스(`application.md` 등 18개)는 해당 리소스군의 메타데이터 구현(`code:`)을 약속하는 정식 스펙이라 `id` 와 `status: implemented` 가 있고 검증을 유지한다. 그래서 제외는 카탈로그 디렉터리 뒤에 경로 세그먼트가 하나 더 있는 중첩 경로(`<name>-api-catalog/<resource>/…`)로 한정한다. `_*.md`(밑줄 접두, leaf 아님) 제외와는 논리가 다르다(생성물과 layout·index). 그래서 따로 항목을 둔다. 가드 구현은 `spec-frontmatter-parse.ts` 의 `CATALOG_FIELD_FILE` 정규식이 제외 목록과 맞춘다.
 
-카탈로그는 전환 단계 4a(NERV Task `CLE-T-BD48J3`)에서 저장소 `codebase/api-catalogs/` 로 옮겼다. 그래서 지금 `spec/` 아래에는 이 제외에 걸리는 파일이 없다.
+카탈로그는 전환 단계 4a(NERV Task `CLE-T-BD48J3`)에서 저장소 `codebase/api-catalogs/` 로 옮겼다. 그래서 지금 `spec/` 아래에는 이 제외에 걸리는 파일이 없다. 최상위 색인의 `id` · `status` · `code:` 는 백엔드 가드 `api-catalog-index-frontmatter.spec.ts` 가 본다.
 
 ### R-8. Gate C — plan 완료 시점에 `spec_impact` 선언을 의무로 둔다
 
@@ -139,3 +139,4 @@ NERV 정본 전환 단계 3(NERV Task `CLE-T-FN2JWK`)에서 저장소 `plan/` �
 ### 도입할 때 쓴 절차
 
 (걷음. 원문은 이 문서의 버전 6 에 있다. R-17) 적용 대상 스펙 60여 개에 frontmatter 를 한 PR 에서 일괄로 더하고 첫 `status` 를 나눈 절차다. 스펙 문서 저장소 · plan 무결성 가족과 Gate C 는 나중에 더했다(R-8 · R-9). 옛 트리와 함께 걷었다(R-16).
+

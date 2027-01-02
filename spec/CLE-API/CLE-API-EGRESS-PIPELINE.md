@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-PIPELINE"
 title: "응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "2f9aeba2b5678cd440f5253a40ce7e8ed98d30d65b0493d446a1b741629b93e9"
-read_as: "approved_fallback"
-task: "CLE-T-8EVR3H"
+content_hash: "5b65fe3369184c802a525e6d173b93e6c0f3ebd74b6168cc9033fb6eb139d9aa"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "c3e0bd05f57aab108d08ea384bea2436dcaeece07b18b5b3dcf94da13f0551df"
-etag: "sha256-4395b260ad42635c082c83bc3b46ba9b889518a0c4a7dec79bf1ca179a095075"
+mirror_sha256: "51a49318876658c7c1a92c8f7aa0bb076d61d0cb74d05cc064ac0db9607ef365"
+etag: "sha256-41a5cd739c91e3ed725740bac319ca100f0de7096987cd1d1ae9dca4df35cbcc"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-4395b260ad42635c082c83bc3b46ba9b889518a0c4a7dec79bf1ca179a095075"
 
 - **구현 위치**: 두 호출부는 기본 `resolveTriggerParameters` 가 아니라 래퍼 `resolveTriggerParametersRejectingMasked`(`reject-masked-resubmission.ts`)를 부른다. 판정기는 같은 파일의 `hasMaskedLeaf` 이고 깊이 상한 `MAX_REDACT_DEPTH` 를 함께 쓴다(§7 표 2행). **기본 함수에 넣지 않은 것은 의도다.** 기본 함수는 웹훅·스케줄도 함께 쓰므로 거기 넣으면 무관한 경로가 같은 거부 규칙을 진다. 수동 경로가 기본 함수를 직접 부르면 CI 가드(`masked-reject-callers-guard.ts`)가 RED 를 낸다.
 - **범위는 수동 실행 경로 전체다.** `POST /workflows/:id/execute` 는 재제출 전용이 아니다. 같은 엔드포인트가 에디터 JSON 에디터의 자유 편집도 받고 값이 히스토리에서 왔는지 방금 친 것인지 구분할 플래그가 없다. 그래서 사용자가 수동 파라미터 값으로 리터럴 `***` 를 일부러 넣어도 거부된다.
-- **판정 기준은 값의 출처가 아니라 페이로드를 쓰는 주체다.** 수동 트리거 파라미터는 워크플로우 작성자가 정의한 값 슬롯이고 이 제품은 이미 그 표면에서 마스킹 마커 리터럴을 값으로 취급하지 않는다(프론트엔드 가드 `editor-toolbar.tsx` 가 출처와 무관하게 마스킹 마커 leaf 를 막는다). 서버는 그 규칙을 API 수준으로 옮길 뿐이다. 두 층이 다른 규칙을 쓰면 한쪽만 통과하는 값이 생긴다.
+- **판정 기준은 값의 출처가 아니라 페이로드를 쓰는 주체다.** 수동 트리거 파라미터는 워크플로우를 만드는 사람이 정의한 값 슬롯이고 이 제품은 이미 그 표면에서 마스킹 마커 리터럴을 값으로 취급하지 않는다(프론트엔드 가드 `editor-toolbar.tsx` 가 출처와 무관하게 마스킹 마커 leaf 를 막는다). 서버는 그 규칙을 API 수준으로 옮길 뿐이다. 두 층이 다른 규칙을 쓰면 한쪽만 통과하는 값이 생긴다.
 - **웹훅 수신과 스케줄은 대상이 아니다.** 그쪽 본문은 외부 시스템이 쓰는 임의 페이로드라 리터럴 `***` 가 정상 값일 수 있다(사용자가 폼에 별표를 입력했을 수 있다).
 - **알려진 제약**: 마스킹 마커 세 문자열은 수동 파라미터에서 **예약어**가 된다. 그 값을 정말 보내야 하면 앞뒤에 문자를 붙인다(정확 일치만 보므로 `a***b` 는 통과한다). 프론트엔드가 이미 같은 비용을 치르고 있고 두 층의 규칙을 갈라 두는 비용이 더 크다.
 - **보장의 경계는 정확 일치다.** 값 마스킹의 **부분 치환**(`scheme://user:pass@host` → `scheme://***@host`)은 문자열 전체가 마스킹 마커가 아니라 감지되지 않는다. 자격 증명은 이미 빠진 뒤라 노출 위험은 없지만 다시 쓰이는 성질은 남는다. 포함 매치로 넓히지 않는 이유는 `a***b` 같은 정상 값까지 막아 정상 워크플로우를 망가뜨리기 때문이다(프론트엔드 캐너리가 양방향으로 고정).
@@ -211,8 +211,9 @@ NERV Task `CLE-T-FTA848` 에서 사람이 정한 결정 (a)다. 구현은 NERV T
 그전에는 `attachRoutingContext` 가 `triggerId` · `workflowId` 와 함께 `chatChannel`(`provider` · `conversationKey` · `channelUserKey`)을 payload 에 붙였다. fanout payload 는 채팅 채널 dispatcher 와 SSE · EIA 알림 웹훅이 함께 받는다. 그래서 채팅 채널 발송에만 쓰는 라우팅 정보가 외부 소비자에게도 실렸다. `chatChannel` 은 SSE 와 알림 웹훅의 이벤트 문서에 없던 필드다([EIA 알림 웹훅 — 이벤트](../CLE-IX/CLE-EIA-NOTIFY-EVENTS.md)). 그 안의 `channelUserKey` 는 메신저 최종 사용자 식별자다.
 
 - **결정**: `chatChannel` 을 payload 에서 빼 fanout 이벤트의 별도 필드 `routing: { chatChannel }` 로 옮긴다. 서버 안 채팅 채널 dispatcher 만 `event.routing` 을 읽는다. `attachRoutingContext` 는 payload 에 `triggerId` · `workflowId` 만 붙인다. SSE 와 EIA 알림 웹훅은 payload 만 직렬화하므로 외부 소비자에는 `chatChannel` 이 실리지 않는다(§6).
-- **채널 정보가 필요한 워크플로우**: 실행 입력 `inputData.chatChannel` 을 자기 출력에 싣는다. 무엇을 내보낼지는 워크플로우 작성자가 정한다.
+- **채널 정보가 필요한 워크플로우**: 실행 입력 `inputData.chatChannel` 을 자기 출력에 싣는다. 무엇을 내보낼지는 워크플로우를 만드는 사람이 정한다.
 - **`routing.chatChannel` 의 마스킹**: 지금처럼 키 이름 마스킹(`sanitizePayloadForWs`, §7 표 4행)을 거친다. 받는 쪽이 서버 안 소비자뿐이라 더 걸지 않는다.
 - **기각한 대안 (b)**: `chatChannel` 을 외부 필드로 문서화하고 세 키(`provider` · `conversationKey` · `channelUserKey`)로 좁힌다. 문서에 없던 필드라 이 필드를 쓰는 소비자가 없다. 최종 사용자 식별자를 외부로 보낼 이유도 없다. 그래서 계약으로 굳히지 않고 뺐다.
 - **마스커는 합치지 않는다(carve-out 유지)**: 두 마스커가 서로 다른 불변식을 지킨다는 기존 결정을 잇는다([좌표계를 문서로 둔 이유](#좌표계를-문서로-둔-이유) 의 기각한 대안 「세 상한을 하나로 합쳐 좌표계를 없앤다」). 그 결정은 깊이 상한을 두고 내렸고 키 패턴도 같은 이유로 갈라 둔다. WebSocket 쪽 `CREDENTIAL_KEY_PATTERN` 에는 공용본의 `x[_-]api[_-]?key` 가 없다. 이 차이가 외부 표면에 남던 자리는 값 마스킹 뒤에 붙는 `chatChannel` 하나였다. 이제 그 객체는 외부로 나가지 않으므로 키 패턴을 합칠 새 이유도 생기지 않았다(§7). 코드 JSDoc 의 «REST 표면 전용» 서술은 «값 마스킹 뒤에 붙는 서버 조립 객체에만 쓰인다» 로 고친다.
 - **호환성 주의**: 외부 wire 에서 `chatChannel` 필드가 빠진다. SSE 프레임과 EIA 알림 웹훅 본문의 `payload` 가 그 자리다. 저장소에 CHANGELOG 가 없어 이 항목과 구현 PR 본문에 남긴다.
+

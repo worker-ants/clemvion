@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-WF"
 title: "용어 사전 — 워크플로우 작성"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "fff9f5811016a4633ffda0415ab52f79fda6670c1dac9b77d71b18bb5ed70309"
-read_as: "approved_fallback"
-task: "CLE-T-9RAN3Y"
+content_hash: "efcfa36a24d38cb26c49b1b1b5a23a17ac30a8f6caabd16d3cad46c2d7608077"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "4cde920442dbfdab92b38e5b4adc26c7d803022151492b57fccc57b2d32ec44e"
-etag: "sha256-13ba1a8679f71a65c5516a30d1f99ba196742893591161123fa6c028e022cb63"
+mirror_sha256: "017656a853f3caa644663424ae870ce636cecdebae44e910068a6ecd45bc85ae"
+etag: "sha256-53adf2b77d1302f4bc1736813c8ed0b98ad38a91b53ea8e5afaad2fdd48c2dee"
 ---
 ## 개요
 
@@ -29,7 +29,7 @@ etag: "sha256-13ba1a8679f71a65c5516a30d1f99ba196742893591161123fa6c028e022cb63"
 | 워크플로우 활성 관문 | `isWorkflowInactive` | 웹훅·채팅 채널·스케줄 이벤트가 새 실행을 만들기 직전에 워크플로우가 비활성인지 보고 막는 검사. 진행 중인 실행과 수동 실행·재실행은 막지 않는다. | 활성 관문(단독) | [트리거 데이터와 흐름 「워크플로우 활성 관문」](CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문) |
 | 폴더 | Folder, `folder` | 워크플로우를 묶는 계층 폴더. 정한 깊이까지 중첩하고 순환을 막는다. 지금은 목록 필터로만 쓴다. | 컬렉션(폴더 뜻으로) | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
 | 태그 | tag | 워크플로우에 붙이는 자유 라벨. 목록 필터에 쓴다. | 없음 | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
-| 소유 필터 | ownership filter, `mine`, `shared`, `all` | 팀 워크스페이스 목록에서 내가 만든 워크플로우와 남이 만든 워크플로우를 거르는 필터. "공유된 워크플로우" 는 작성자가 내가 아닌 워크플로우를 고르는 필터 값 이름이다. 팀 배지가 따르는 "공유" 정의는 팀 워크스페이스 단위다([워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) Rationale). | 없음 | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
+| 소유 필터 | ownership filter, `mine`, `shared`, `all` | 팀 워크스페이스 목록에서 내가 만든 워크플로우와 남이 만든 워크플로우를 거르는 필터. "공유된 워크플로우" 는 워크플로우 작성자가 내가 아닌 워크플로우를 고르는 필터 값 이름이다. 팀 배지가 따르는 "공유" 정의는 팀 워크스페이스 단위다([워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) Rationale). | 없음 | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
 | 팀 배지 | Team badge | 팀 워크스페이스에 속한 워크플로우에 붙는 "Team" 표시. | 없음 | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
 | 복제 | duplicate | 캔버스 전체를 비활성 사본으로 복사하는 동작. 버전 기록·트리거·테스트 데이터셋은 옮기지 않는다. | Copy(본문) | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
 | 내보내기·가져오기 | export, import | 워크플로우를 JSON 파일로 내보내거나 파일에서 새 워크플로우로 만드는 동작. | Export, Import(본문) | [워크플로우 목록과 폴더](CLE-WF/CLE-WF-LIST.md) |
@@ -133,3 +133,4 @@ NERV Task `CLE-T-XRWFMJ` 에서 비활성 워크플로우의 실행 관문을 �
 - 활성 상태 행에는 관문 행의 이름만 남겼다. 표의 행에는 앵커가 없어서 링크 대신 행 이름으로 가리킨다.
 - 활성 상태 행의 쓰지 않는 표기에 "꺼진·켜진 워크플로우" 를 더했다. 정의와 요구사항에서는 "비활성 · 활성" 을 쓴다.
 - 관문 행의 쓰지 않는 표기에 "활성 관문(단독)" 을 넣었다. "활성 실행" · "활성 트리거" 같은 말과 섞이지 않게 하려는 것이다.
+

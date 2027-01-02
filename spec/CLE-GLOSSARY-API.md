@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-API"
 title: "용어 사전 — API 와 개발 규약"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "f0002bc2c732dedfb8b7990ef662b8dc93681a815b5d5f18f1f3a107fba0f82d"
-read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+content_hash: "2d9adf56a817bf17e5c29fd02e1e75953eb37d44b879f075092683d47887f31e"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8647017c528c19ed85979f50803ad846217a680d5b568e4729792b91793802dc"
-etag: "sha256-657316a1bc34e70e86738aa1e6690b021b77e9fc7dd2f6dbd5cc66fded4a0ae8"
+mirror_sha256: "8635a6545f6435cf94211894d1b7e2c00dbc2c694451049d81d97b88ed918c13"
+etag: "sha256-754b6e18009ebade72f1e95795f57fefd94506bf05a63ccd09e77621d0bd7889"
 ---
 ## 개요
 
@@ -54,14 +54,15 @@ etag: "sha256-657316a1bc34e70e86738aa1e6690b021b77e9fc7dd2f6dbd5cc66fded4a0ae8"
 | Redis 키 형식 | `{도메인}:{용도}[:{식별자}...]` | Redis 키 이름 규칙. 꼬리 식별자는 없거나 여럿일 수 있다. | 없음 | [Redis 키 명명 규약](CLE-ENG/CLE-ENG-REDIS.md) |
 | fail-open | fail-open | Redis 같은 부수 의존이 실패해도 주 동작을 통과시키는 정책. 반대는 fail-closed 다. 키별 실패 정책은 그 키를 소유한 문서가 정한다. | graceful degradation(같은 뜻으로) | [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md) |
 | raw SQL 결과 튜플 | `[rows, affectedCount]` | raw UPDATE·DELETE … RETURNING 이 돌려주는 형태. | 없음 | [raw SQL 결과 읽기 규약](CLE-ENG/CLE-ENG-RAWQUERY.md) |
-| 문서 상태 | `doc_status` | NERV 문서의 승인 단계. 초안은 사람이 승인해야 승인본이 된다. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | 스펙 상태(이 뜻으로) | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
-| 구현 상태 | implementation status | 문서가 약속한 기능이 코드에 있는지를 본문 머리 줄에 적는 값. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | 스펙 상태(이 뜻으로) | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
+| 문서 상태 | `doc_status` | NERV 문서의 승인 단계. 초안은 사람이 승인해야 승인본이 된다. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | 스펙 상태(이 뜻으로) | [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md#카탈로그와-스펙-문서) |
+| 구현 상태 | implementation status | 문서가 약속한 기능이 코드에 있는지를 본문 머리 줄에 적는 값. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | 스펙 상태(이 뜻으로) | [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md#카탈로그와-스펙-문서) |
 | 옛 스펙 상태 | spec status | 옛 스펙 트리 frontmatter 의 `status` 값. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. 구현 단계를 뜻했고 NERV 문서에서는 구현 상태로 옮겼다. 전환 단계 5 에서 옛 트리와 함께 걷었다. | 없음 | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
 | 구현 위치 | `## 구현 위치` | 스펙 문서 본문에서 그 문서가 약속한 표면을 구현한 저장소 경로를 적는 절. 빌드 가드가 실재를 확인하는 경로의 범위는 [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) 규칙 20 이 정한다. 옛 트리 frontmatter `code:` 의 자리다. | 없음 | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
 | 키 링크 | key link, `[글](<키>#앵커)` | NERV 스펙 키를 대상으로 하는 마크다운 링크. NERV 본문과 코드 주석이 같은 표기로 문서를 가리킨다. 코드 주석의 키 링크는 저장소 미러 파일로 키와 앵커를 확인한다. | 스펙 경로 링크(코드 주석에서) | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
-| 리뷰 산출물 인용 | review citation | 코드 주석이 리뷰 결과를 가리키는 형식. 전환 단계 2 뒤 리뷰는 발견 전체 ID(`finding <ID>`)로 가리키고, 옛 `review/**` 세션 경로 인용은 git 이력으로 되짚는다. | 없음 | [리뷰 산출물 인용 규약](CLE-ENG/CLE-ENG-REVIEWCITE.md) |
+| 미러 | mirror, `spec/` | NERV 승인본을 저장소 `spec/` 에 받아 둔 읽기 전용 사본. 구현할 때 받은 버전의 스냅샷이고 최신본은 NERV 에서 읽는다. | 없음 | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
+| 리뷰 산출물 인용 | review citation | 코드 주석이 리뷰 결과를 가리키는 형식. 전환 단계 2 뒤 리뷰는 발견 전체 ID(`finding <ID>`)로 가리키고, 옛 `review/**` 세션 경로 인용은 git 이력으로 되짚는다. 전환 단계 4e 전 통합 검토 · spec-coverage 감사 결과에는 발견이 없어 NERV Task 키로 가리킨다. 로컬 `.review/**` 경로는 인용하지 않는다. | 없음 | [리뷰 산출물 인용 규약](CLE-ENG/CLE-ENG-REVIEWCITE.md) |
 | 리뷰 라운드 | review round | 한 브랜치 · 커밋 · changeset 을 두고 리뷰 역할(code)이나 검토 checker(consistency)가 낸 결과를 NERV 에 모은 단위. 같은 커밋 · changeset 을 다시 제출하면 같은 라운드에 합쳐진다. push 게이트와 Task done 게이트가 라운드 판정을 본다. | 리뷰 세션(이 뜻으로) | [리뷰 산출물 인용 규약](CLE-ENG/CLE-ENG-REVIEWCITE.md) |
-| 리뷰 발견 | finding | 리뷰 라운드가 낸 지적 한 건. 같은 지적은 지문으로 한 발견에 합쳐지고 전체 ID 로 가리킨다. | 지적 번호(W1 등, 옛 산출물 형식) | [리뷰 산출물 인용 규약](CLE-ENG/CLE-ENG-REVIEWCITE.md) |
+| 리뷰 발견 | finding | 리뷰 라운드가 낸 지적 한 건. 같은 지적은 지문으로 한 발견에 합쳐지고 전체 ID 로 가리킨다. 코드 리뷰와 일관성 검토의 INFO 는 `[SPEC-DRIFT]` 표지가 없으면 역할 요약에만 실려 발견이 아니고 ID 도 없다. | 지적 번호(W1 등, 옛 산출물 형식) | [리뷰 산출물 인용 규약](CLE-ENG/CLE-ENG-REVIEWCITE.md) |
 | 처분 | resolution | 발견마다 남기는 처리 결과(`fixed` · `spec_change` · `dismissed` · `wont_fix` · `escalated`). critical 을 낮추는 처분은 사람이 승인한다. | RESOLUTION.md(옛 형식) | [리뷰 산출물 인용 규약](CLE-ENG/CLE-ENG-REVIEWCITE.md) |
 | 단일 기준 | single source of truth | 한 사실을 한 문서에만 정의하고 나머지는 링크하는 원칙. | 단일 진실, SoT(본문), single source of truth(본문) | [Clemvion 제품 개요](CLE-VISION.md) |
 | 글로브 | glob | 파일 경로를 `*` · `**` 같은 와일드카드로 고르는 패턴. 처음 나올 때 「글로브(glob)」 로 병기한다. | 없음 | [스펙과 구현 근거 규약](CLE-ENG/CLE-ENG-SPECEVIDENCE.md) |
@@ -147,3 +148,4 @@ NERV Task `CLE-T-Y4RZGZ` 가 고쳤다. NERV Task `CLE-T-KYPH36` 이 [HTTP API �
 결정일: 2026-11-27
 
 NERV Task `CLE-T-2JG0HW` 8번 항목이다. 가드 대상 목록은 [세션과 토큰 — 운영 환경 가드](CLE-ACCT/CLE-ACCT-SESSION-GUARD.md#운영-환경-가드) 한 절에 있다. 기준 문서 칸이 상위 문서 [세션과 토큰](CLE-ACCT/CLE-ACCT-SESSION.md) 을 가리켜 목록을 찾으려면 한 번 더 따라가야 했다.
+

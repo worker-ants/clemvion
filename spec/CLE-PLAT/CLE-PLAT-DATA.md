@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA"
 title: "데이터 모델 개요"
 type: "design"
-version: 27
+version: 28
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "82213f12e356175424e607f47b7f52f893874681fa1de9c081e05d733f9ab7e3"
-read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+content_hash: "208bdc10f0ab7e61efcef4045edf9b0a03ca17afec3b39f4e47bcd2da5b654e2"
+read_as: "approved"
+task: null
 source_paths: ["spec/1-data-model.md", "spec/data-flow/0-overview.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "92547e6b21818ef6788a95dbe6f742637dbfa7e00398f01280734718aa2df237"
-etag: "sha256-1c95d5e40e58ab5b3d55e302dc870622a16252c9bbd711ac5a03fa48a169b971"
+mirror_sha256: "0e99e0595617a66f31094ada059fe91f8ebee9d1e9260f1661bc615fdc4da301"
+etag: "sha256-1a12e66073b57dd07a536b08c3be1cee8e6060b869e3e0665196e300704172c7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/1-data-model.md` (§1 엔티티 관계 개요, §1.1 참조의 소속, §2 FK 표기, §3 인덱스 전략, Rationale «`code:` 에 전용 e2e 가드 셋» · «§2 FK 삭제 동작 · 빠진 컬럼» · «쓸 인덱스가 없는 FK 서른하나의 처분»), `spec/data-flow/0-overview.md` (§3.3, §5 벡터 인덱스), `spec/data-flow/12-workspace.md` (Rationale «본문 참조 id 도 저장 전에 소속을 본다») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -209,7 +209,7 @@ erDiagram
 2. **시각 컬럼**: 대개 생성 시각 `created_at` 과 수정 시각 `updated_at` 을 둔다. `updated_at` 은 DB 트리거 `update_updated_at_column`(V001)이 갱신한다. SOP 실행 기록 두 테이블은 이 둘이 없다. `sop_tool_call` 은 시작 기록 시각 `started_at` 과 끝맺은 시각 `finished_at` 을 두고([호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)), `sop_trace_event` 는 이벤트 시각 `at` 을 둔다. `sop_scenario_run` 과 `sop_authoring_run` 은 `updated_at` 대신 상태마다의 시각을 두고 `sop_scenario_result` 는 시각이 없다. `procedure_book_shared_template_target`은 `created_at` 만 둔다.
 3. **nullable 표기**: 컬럼 타입 뒤의 `?`(예: `String?`, `UUID?`)는 NULL 을 허용한다는 뜻이다.
 4. **FK 표기**: FK 컬럼은 `FK → 부모 (삭제 동작)` 으로 적는다. 모든 FK 행에 삭제 동작을 적는다. 동작 목록은 [FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작) 에 있다. 범위 참조([범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약))는 괄호에 범위를 덧붙인다. 예: `FK → Workflow (CASCADE, 같은 워크스페이스)`, `FK → Node (SET NULL, 같은 워크플로우)`. 이 표기의 SET NULL 은 참조 컬럼만 비운다.
-5. **워크스페이스 소속**: 워크스페이스 리소스는 `workspace_id` 로 워크스페이스에 속하고, 워크스페이스를 지우면 CASCADE 로 함께 지워진다. `workspace_id` 에 FK 가 없는 테이블은 셋이다. 시크릿 저장소는 앱이 트리거 단위로 정리한다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). SOP 실행 기록 두 테이블(`sop_tool_call` · `sop_trace_event`)은 `execution_id` FK(CASCADE)로 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. `sop_tool_call` 의 `workspace_id` 는 실행 키 유일성 `(workspace_id, action_key)` 에 쓰인다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)). `sop_inbox_item` · `sop_scenario` · `sop_scenario_run` · `sop_authoring_run` · `sop_approval_request`의 `workspace_id` 는 절차집을 가리키는 복합 FK 에만 들고 절차집이 지워질 때 함께 지워진다.
+5. **워크스페이스 소속**: 워크스페이스 리소스는 `workspace_id` 로 워크스페이스에 속하고, 워크스페이스를 지우면 CASCADE 로 함께 지워진다. [웹훅 경로 예약](../CLE-TRIG/CLE-TRIG-DATA-ENDPOINT.md)은 예외로 SET NULL 이라 주인 없이 남는다. `workspace_id` 에 FK 가 없는 테이블은 셋이다. 시크릿 저장소는 앱이 트리거 단위로 정리한다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). SOP 실행 기록 두 테이블(`sop_tool_call` · `sop_trace_event`)은 `execution_id` FK(CASCADE)로 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. `sop_tool_call` 의 `workspace_id` 는 실행 키 유일성 `(workspace_id, action_key)` 에 쓰인다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)). `sop_inbox_item` · `sop_scenario` · `sop_scenario_run` · `sop_authoring_run` · `sop_approval_request`의 `workspace_id` 는 절차집을 가리키는 복합 FK 에만 들고 절차집이 지워질 때 함께 지워진다.
 6. **비정규화 컬럼**: 조회를 빠르게 하려고 부모의 부모를 함께 적는 컬럼이 있다. 활동 로그의 `workflow_id`, 청크의 `knowledge_base_id`, 테스트 데이터셋의 `workspace_id` 가 그 예다. 테스트 데이터셋의 `workspace_id` 는 복합 외래 키(composite foreign key, 복합 FK)가 워크플로우의 워크스페이스와 같게 지킨다([범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약)).
 7. **스키마의 기준**: 스키마는 Flyway SQL 마이그레이션이 만들고 ORM(TypeORM)이 만들지 않는다(`synchronize: false`). 엔티티 파일(`*.entity.ts`)과 마이그레이션이 다르면 마이그레이션이 기준이다. 둘 사이의 drift 는 e2e 가드 `entity-schema-declarations` 가 잡는다. 인덱스와 제약은 선언에서 DB 한 방향으로, 컬럼 정의는 양방향으로 대조한다. 관계 FK 는 선언한 컬럼 그대로이거나, 선언한 단일 컬럼 뒤에 같은 범위 컬럼(`workspace_id` · `workflow_id`)을 자식 · 부모에 하나씩 덧붙인 복합 FK 면 같다고 본다. 그런 복합 FK 의 SET NULL 은 참조 컬럼만 비워야 한다([Rationale](CLE-PLAT-DATA-FK.md#워크스페이스-범위-참조를-복합-fk-로도-막는다)).
 8. **응답 노출**: 해시·토큰 같은 민감 컬럼을 API 응답에서 빼는 규칙은 엔티티 소유 문서가 정한다. 예: 사용자 민감 컬럼 7개는 [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md).
@@ -301,7 +301,7 @@ TypeORM 0.3 은 where 의 null · undefined 키를 조용히 빼고 조회했다
 
 지금은 일관성 검토의 `--impl-done` 을 돌리면 구현 위치가 바뀐 파일을 덮는 문서가 검토 대상에 든다. 이 실행을 강제하는 것은 없다. NERV done 게이트는 Task 에 묶인 consistency 라운드가 있고 통과했는지만 보고 그 라운드가 이 문서를 대상으로 했는지는 보지 않는다.
 
-- **넣지 않은 것**: 자기 기능의 인덱스나 컬럼을 곁들여 확인하는 기능 e2e(`background-monitoring`, `notifications-dismiss`, `terminal-duration-sql`, `webhook-trigger`). 넣으면 그 기능 e2e 를 고친 모든 작업의 구현 완료 검토가 이 문서를 대상으로 끌어들여, 이 문서가 무관한 기능 변경의 관문이 된다. 당시 백엔드 e2e 58개 가운데 어떤 스펙의 구현 위치에 걸린 것은 7개라, 기능 e2e 를 넣지 않는 쪽이 이 저장소의 정상이다.
+- **넣지 않은 것**: 자기 기능의 인덱스나 컬럼을 곁들여 확인하는 기능 e2e(`background-monitoring`, `notifications-dismiss`, `terminal-duration-sql`, `webhook-trigger`). 넣으면 그 기능 e2e 를 고친 모든 작업의 구현 완료 검토가 이 문서를 대상으로 삼아 관계없는 기능 변경도 이 문서의 검토를 거쳐야 한다. 당시 백엔드 e2e 58개 가운데 어떤 스펙의 구현 위치에 걸린 것은 7개라, 기능 e2e 를 넣지 않는 쪽이 이 저장소의 정상이다.
 - **glob 이 아니라 나열한 이유**: 이 가드들은 이름으로 묶을 공통 접두가 없고, 새 전용 가드는 드물게 생긴다. 그 가드를 만드는 변경이 여기에 더한다.
 
 ### 엔티티 정의를 소유 문서로 나눈 이유
@@ -337,4 +337,5 @@ TypeORM 0.3 은 where 의 null · undefined 키를 조용히 빼고 조회했다
 결정일: 2026-09-18
 
 → [데이터 모델 개요 — 인덱스 전략](CLE-PLAT-DATA-INDEX.md#쓸-인덱스가-없는-fk-서른하나의-처분)
+
 

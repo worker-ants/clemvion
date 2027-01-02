@@ -2,19 +2,19 @@
 id: "CLE-CHAT-CORE"
 title: "채팅 채널"
 type: "feature"
-version: 24
+version: 25
 status: "approved"
 requirements: ["REQ-CHAT-001", "REQ-CHAT-002", "REQ-CHAT-003", "REQ-CHAT-004", "REQ-CHAT-005", "REQ-CHAT-006", "REQ-CHAT-007", "REQ-CHAT-008", "REQ-CHAT-009", "REQ-CHAT-010", "REQ-CHAT-011", "REQ-CHAT-012", "REQ-CHAT-013", "REQ-CHAT-014", "REQ-CHAT-015", "REQ-CHAT-016", "REQ-CHAT-017", "REQ-CHAT-018", "REQ-CHAT-019", "REQ-CHAT-020", "REQ-CHAT-021", "REQ-CHAT-022", "REQ-CHAT-023", "REQ-CHAT-024", "REQ-CHAT-025", "REQ-CHAT-026", "REQ-CHAT-027", "REQ-CHAT-028", "REQ-CHAT-029", "REQ-CHAT-030", "REQ-CHAT-031", "REQ-CHAT-032", "REQ-CHAT-033", "REQ-CHAT-034", "REQ-CHAT-035", "REQ-CHAT-036", "REQ-CHAT-037", "REQ-CHAT-038", "REQ-CHAT-039", "REQ-CHAT-040", "REQ-CHAT-041", "REQ-CHAT-042", "REQ-CHAT-043", "REQ-CHAT-044", "REQ-CHAT-045", "REQ-CHAT-046", "REQ-CHAT-047", "REQ-CHAT-048", "REQ-CHAT-049", "REQ-CHAT-050", "REQ-CHAT-051", "REQ-CHAT-052", "REQ-CHAT-053", "REQ-CHAT-054", "REQ-CHAT-055", "REQ-CHAT-056", "REQ-CHAT-057", "REQ-CHAT-058", "REQ-CHAT-059", "REQ-CHAT-060", "REQ-CHAT-061", "REQ-CHAT-062", "REQ-CHAT-063", "REQ-CHAT-064", "REQ-CHAT-065", "REQ-CHAT-066", "REQ-CHAT-067", "REQ-CHAT-068", "REQ-CHAT-069", "REQ-CHAT-070", "REQ-CHAT-071", "REQ-CHAT-072", "REQ-CHAT-073", "REQ-CHAT-074", "REQ-CHAT-075", "REQ-CHAT-076", "REQ-CHAT-077", "REQ-CHAT-078", "REQ-CHAT-079", "REQ-CHAT-080", "REQ-CHAT-081", "REQ-CHAT-082", "REQ-CHAT-083", "REQ-CHAT-084"]
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "a9f75e0811ca6e00a23827574f5eb400bdf9a245d56952267ddb37bdafe6cab6"
-read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+content_hash: "21056400a17af0827349528a034f484368365d1c6582205a826e46ac4cd0e08b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8aaa614aaffd29fcad0b5ccb66aa71e55edde91d41a93492cbd60fb197e5c920"
-etag: "sha256-c45336211d3ee2f9bc24c943203273456e61beba54466a81bb9ebf4a8326663a"
+mirror_sha256: "447e05ad1efce5be3269cb4a098d39a50bc35117f13bad0d221c6013ce6f827c"
+etag: "sha256-410b3ad94665dd08eb8db08288363ed87e41bc04877add50b661233bafa11e8f"
 ---
 > 구현 상태: 부분 구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -46,7 +46,7 @@ etag: "sha256-c45336211d3ee2f9bc24c943203273456e61beba54466a81bb9ebf4a8326663a"
 - REQ-CHAT-071 WHEN 트리거 생성 · `chatChannel` 이 실린 PATCH · `isActive: true` 가 실린 PATCH · 트리거 행을 없애는 삭제로 트리거 단위 listener 레지스트리에 항목을 등록하거나 해제하면 THE SYSTEM SHALL 그 변경을 Redis pub/sub 채널 `chat-channel:listener` 로 다른 서버 인스턴스에 알려 각 서버 인스턴스의 레지스트리에도 반영한다. 다른 서버 인스턴스에서 받은 변경을 반영할 때와 일괄 등록(REQ-CHAT-072)은 알리지 않는다. (R-CC-30)
 - REQ-CHAT-072 WHEN 서버 인스턴스가 시작하거나 `chat-channel:listener` 구독을 확립할 때마다(첫 연결과 다시 연결 모두) THE SYSTEM SHALL 활성 채팅 채널 트리거를 DB 에서 다시 읽어 그 서버 인스턴스의 레지스트리에 등록한다. (R-CC-30)
 - REQ-CHAT-073 IF `chat-channel:listener` 의 발행이나 구독이 실패하거나 발행 응답을 2초 안에 받지 못하면 THE SYSTEM SHALL 로그를 남기고 트리거 생성 · 수정 · 삭제 요청을 실패시키지 않는다. (R-CC-30)
-- REQ-CHAT-006 WHEN `config.chatChannel` 이 있는 트리거로 `POST /api/hooks/:endpointPath` 요청이 오면 THE SYSTEM SHALL raw body 를 `parseUpdate(raw)` 로 워크플로우 입력으로 바꾸고 `parseUpdate`, 트리거 조회, `202 Accepted` 반환 순서로 처리해 웹훅 200ms 응답 시한을 지킨다. (원본: CCH-AD-04)
+- REQ-CHAT-006 WHEN `config.chatChannel` 이 있는 트리거로 `POST /api/hooks/:endpointPath` 요청이 오면 THE SYSTEM SHALL 트리거 조회, 서명 검증, `parseUpdate(raw)` 로 raw body 를 워크플로우 입력으로 바꾸기, `202 Accepted` 반환 순서로 처리해 웹훅 200ms 응답 시한을 지킨다. (원본: CCH-AD-04)
 - REQ-CHAT-007 WHILE 서버가 동작하는 동안 THE SYSTEM SHALL `ChatChannelDispatcher` 가 단일 sink `WebsocketService.executionEvents$` 를 `onModuleInit` 에서 직접 구독해 `execution.waiting_for_input`·`execution.ai_message`·`execution.completed`·`execution.failed`·`execution.cancelled` 를 `renderNode()` 와 `sendMessage()` 로 넘기게 한다. (원본: CCH-AD-05)
 - REQ-CHAT-008 WHEN 메신저에서 인터랙션 응답(답장, 버튼 탭, 다단계 Form 답변)이 오면 THE SYSTEM SHALL EIA HTTP API 를 거치지 않고 `InteractionService.interact(ctx, dto)` 를 서버 안에서 직접 부른다. (원본: CCH-AD-06)
 - REQ-CHAT-009 WHEN 표시 전용 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 에러 없이 끝나 `execution.node.completed` 가 발행되면 THE SYSTEM SHALL 내부 listener 로 그 결과를 받아 채팅 채널로 보낸다. (원본: CCH-AD-07)
@@ -260,4 +260,5 @@ etag: "sha256-c45336211d3ee2f9bc24c943203273456e61beba54466a81bb9ebf4a8326663a"
 
 ### R-CC-38 동시 /start 는 대화 단위 시작 잠금으로 직렬화한다
 → [본문](CLE-CHAT-CORE-FLOW.md#r-cc-38-동시-start-는-대화-단위-시작-잠금으로-직렬화한다)
+
 

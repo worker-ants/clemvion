@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HANDLER"
 title: "노드 핸들러 계약"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: ["REQ-HANDLER-001", "REQ-HANDLER-002", "REQ-HANDLER-003", "REQ-HANDLER-004"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "cb87b94439642e352d69bb41d75824b5e79e872431c1f17298c3e43637c81e08"
-read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+content_hash: "edf116b4dcc9e86450751290fc0f82615923fd00dc11b442834ef0970b817b52"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "0dbe443b431beb54916ed57703134e48379b2e6ce5d0a97c9509b50eba2cc598"
-etag: "sha256-be409ba6d27f82b7d395de52943d12f04acdad4390c04634ae0c6ba7eb981a1b"
+mirror_sha256: "17db82805b10202114407b220960f453fd3e740552756d3f58a3719555eb9342"
+etag: "sha256-a8e83d9cd8745391f184b99b7827cbd2aba1a8722a12c31ab3e61f5dab3efd0b"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§5.1~§5.7, Rationale "Engine Raw Config Exposure"), `spec/4-nodes/_product-overview.md` (§11 ENG-RC-01~04) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -69,7 +69,7 @@ interface NodeHandlerOutput {
 
 ### 설정과 출력의 역할
 
-- `NodeHandlerOutput.config` 는 노드가 **어떻게 설정됐는가**다. 워크플로우 작성자가 입력한 원본(평가 전) 모양이다. 뒤 노드는 `$node["X"].config.<field>` 로 읽는다.
+- `NodeHandlerOutput.config` 는 노드가 **어떻게 설정됐는가**다. 워크플로우를 만드는 사람이 입력한 원본(평가 전) 모양이다. 뒤 노드는 `$node["X"].config.<field>` 로 읽는다.
 - `output` 은 노드가 **무엇을 만들거나 썼는가**다. 표현식 평가 결과와 실행 결과다. 뒤 노드는 `$node["X"].output.<field>` 로 읽는다.
 - 그래서 표현식이 든 필드는 두 곳의 값이 다르다. 예: `config.subject = "Hello {{ name }}"`, `output.subject = "Hello Alice"`.
 - `meta` 는 실행 부산물(시간, 외부 상태 코드, 토큰 사용량)이다. 비즈니스 로직이 아닌 관측 정보다.
@@ -333,4 +333,5 @@ NERV Task `CLE-T-VQX844` 에서 [원본 설정 노출 요구](#원본-설정-노
 
 - 구조화 코드로 등록하는 안은 이 문서에서 다루지 않았다. 동작을 바꾸는 일이고 카탈로그 소유 문서가 정한다.
 - AI 어시스턴트 도구 결과의 `error: 'UNKNOWN_NODE_TYPE'` 은 도구 응답 값이라 이 접두와 따로 둔다. 카탈로그가 `CONTAINER_INVALID_CHILD` 에 대해 같은 구분을 적는다.
+
 

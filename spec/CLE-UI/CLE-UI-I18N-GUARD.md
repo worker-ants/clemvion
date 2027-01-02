@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N-GUARD"
 title: "다국어 — 자동 가드"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI-I18N"
 ancestors: ["CLE-VISION", "CLE-UI", "CLE-UI-I18N"]
 area: "CLE-UI"
-content_hash: "5a16944572f395dfeee504076a99502594230f3a0f920d4f55d639312c9e9348"
-read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+content_hash: "c2c3bfff1f3bedcba9f6d815f8721b0740dd064a76c04d18f3068f50df510b92"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "96f0f241c99057435c0f911d2a638c433aa31395fbcb27514dfba07df7e27792"
-etag: "sha256-d375117aeefc0e000db4eb6d5f76ae4b25802c7aaedcea5da919cda6dc0c3216"
+mirror_sha256: "6bd6e4508cd3637adac26e2876ae3213529d41933edb4d5273f2ddadce81de54"
+etag: "sha256-8549346c6f43112736e69d84f3b7c3f94e04f47db8510fb441d54b5e12d2044a"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-d375117aeefc0e000db4eb6d5f76ae4b25802c7aaedcea5da919cda6dc0c3216"
 | 6(섹션 라벨) | `locale.test.ts` 의 `SECTION_LABELS_BY_LOCALE coverage` | 빌드 실패 |
 | 6(영어 형제 파일은 본문만) | `registry.test.ts` 의 영어 형제 파일 프론트매터 검사 | 빌드 실패 |
 | 7(용어와 문체) | 없음 | 사람 검수 |
-| 8(내부 기준 문서 노출) | `no-internal-refs.test.ts` 의 본문 패턴 가드 | 결정적인 패턴만 빌드 실패. 로드맵 문구는 자동 검출이 어려워 `user-guide-writer` 에이전트와 사람 검수가 맡는다. 나머지는 `documentation-reviewer`(사후)나 사람 검수 |
+| 8(내부 기준 문서 노출) | `no-internal-refs.test.ts` 의 본문 패턴 가드 | 결정적인 패턴만 빌드 실패. 로드맵 문구는 자동 검출이 어려워 `user-guide-writer` 에이전트와 사람 검수가 맡는다. 나머지는 `documentation-reviewer`(사후)나 사람 검수. OpenAPI 공개 문장의 같은 금지는 [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 규칙 17 이 정한다 |
 | 동반 갱신 2(노드 가이드) | `nodes-coverage.test.ts`. 백엔드 노드 디렉터리 집합과 `02-nodes/<cat>.mdx` 본문의 노드 항목 차집합을 본다 | 빌드 실패 |
 | 동반 갱신 3(가이드 낡음) | 통합 · 트리거 가이드의 GUI 흐름 절에 앵커가 있는가: `integrations-coverage.test.ts`, `triggers-coverage.test.ts`. 가이드에 둔 앵커의 심볼이 코드에 있는가: `impl-anchor-existence.test.ts`([사용자 가이드 근거 규약](../CLE-ENG/CLE-ENG-GUIDEEVIDENCE.md)). 개념 설명 절과 그 밖의 페이지: 없음 | 앵커 의무와 심볼 실재는 빌드 실패, 나머지는 사람 검수 |
 
@@ -66,3 +66,4 @@ etag: "sha256-d375117aeefc0e000db4eb6d5f76ae4b25802c7aaedcea5da919cda6dc0c3216"
 ### 영어 형제 파일 누락을 위반으로 보지 않는 이유
 
 가이드 로케일 규약이 한국어 본문과 안내 배너 폴백을 정상 동작으로 정한다. 영어 번역은 점진적으로 늘어나는 자산이다. 형제 파일이 없다고 빌드를 실패시키면 한국어 작성까지 막혀 작성 동력이 떨어진다. 영어 비율은 경고만 하는 단방향 래칫으로 따로 둘 수 있다.
+

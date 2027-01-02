@@ -2,19 +2,19 @@
 id: "CLE-RESEARCH-COMPETITORS-ASSESS"
 title: "경쟁 분석: n8n · Flowise — 강점과 약점"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-RESEARCH-COMPETITORS"
 ancestors: ["CLE-VISION", "CLE-RESEARCH", "CLE-RESEARCH-COMPETITORS"]
 area: "CLE-RESEARCH"
-content_hash: "5627def4af9e47d9ac7201a8cb4b104ead74f4900cf5620c788191dd1817da8f"
-read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+content_hash: "42018dabbf52c3a683c904c09985de94ac6583781fe4e6b6557209fd2f948368"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "2faeb4d2d9d374ff760e1a0e024d773f04b25c8661bef54688fcdfa18fec8ea4"
-etag: "sha256-3418eb0401ce4ff407ee94b959537094e95f0edbeb0fe4ad0f9d02b0aced1905"
+mirror_sha256: "6824b9aba55e93f85c1ef6f03934d33138bde753443015c9881b7b00782bc614"
+etag: "sha256-b3d1954676a4ad6b89ee7f18a60127008fa2bbae89c7897340b8def1f72cc3f2"
 ---
 ## 개요
 
@@ -55,7 +55,7 @@ v1 이 놓친 강점이다. n8n · Dify 커뮤니티 에디션보다 앞선다.
 - **인증 깊이**: WebAuthn(Passkey · FIDO2)과 TOTP 2단계 인증을 갖췄다. 같은 로그인 세션의 리프레시 토큰을 한 묶음으로 두고 토큰을 회전한다. 재사용을 감지하면 그 로그인 세션을 끊는다. 규칙은 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) 과 [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) 에 있다. **현재**: 동시 로그인 세션 수 제한은 구현되지 않았다([세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md#미결-사항), 후속 NERV Task `CLE-T-VBQV4H`).
 - **코드로 강제하는 RBAC**: 소유자 · 관리자 · 편집자 · 뷰어 4단계다. `@Roles` 와 `@WorkspaceId` 가드를 15개 모듈에 적용했고 reveal 권한은 관리자 이상으로 분리했다. 규칙은 [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) 에 있다.
 - **감사 로그와 운영 가시성**: 감사 로그 8 카테고리(2026-06-03 기준), 로그인 이력(180일), 시스템 상태 API, 알림 규칙, OTel 트레이스를 갖췄다. 규칙은 [감사 로그](../CLE-OBS/CLE-OBS-AUDIT.md), [시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md), [알림](../CLE-OBS/CLE-OBS-NOTIFY.md), [로깅과 헬스 체크](../CLE-OBS/CLE-OBS-LOGGING.md) 에 있다. **현재**: 감사 로그 보관 정리는 구현되지 않았다([감사 로그](../CLE-OBS/CLE-OBS-AUDIT.md)).
-- **DB 마이그레이션 규율**: Flyway 마이그레이션 70개, CI 버전 충돌 가드, NOT VALID/VALIDATE 2단계 적용. n8n 대비 강점이다. 규칙은 [DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md) 에 있다.
+- **DB 마이그레이션 규율**: Flyway 마이그레이션 70개, CI 버전 충돌 가드, NOT VALID/VALIDATE 2단계 적용. n8n 대비 강점이다. 번호 규칙과 충돌 가드는 [DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md) 에, `NOT VALID` 작성 규칙은 `codebase/backend/migrations/README.md` §1 에 있다.
 - **시크릿**: AES-256-GCM(IV + authTag, AAD) 시크릿 저장소와 `secret://` URI 를 쓴다. 규칙은 [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 에 있다.
 - **버전 기록**: 저장할 때마다 불변 jsonb 스냅샷을 남기고 diff 와 복원을 지원한다. 규칙은 [버전 기록](../CLE-WF/CLE-WF-VERSION.md) 에 있다.
 - **라이선스**: `LICENSE`(AGPL v3)와 `LICENSE-COMMERCIAL.md` 의 듀얼 라이선스로 오픈코어 전략을 이미 택했다. n8n SUL · Dify 와 같은 구도다.
@@ -95,3 +95,4 @@ v1 이 놓친 강점이다. n8n · Dify 커뮤니티 에디션보다 앞선다.
 결정일: 2026-10-10
 
 원문은 「인증 깊이」 강점에 동시 세션 수 제한을 함께 적었다. 2026-10-10 에 코드를 확인하니 한 사용자의 로그인 세션 수를 세거나 한도를 넘는 로그인 세션을 끊는 코드가 없었다. 그래서 강점 문장에서 이 기능을 빼고 **현재** 표시로 미구현 상태를 적었다. 이 판단은 [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md#미결-사항) 의 미결 사항과 [비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md) 의 구현 상태에 맞췄다. 구현은 후속 NERV Task `CLE-T-VBQV4H` 로 추적한다.
+
