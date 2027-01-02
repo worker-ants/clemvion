@@ -2,7 +2,7 @@
 
 import {
   selectAwaitingLastTurnRetry,
-  isFinishedNodeStatus,
+  isFinishedResult,
   selectStoreExecutionCancelled,
   useExecutionStore,
   type NodeExecutionStatus,
@@ -127,11 +127,7 @@ export function applyExecutionSnapshot(
         startedAt: ne.startedAt,
       };
     });
-    applyNodeRows(
-      readBeforeCancel
-        ? rows.filter((row) => isFinishedNodeStatus(row.status))
-        : rows,
-    );
+    applyNodeRows(readBeforeCancel ? rows.filter(isFinishedResult) : rows);
   }
 
   if (readBeforeCancel) return;
@@ -545,7 +541,10 @@ function appliedConversationFor(
   const appliedRow = nodeResults.find(
     (result) => result.nodeExecutionId === coverage.nodeExecutionId,
   );
-  return { ...newRow, leftByCondition: endedByCondition(appliedRow?.outputData) };
+  return {
+    ...newRow,
+    leftByCondition: endedByCondition(appliedRow?.outputData),
+  };
 }
 
 /** AI 에이전트가 조건 포트로 나간 출력인지. 다음 노드로 고객 메시지를 넘겼을 수 있다(CLE-NODE-SOP-CARRY). */
@@ -689,7 +688,8 @@ export function buildConvConfigFromStructured(
   const merged: Record<string, unknown> = { ...handlerConfig };
   if (result) {
     if (typeof result.message === "string") merged.message = result.message;
-    if (typeof result.turnCount === "number") merged.turnCount = result.turnCount;
+    if (typeof result.turnCount === "number")
+      merged.turnCount = result.turnCount;
     if (typeof result.maxTurns === "number") merged.maxTurns = result.maxTurns;
     if (Array.isArray(result.messages)) merged.messages = result.messages;
   }
@@ -697,7 +697,9 @@ export function buildConvConfigFromStructured(
   if (pendingFormToolCall) merged.pendingFormToolCall = pendingFormToolCall;
   // SOP 에이전트 노드는 대기 저장 출력의 최상위 `conversationConfig` 에 확인 카드 · 선택지를 싣는다
   // (CLE-NODE-SOP-CARD 「확인 카드」). 대기 이벤트의 `nodeOutput.conversationConfig` 와 같은 키로 옮긴다.
-  const persistedConv = raw.conversationConfig as Record<string, unknown> | undefined;
+  const persistedConv = raw.conversationConfig as
+    | Record<string, unknown>
+    | undefined;
   if (persistedConv && typeof persistedConv === "object") {
     if ("pendingConfirmations" in persistedConv) {
       merged.pendingConfirmations = persistedConv.pendingConfirmations;

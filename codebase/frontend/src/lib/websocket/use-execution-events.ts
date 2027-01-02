@@ -156,10 +156,14 @@ function showConversationError(payload: {
     code: error.code,
     message: error.message,
     retryable: retryable === true,
-    retryAfterSec: typeof retryAfterSec === "number" ? retryAfterSec : undefined,
+    retryAfterSec:
+      typeof retryAfterSec === "number" ? retryAfterSec : undefined,
     nodeId: payload.nodeId,
     nodeLabel: payload.nodeLabel ?? payload.nodeId,
-    nodeExecutionId: lastTurnRetryKey(payload.nodeType, payload.nodeExecutionId),
+    nodeExecutionId: lastTurnRetryKey(
+      payload.nodeType,
+      payload.nodeExecutionId,
+    ),
     rowId: payload.nodeExecutionId,
     timestamp: payload.finishedAt ?? payload.timestamp,
   });
@@ -169,7 +173,9 @@ function showConversationError(payload: {
     store.addConversationMessage(errorItem);
     return;
   }
-  const messages = timelineMessages(readStoredOutput(payload.output).messages ?? []);
+  const messages = timelineMessages(
+    readStoredOutput(payload.output).messages ?? [],
+  );
   if (messages.length === 0) return;
   // 저장된 출력에서 만든 에러 줄에는 재시도 키가 없다. 위에서 만든 것을 쓴다.
   const own = parseHistoryMessages(payload.output).filter(
@@ -317,7 +323,10 @@ export function useExecutionEvents({
         typeof payload.error === "string"
           ? payload.error
           : payload.error?.message;
-      failExecution(errorMessage, extractNodeErrorCode(payload.error, undefined));
+      failExecution(
+        errorMessage,
+        extractNodeErrorCode(payload.error, undefined),
+      );
     },
     [failExecution],
   );
@@ -362,7 +371,8 @@ export function useExecutionEvents({
       // nodeOutput may be at top-level (form) or nested inside buttonConfig (buttons)
       const resolvedOutput =
         payload.nodeOutput ??
-        (payload.buttonConfig as Record<string, unknown> | undefined)?.nodeOutput ??
+        (payload.buttonConfig as Record<string, unknown> | undefined)
+          ?.nodeOutput ??
         null;
       addNodeResult({
         // Propagate the DB row id so this update maps to the same timeline
@@ -421,25 +431,27 @@ export function useExecutionEvents({
         // renders it inline. The interactionType differentiator only steers
         // which `execution.submit_*` command the user input box dispatches
         // (resumeFromForm vs resumeFromConversation).
-        const convConfig = nodeOutputObj?.conversationConfig as {
-          message?: string;
-          // RawMessage carries `source` (spec/5-system/6-websocket-protocol.md
-          // §4.4.6). Single source of truth shared with messagesToConversationItems.
-          messages?: RawMessage[];
-          turnCount?: number;
-          maxTurns?: number;
-          /** ai_form_render only — backend 가 동봉. spec §6.1.d.ii. */
-          pendingFormToolCall?: {
-            toolCallId: string;
-            formConfig: Record<string, unknown>;
-          };
-          /**
-           * SOP 에이전트 노드만 싣는다. 확인 카드(`sop_confirmation` 대기)와 선택지. 모양은
-           * `@/lib/conversation/sop-prompts` 가 읽을 때 다시 본다(CLE-NODE-SOP-CARD 「확인 카드」).
-           */
-          pendingConfirmations?: unknown;
-          pendingChoices?: unknown;
-        } | undefined;
+        const convConfig = nodeOutputObj?.conversationConfig as
+          | {
+              message?: string;
+              // RawMessage carries `source` (spec/5-system/6-websocket-protocol.md
+              // §4.4.6). Single source of truth shared with messagesToConversationItems.
+              messages?: RawMessage[];
+              turnCount?: number;
+              maxTurns?: number;
+              /** ai_form_render only — backend 가 동봉. spec §6.1.d.ii. */
+              pendingFormToolCall?: {
+                toolCallId: string;
+                formConfig: Record<string, unknown>;
+              };
+              /**
+               * SOP 에이전트 노드만 싣는다. 확인 카드(`sop_confirmation` 대기)와 선택지. 모양은
+               * `@/lib/conversation/sop-prompts` 가 읽을 때 다시 본다(CLE-NODE-SOP-CARD 「확인 카드」).
+               */
+              pendingConfirmations?: unknown;
+              pendingChoices?: unknown;
+            }
+          | undefined;
         pauseForConversation(payload.waitingNodeId, convConfig ?? null);
         // Override the interactionType the store inferred from pauseFor* —
         // ai_form_render needs `submit_form` dispatch on resume. SOP 확인 카드 대기도
@@ -449,7 +461,9 @@ export function useExecutionEvents({
           interactionType === "ai_form_render" ||
           interactionType === "sop_confirmation"
         ) {
-          useExecutionStore.setState({ waitingInteractionType: interactionType });
+          useExecutionStore.setState({
+            waitingInteractionType: interactionType,
+          });
         }
 
         // spec/conventions/conversation-thread.md §9.3 — conversation Preview
@@ -483,11 +497,15 @@ export function useExecutionEvents({
           nodeResults,
         } = useExecutionStore.getState();
         const coverage = Array.isArray(convConfig?.messages)
-          ? { ...conversationWait, messages: timelineMessages(convConfig.messages) }
+          ? {
+              ...conversationWait,
+              messages: timelineMessages(convConfig.messages),
+            }
           : null;
         const threadTurns = payload.conversationThread?.turns;
         if (threadTurns?.length) {
-          const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;
+          const nextSeq =
+            payload.conversationThread?.nextSeq ?? threadTurns.length;
           if (lastAppliedThreadSeqRef.current !== nextSeq) {
             const turnDebug = asRecord(nodeOutputObj?.meta)?.turnDebug;
             const items = itemsOfWaitingThread({
@@ -515,7 +533,8 @@ export function useExecutionEvents({
           if (conversationMessages.length === 0) {
             // 첫 AI 대기의 Turn 1 디버그. 백엔드는 `nodeOutput.meta.turnDebug`(배열)와 이름이 겹치지 않게
             // `initialTurnDebug` 로 싣는다(NERV Task CLE-T-3SMSHG).
-            const turnDebug = (payload as Record<string, unknown>).initialTurnDebug as
+            const turnDebug = (payload as Record<string, unknown>)
+              .initialTurnDebug as
               | {
                   llmCalls?: {
                     llmCalls?: Array<{
@@ -549,17 +568,17 @@ export function useExecutionEvents({
           }
         }
       } else if (interactionType === "buttons") {
-        const btnConfig =
-          payload.buttonConfig ??
-          nodeOutputObj?.buttonConfig;
+        const btnConfig = payload.buttonConfig ?? nodeOutputObj?.buttonConfig;
         pauseForButtons(payload.waitingNodeId, btnConfig ?? null);
       } else {
         // Form interaction (default for backward compat).
         // New shape: `{ config: formDeclaration, output: null, status: 'waiting_for_input' }`
         // Legacy:    `{ type: 'form', formConfig: {...}, status: 'waiting_for_input' }`
-        const output = nodeOutputObj as
-          | { formConfig?: unknown; config?: unknown; output?: unknown }
-          | null;
+        const output = nodeOutputObj as {
+          formConfig?: unknown;
+          config?: unknown;
+          output?: unknown;
+        } | null;
         const isStructured =
           output != null &&
           typeof output === "object" &&
@@ -641,10 +660,7 @@ export function useExecutionEvents({
       // a messages snapshot. A payload without one is an invariant
       // violation; drop it (with a dev-only warning) so we don't fall back
       // to a stale shape that hides the real bug.
-      if (
-        !Array.isArray(payload.messages) ||
-        payload.messages.length === 0
-      ) {
+      if (!Array.isArray(payload.messages) || payload.messages.length === 0) {
         if (process.env.NODE_ENV !== "production") {
           // Log only non-sensitive identifiers — payload.llmCalls would
           // otherwise dump raw LLM request/response bodies into the console.
@@ -685,10 +701,7 @@ export function useExecutionEvents({
       const shownRowId =
         conversationCoverage?.nodeExecutionId ??
         conversationWait?.nodeExecutionId;
-      if (
-        row?.nodeExecutionId &&
-        payload.nodeExecutionId !== shownRowId
-      ) {
+      if (row?.nodeExecutionId && payload.nodeExecutionId !== shownRowId) {
         selectResultNode(row.nodeExecutionId);
       }
       setConversationMessages(items, {
@@ -807,8 +820,9 @@ export function useExecutionEvents({
         // 항상 진행되어야 한다. 그렇지 않으면 후속 iter row 의 startedAt 이
         // 누락되어 selectSortedNodeResults 가 timeline 끝으로 sink 시킨다 — Loop
         // 결과의 timeline 순서가 깨지는 회귀 (iter 1 → done → iter 2 → iter 3).
-        const existing =
-          useExecutionStore.getState().nodeStatuses.get(payload.nodeId);
+        const existing = useExecutionStore
+          .getState()
+          .nodeStatuses.get(payload.nodeId);
         if (shouldUpdateStatus(existing?.status, "running")) {
           updateNodeStatus(payload.nodeId, { status: "running" });
         }
@@ -1127,13 +1141,15 @@ export function useExecutionEvents({
       }
     };
 
-    // 싱글턴 소켓이라 앞서 보던 실행의 취소가 늦게 올 수 있다. 취소는 되돌릴 수 없는 종결이라 다른 실행의
-    // 이벤트를 받으면 지금 실행이 입력 대기를 더 받지 못한다(CLE-T-DCD3PH).
-    const handleExecutionCancelled = (data: unknown) => {
-      const cancelledId = asRecord(data)?.executionId;
-      if (cancelledId !== undefined && cancelledId !== executionId) return;
-      cancelExecution();
-    };
+    // 싱글턴 소켓이라 앞서 보던 실행의 종결 · 재개가 늦게 올 수 있다. 그대로 반영하면 지금 실행이 끝났거나
+    // 취소된 것으로 보인다(CLE-T-DCD3PH). `execution.started` 는 새 실행을 여는 이벤트라 거르지 않는다.
+    const forThisRun =
+      (handler: (data: unknown) => void) =>
+      (data: unknown): void => {
+        const eventRunId = asRecord(data)?.executionId;
+        if (eventRunId !== undefined && eventRunId !== executionId) return;
+        handler(data);
+      };
 
     // 이 실행의 이벤트 이름 → 상태 핸들러 표. 한 표로 (1) 상태 핸들러를 달고 (2) 같은
     // 이벤트에 실시간 수신 표시 핸들러를 달고 (3) cleanup 에서 함께 뗀다. 이벤트를 더할
@@ -1142,10 +1158,10 @@ export function useExecutionEvents({
       readonly [string, (...args: unknown[]) => void]
     > = [
       ["execution.started", handleExecutionStarted],
-      ["execution.resumed", handleExecutionResumed],
-      ["execution.completed", handleExecutionCompleted],
-      ["execution.failed", handleExecutionFailed],
-      ["execution.cancelled", handleExecutionCancelled],
+      ["execution.resumed", forThisRun(handleExecutionResumed)],
+      ["execution.completed", forThisRun(handleExecutionCompleted)],
+      ["execution.failed", forThisRun(handleExecutionFailed)],
+      ["execution.cancelled", forThisRun(cancelExecution)],
       ["execution.waiting_for_input", handleWaitingForInput],
       ["execution.user_message", handleUserMessage],
       ["execution.ai_message", handleAiMessage],

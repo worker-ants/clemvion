@@ -109,7 +109,10 @@ function ack(payload: unknown, index = 0): void {
   act(() => handler(payload));
 }
 
-function restError(status: number, error?: Record<string, unknown>): AxiosError {
+function restError(
+  status: number,
+  error?: Record<string, unknown>,
+): AxiosError {
   const headers = { headers: new AxiosHeaders() };
   return new AxiosError("Request failed", "ERR_BAD_REQUEST", headers, {}, {
     status,
@@ -220,7 +223,11 @@ describe("실패하면 폼과 제출한 값을 바로 되살린다", () => {
     submitForm();
     const { epoch } = state().promptRender;
 
-    ack({ success: false, error: "거절", errorCode: "EXECUTION_INTERNAL_ERROR" });
+    ack({
+      success: false,
+      error: "거절",
+      errorCode: "EXECUTION_INTERNAL_ERROR",
+    });
 
     expectFormRestored(epoch);
     expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(GENERAL);
@@ -283,7 +290,11 @@ describe("400 VALIDATION_ERROR 의 필드별 문구", () => {
 
     await submitOverRest(
       validationError([
-        { field: "email", message: "이메일 형식이 아니에요.", code: "INVALID_FIELD" },
+        {
+          field: "email",
+          message: "이메일 형식이 아니에요.",
+          code: "INVALID_FIELD",
+        },
       ]),
     );
 
@@ -410,7 +421,9 @@ describe("실패를 알기 전에 화면이 바뀌었다", () => {
   it.each(["completed", "failed", "cancelled", "skipped"] as const)(
     "폼 노드의 실행 행이 끝났다(%s)",
     (status) => {
-      expectUntouchedByFailure(() => state().addNodeResult(formRow({ status })));
+      expectUntouchedByFailure(() =>
+        state().addNodeResult(formRow({ status })),
+      );
     },
   );
 
@@ -537,5 +550,14 @@ describe("성공한 제출", () => {
     expect(state().status).toBe("running");
     expect(state().waitingFormConfig).toBeNull();
     expect(onCommandFailed).not.toHaveBeenCalled();
+  });
+
+  it("제출이 실패하기 전에 실행이 취소됐으면 폼을 다시 띄우지 않는다", async () => {
+    waitForForm();
+    await submitOverRest(restError(500), () => state().cancelExecution());
+
+    expect(state().status).toBe("failed");
+    expect(state().waitingNodeId).toBeNull();
+    expect(state().waitingFormConfig).toBeNull();
   });
 });

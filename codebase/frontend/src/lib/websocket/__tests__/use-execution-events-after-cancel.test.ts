@@ -61,8 +61,7 @@ const messages = [
 const sendCancelled = {
   node: () =>
     emitToAll("execution.node.cancelled", { ...AI_ROW, status: "cancelled" }),
-  execution: () =>
-    emitToAll("execution.cancelled", { executionId: "exec-1" }),
+  execution: () => emitToAll("execution.cancelled", { executionId: "exec-1" }),
 };
 
 const sendWaiting = (interactionType: string) =>
@@ -180,27 +179,50 @@ describe("useExecutionEvents — 취소된 실행에 늦게 온 이벤트", () =
     },
   );
 
-  it("취소보다 먼저 읽은 조회 응답에서도 끝난 노드의 행은 반영한다", () => {
-    sendCancelled.execution();
-    applyExecutionSnapshot({
-      id: "exec-1",
-      status: "running",
-      nodeExecutions: [
-        {
-          id: "22222222-2222-4222-8222-222222222222",
-          nodeId: "http-1",
-          node: { type: "http_request", label: "조회" },
-          status: "completed",
-          startedAt: AI_ROW.startedAt,
-          outputData: { output: { ok: true } },
-        },
-      ],
-    } as unknown as ExecutionData);
+  it.each([
+    ["completed", "completed"],
+    ["failed", "failed"],
+    ["skipped", "skipped"],
+    ["cancelled", "cancelled"],
+    ["pending", undefined],
+    ["running", undefined],
+    ["waiting_for_input", undefined],
+  ])(
+    "취소보다 먼저 읽은 조회 응답에서 %s 행은 끝난 노드일 때만 반영한다",
+    (rowStatus, applied) => {
+      sendCancelled.execution();
+      applyExecutionSnapshot({
+        id: "exec-1",
+        status: "running",
+        nodeExecutions: [
+          {
+            id: "22222222-2222-4222-8222-222222222222",
+            nodeId: "http-1",
+            node: { type: "http_request", label: "조회" },
+            status: rowStatus,
+            startedAt: AI_ROW.startedAt,
+            outputData: { output: { ok: true } },
+          },
+        ],
+      } as unknown as ExecutionData);
 
-    const state = useExecutionStore.getState();
-    expect(state.status).toBe("failed");
-    expect(state.nodeStatuses.get("http-1")?.status).toBe("completed");
-  });
+      const state = useExecutionStore.getState();
+      expect(state.status).toBe("failed");
+      expect(state.nodeStatuses.get("http-1")?.status).toBe(applied);
+    },
+  );
+
+  it.each(["execution.completed", "execution.failed", "execution.resumed"])(
+    "다른 실행의 %s 는 지금 실행의 상태를 바꾸지 않는다",
+    (eventName) => {
+      sendWaiting("ai_conversation");
+      emitToAll(eventName, { executionId: "exec-0" });
+      expect(useExecutionStore.getState().status).toBe("waiting_for_input");
+
+      emitToAll(eventName, { executionId: "exec-1" });
+      expect(useExecutionStore.getState().status).not.toBe("waiting_for_input");
+    },
+  );
 
   it("다른 실행의 취소 이벤트는 지금 실행을 취소로 만들지 않는다", () => {
     emitToAll("execution.cancelled", { executionId: "exec-0" });
