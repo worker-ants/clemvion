@@ -496,3 +496,66 @@ describe("Panel — SOP 확인 카드 · 선택지 (CLE-WEBCHAT-ARCH 「SOP 확�
     expect(screen.queryByRole("group", { name: /확인 요청/ })).toBeNull();
   });
 });
+
+describe("Panel — AI 가 띄운 폼(pendingFormToolCall)", () => {
+  const aiForm = (toolCallId = "t1", type: "ai_conversation" | "ai_form_render" = "ai_conversation") => ({
+    type: type as "ai_conversation",
+    nodeId: "n1",
+    config: { pendingFormToolCall: { toolCallId, formConfig: { fields: [{ name: "email", label: "이메일" }] } } },
+  });
+  const panel = (state: Partial<WidgetState>, actions = BASE_ACTIONS) => (
+    <Panel
+      state={makeState({ phase: "awaiting_user_message", sopWaitGen: 1, ...state })}
+      config={BASE_CONFIG}
+      actions={actions}
+    />
+  );
+
+  it.each(["ai_conversation", "ai_form_render"] as const)("%s 대기에서 폼을 그리고 글 입력도 켜 둔다", (type) => {
+    const submitForm = vi.fn();
+    render(panel({ pending: aiForm("t1", type) }, { ...BASE_ACTIONS, submitForm }));
+    expect(screen.getByLabelText("메시지 입력")).not.toBeDisabled();
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    expect(submitForm).toHaveBeenCalledWith({ email: "a@b.c" });
+  });
+
+  it("필드 오류를 그 칸에 보인다", () => {
+    render(panel({ pending: aiForm(), fieldErrors: { email: "형식이 맞지 않아요" } }));
+    expect(screen.getByLabelText("이메일")).toHaveAccessibleDescription("형식이 맞지 않아요");
+  });
+
+  it("보낸 폼은 끄고 입력한 값을 남긴다. 실패하면 그대로 다시 켠다", () => {
+    const { rerender } = render(panel({ pending: aiForm() }));
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    rerender(panel({ pending: aiForm(), phase: "streaming", aiFormSent: "t1" }));
+    expect(screen.getByLabelText("이메일")).toBeDisabled();
+    expect(screen.getByLabelText("메시지 입력")).toBeDisabled();
+    rerender(panel({ pending: aiForm(), commandFailed: true }));
+    expect(screen.getByLabelText("이메일")).not.toBeDisabled();
+    expect(screen.getByLabelText("이메일")).toHaveValue("a@b.c");
+  });
+
+  it("다음 대기의 폼에는 앞 폼에 쓴 값이 남지 않는다", () => {
+    const { rerender } = render(panel({ pending: aiForm("t1") }));
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    rerender(panel({ pending: aiForm("t2"), sopWaitGen: 2 }));
+    expect(screen.getByLabelText("이메일")).toHaveValue("");
+  });
+
+  it("폼이 없는 다음 대기에서는 폼이 사라진다", () => {
+    const { rerender } = render(panel({ pending: aiForm() }));
+    rerender(panel({ pending: { type: "ai_conversation", nodeId: "n1", config: {} }, sopWaitGen: 2 }));
+    expect(screen.queryByLabelText("이메일")).toBeNull();
+  });
+
+  it("글 없이 폼만 띄운 턴에는 빈 말풍선을 그리지 않는다", () => {
+    const form = { type: "form", toolCallId: "t1", payload: { fields: [{ name: "email" }] } };
+    const messages = [
+      { role: "assistant" as const, text: "", source: "ai_assistant" as const, presentations: [form] },
+      { role: "assistant" as const, text: "적어 주세요", source: "ai_assistant" as const, presentations: [form] },
+    ];
+    render(panel({ pending: aiForm(), messages }));
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["적어 주세요"]);
+  });
+});

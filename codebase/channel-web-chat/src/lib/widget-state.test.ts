@@ -969,3 +969,72 @@ describe("widgetReducer — 지난 이벤트", () => {
     expect(widgetReducer({ ...current, open: true }, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 30 }).unread).toBe(0);
   });
 });
+
+describe("widgetReducer — AI 가 띄운 폼 제출(AI_FORM_SENT)", () => {
+  const waiting = (toolCallId: string): WidgetAction => ({
+    type: "WAITING",
+    interaction: {
+      type: "ai_conversation",
+      nodeId: "n1",
+      config: { pendingFormToolCall: { toolCallId, formConfig: { fields: [] } } },
+    },
+  });
+  const run = (...actions: WidgetAction[]) => actions.reduce(widgetReducer, initialState);
+  const failed = (formKey: string): WidgetAction => ({
+    type: "COMMAND_FAILED",
+    command: "submit_form",
+    origin: { formKey },
+  });
+
+  it("보내면 응답을 기다리는 상태가 되고 폼은 남는다", () => {
+    const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" });
+    expect(s.phase).toBe("streaming");
+    expect(s.aiFormSent).toBe("t1");
+    expect(s.pending?.nodeId).toBe("n1");
+  });
+
+  it("입력을 기다리지 않을 때 온 것은 무시한다", () => {
+    const streaming = { ...initialState, phase: "streaming" as const };
+    expect(widgetReducer(streaming, { type: "AI_FORM_SENT", formKey: "t1" })).toBe(streaming);
+  });
+
+  it("실패하면 같은 폼으로 돌아가고 필드 문구를 둔다", () => {
+    const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, {
+      ...failed("t1"),
+      fieldErrors: { email: "x" },
+    } as WidgetAction);
+    expect(s.phase).toBe("awaiting_user_message");
+    expect(s.aiFormSent).toBeUndefined();
+    expect(s.fieldErrors).toEqual({ email: "x" });
+    expect(s.pending?.nodeId).toBe("n1");
+  });
+
+  it("다음 폼을 보낸 뒤 앞 폼의 실패가 늦게 와도 아무것도 바꾸지 않는다", () => {
+    const before = run(
+      waiting("t1"),
+      { type: "AI_FORM_SENT", formKey: "t1" },
+      waiting("t2"),
+      { type: "AI_FORM_SENT", formKey: "t2" },
+    );
+    expect(widgetReducer(before, failed("t1"))).toBe(before);
+  });
+
+  it.each<[string, WidgetAction]>([
+    ["AI 답", { type: "AI_MESSAGE", text: "확인했어요" }],
+    ["노드 종료(resumed)", { type: "INPUT_TAKEN" }],
+  ])("%s 이 오면 보낸 폼을 지운다", (_label, action) => {
+    const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action);
+    expect(s.pending).toBeNull();
+    expect(s.aiFormSent).toBeUndefined();
+    expect(s.phase).toBe("streaming");
+  });
+
+  it.each<[string, WidgetAction]>([
+    ["새 대기", waiting("t2")],
+    ["종료", { type: "ENDED" }],
+    ["에러", { type: "ERROR", message: "x" }],
+    ["새 대화", { type: "NEW_CHAT" }],
+  ])("%s 는 보낸 기록을 지운다", (_label, action) => {
+    expect(run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action).aiFormSent).toBeUndefined();
+  });
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
+import { pendingAiFormOf } from "@/lib/ai-form";
 import { classifyCommandError, validationFieldErrors, type EiaClient } from "@/lib/eia-client";
 import type { InteractCommand } from "@/lib/eia-types";
 import {
@@ -124,7 +125,7 @@ export function useSessionCommands({
    *
    * `origin` 은 이 명령을 보낸 화면 요소다. 메시지면 낙관적 말풍선의 `localId`, SOP 카드 응답이면 그 카드의
    * `cardKey` 를 싣는다. 실패하면 그대로 `COMMAND_FAILED` 에 실려 리듀서가 그 요소만 되돌린다. 버튼 · Form 은
-   * 되돌릴 요소가 없어 넘기지 않는다.
+   * 되돌릴 요소가 없어 넘기지 않는다. AI 가 띄운 폼이면 `formKey` 를 싣는다.
    */
   const sendCommand = useCallback(
     async (command: InteractCommand, origin?: CommandOrigin) => {
@@ -190,11 +191,22 @@ export function useSessionCommands({
     [sendCommand, pendingNodeId],
   );
 
+  const aiFormKey = pendingAiFormOf(pending)?.key;
+  /**
+   * 폼 제출. Form 노드의 폼과 AI 가 띄운 폼이 함께 쓴다. AI 폼은 제출하면 응답을 기다리는 상태로 바꾼다
+   * (`AI_FORM_SENT`). 서버가 접수 이벤트를 내지 않아 그대로 두면 같은 폼을 두 번 낼 수 있다. 카드 응답과 같은
+   * 이유로 세션 · 클라이언트가 있을 때만 바꾼다.
+   */
   const submitForm = useCallback(
     (data: Record<string, unknown>) => {
-      void sendCommand({ command: "submit_form", nodeId: pendingNodeId, data });
+      if (!sessionRef.current || !clientRef.current) return;
+      if (aiFormKey !== undefined) dispatch({ type: "AI_FORM_SENT", formKey: aiFormKey });
+      void sendCommand(
+        { command: "submit_form", nodeId: pendingNodeId, data },
+        aiFormKey === undefined ? undefined : { formKey: aiFormKey },
+      );
     },
-    [sendCommand, pendingNodeId],
+    [clientRef, sessionRef, dispatch, sendCommand, pendingNodeId, aiFormKey],
   );
 
   /**

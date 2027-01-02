@@ -38,7 +38,7 @@ export interface HookStartResponse {
   interaction?: InteractionGrant;
 }
 
-/** EIA 외부 interactionType — 3값(form/buttons/ai_conversation). render_form 은 ai_conversation 통합. */
+/** EIA 외부 interactionType — 3값(form/buttons/ai_conversation). AI 가 띄운 폼(render_form)과 SOP 확인 카드는 ai_conversation 으로 온다. */
 export type ExternalInteractionType = "form" | "buttons" | "ai_conversation";
 
 /**
@@ -112,7 +112,7 @@ export interface WaitingForInputEvent {
   waitingNodeType?: string;
   interactionType?: ExternalInteractionType;
   conversationThread?: ConversationThread;
-  /** AI(ai_conversation/ai_form_render): `conversationConfig` 동봉. form: form 선언. */
+  /** AI(ai_conversation): `conversationConfig` 동봉. AI 가 띄운 폼은 그 안의 `pendingFormToolCall` 이다. form: form 선언. */
   nodeOutput?: {
     interactionType?: ExternalInteractionType;
     config?: Record<string, unknown>;

@@ -841,3 +841,50 @@ describe("useWidget — SOP 확인 카드 응답(submit_form)", () => {
     expect(endedReasons).toEqual([]);
   });
 });
+
+describe("useWidget — AI 가 띄운 폼 제출(submit_form)", () => {
+  const AI_FORM_SURFACE = {
+    interactionType: "ai_conversation",
+    waitingNodeId: "n-ai",
+    nodeOutput: {
+      conversationConfig: {
+        pendingFormToolCall: { toolCallId: "t1", formConfig: { fields: [{ name: "email", label: "이메일" }] } },
+      },
+    },
+    conversationThread: { turns: [] },
+  };
+
+  it("대기 노드로 값을 보내고 응답을 기다린다", async () => {
+    const { server, getEs, result } = await startAt(AI_FORM_SURFACE);
+    act(() => result.current.actions.submitForm({ email: "a@b.c" }));
+    await waitFor(() => expect(server.commands).toHaveLength(1));
+    expect(server.commands[0].body).toEqual({ command: "submit_form", nodeId: "n-ai", data: { email: "a@b.c" } });
+    expect(result.current.state.phase).toBe("streaming");
+
+    act(() => getEs()?.emit("execution.waiting_for_input", TEXT_SURFACE));
+    expect(result.current.state.phase).toBe("awaiting_user_message");
+    expect(result.current.state.pending?.config?.pendingFormToolCall).toBeUndefined();
+  });
+
+  it("400 VALIDATION_ERROR 면 폼으로 돌아가 필드 문구를 보인다", async () => {
+    const { server, result } = await startAt(AI_FORM_SURFACE);
+    server.interactReply = {
+      status: 400,
+      body: {
+        error: { code: "VALIDATION_ERROR", message: "검증 실패", details: [{ field: "email", message: "형식 오류" }] },
+      },
+    };
+    act(() => result.current.actions.submitForm({ email: "x" }));
+    await waitFor(() => expect(result.current.state.fieldErrors).toEqual({ email: "형식 오류" }));
+    expect(result.current.state.phase).toBe("awaiting_user_message");
+    expect(result.current.state.pending?.nodeId).toBe("n-ai");
+  });
+
+  it("폼 대신 글을 보내도 된다", async () => {
+    const { server, result } = await startAt(AI_FORM_SURFACE);
+    act(() => result.current.actions.submitMessage("폼 말고 말로 할게요"));
+    await waitFor(() => expect(server.commands).toHaveLength(1));
+    expect(server.commands[0].body).toMatchObject({ command: "submit_message", nodeId: "n-ai" });
+    expect(result.current.state.pending).toBeNull();
+  });
+});

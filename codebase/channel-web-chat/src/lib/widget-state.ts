@@ -112,6 +112,11 @@ export interface WidgetState {
    */
   sopWaitGen?: number;
   /**
+   * 응답을 기다리는 AI 폼의 키(`pendingAiFormOf`). 폼은 응답이 올 때까지 끈 채로 남긴다. 서버는 폼 제출에 접수
+   * 이벤트를 내지 않는다. 제출이 실패하면 같은 폼을 다시 켜서 입력한 값을 잃지 않게 한다.
+   */
+  aiFormSent?: string;
+  /**
    * 지금까지 받은 대화 스레드의 마지막 위치(`threadPosition`). 새로고침 뒤 재전송된 지난 입력 대기를 가려낸다
    * (`isPastWaiting`).
    */
@@ -157,6 +162,8 @@ export interface CommandOrigin {
   localId?: string;
   /** 응답한 SOP 확인 카드의 키(`sopCardKey`). 그 카드의 버튼만 다시 켠다. */
   cardKey?: string;
+  /** 제출한 AI 폼의 키(`pendingAiFormOf`). 응답을 기다리던 그 폼만 다시 켠다. */
+  formKey?: string;
 }
 
 export type WidgetAction =
@@ -201,6 +208,8 @@ export type WidgetAction =
       /** 실패한 명령을 보낸 화면 요소. 없으면 되돌릴 요소 없이 안내만 보인다. */
       origin?: CommandOrigin;
     }
+  /** AI 가 띄운 폼을 제출했다. */
+  | { type: "AI_FORM_SENT"; formKey: string }
   | { type: "ENDED"; reason?: string }
   | { type: "ERROR"; message: string; unavailable?: boolean }
   | { type: "BLOCKED"; reason?: BlockedReason }
@@ -294,6 +303,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         ...state,
         ...(action.keepCommandFeedback ? { unconfirmedSend: undefined } : CLEARED_COMMAND_FEEDBACK),
         ...sopCardsOnNewWaiting(state),
+        aiFormSent: undefined,
         phase: "awaiting_user_message",
         pending: action.interaction,
         messages: action.threadMessages
@@ -304,8 +314,8 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
     case "INPUT_TAKEN":
       // 이미 받은 스레드보다 앞선 시각이면 지난 대기가 끝난 것이다. 지금 대기는 그대로 둔다.
       if (isBeforeThread(state.messages, action.at)) return state;
-      if (state.phase === "awaiting_user_message") {
-        return { ...sendTaken(state, action.text), phase: "streaming", pending: null };
+      if (state.phase === "awaiting_user_message" || state.aiFormSent !== undefined) {
+        return { ...sendTaken(state, action.text), ...aiFormAnswered(state), phase: "streaming", pending: null };
       }
       return sendTaken(state, action.text);
     case "DISPLAY_MESSAGE":
@@ -316,6 +326,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         ...state,
         // 응답이 왔으면 서버가 앞선 메시지를 처리했다 — 나중에 그 명령이 실패로 끝나도 되돌리지 않는다.
         ...sendAnswered(state),
+        ...aiFormAnswered(state),
         messages: [...state.messages, assistantMsg(action.text, action.presentations, action)],
         // 패널 닫힌 채 도착한 in-flight 메시지 → unread(N4).
         unread: state.open ? state.unread : state.unread + 1,
@@ -346,6 +357,9 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       if (state.phase === "ended" || state.phase === "blocked") return state;
       if (state.sopCardsSent?.includes(action.cardKey)) return state;
       return { ...state, sopCardsSent: [...(state.sopCardsSent ?? []), action.cardKey] };
+    case "AI_FORM_SENT":
+      if (state.phase !== "awaiting_user_message") return state;
+      return { ...state, phase: "streaming", aiFormSent: action.formKey };
     case "COMMAND_FAILED":
       return applyCommandFailure(state, action);
     case "ENDED":
@@ -428,7 +442,13 @@ const CLEARED_ON_CONVERSATION_END = {
   ...CLEARED_COMMAND_FEEDBACK,
   openSends: undefined,
   sopCardsSent: undefined,
+  aiFormSent: undefined,
 } as const satisfies Partial<WidgetState>;
+
+/** 제출한 AI 폼의 응답이 왔으면 그 폼을 지운다. 기다리는 폼이 없으면 아무것도 바꾸지 않는다. */
+function aiFormAnswered({ aiFormSent }: WidgetState): Partial<Pick<WidgetState, "pending" | "aiFormSent">> {
+  return aiFormSent === undefined ? {} : { pending: null, aiFormSent: undefined };
+}
 
 /**
  * 새 대기 표면에 맞춘 카드 상태. 서버가 같은 카드를 다시 보였으면 다시 누를 수 있게 응답 기록을 지운다.
@@ -515,7 +535,8 @@ function withSend(accepted: readonly string[] = [], { localId }: Pick<OpenSend, 
  *   (REQ-WCWIDGET-054). 접수 이벤트 · 응답 · 대기 표면이 오지 않았고 뒤에 보낸 메시지도 없는 경우다.
  * - 남아 있지 않으면 말풍선을 두고 안내만 보인다.
  *
- * SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은 바꾸지 않는다.
+ * SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. AI 폼 제출이 실패했으면 그 폼을 다시 켠다. 폼의 응답이나
+ * 다음 대기 표면을 이미 받았으면 늦게 온 실패라 아무것도 바꾸지 않는다. 이미 끝났거나 차단된 화면은 바꾸지 않는다.
  */
 function applyCommandFailure(
   state: WidgetState,
@@ -524,8 +545,11 @@ function applyCommandFailure(
   if (state.phase === "ended" || state.phase === "blocked") return state;
   const localId = origin?.localId;
   if (localId !== undefined && state.acceptedSends?.includes(localId)) return state;
+  const formKey = origin?.formKey;
+  if (formKey !== undefined && state.aiFormSent !== formKey) return state;
   const next: WidgetState = {
     ...state,
+    ...(formKey === undefined ? {} : { phase: "awaiting_user_message" as const, aiFormSent: undefined }),
     commandFailed: fieldErrors ? undefined : true,
     fieldErrors,
     restoredSend: undefined,
@@ -579,6 +603,7 @@ function applyDisplayMessage(
     ...state,
     messages,
     ...sendAnswered(state),
+    ...aiFormAnswered(state),
     unread: state.open ? state.unread : state.unread + 1,
   };
 }

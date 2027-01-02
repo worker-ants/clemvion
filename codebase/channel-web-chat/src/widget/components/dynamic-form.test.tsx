@@ -72,3 +72,52 @@ describe("DynamicForm — 필드 오류 (fieldErrors)", () => {
     expect(onSubmit).toHaveBeenCalledWith({ email: "not-an-email", plan: "pro" });
   });
 });
+
+describe("DynamicForm — 필드 종류와 안내문", () => {
+  const AI_CONFIG = {
+    title: "교환 신청",
+    description: "받은 상품의 상태를 알려 주세요.",
+    fields: [
+      { name: "reason", label: "사유", type: "radio", options: [{ value: "size", label: "사이즈" }, { value: 2, label: "불량" }] },
+      { name: "memo", label: "메모", type: "textarea" },
+      { name: "day", label: "수거일", type: "date" },
+      { name: "opened", label: "포장을 뜯었어요", type: "checkbox" },
+    ],
+  };
+
+  it("제목과 설명을 그린다", () => {
+    render(<DynamicForm config={AI_CONFIG} onSubmit={vi.fn()} />);
+    expect(screen.getByText("교환 신청")).toBeInTheDocument();
+    expect(screen.getByText("받은 상품의 상태를 알려 주세요.")).toBeInTheDocument();
+  });
+
+  it("라디오는 고를 항목을 보이고 여러 줄 글 · 날짜 · 체크는 맞는 입력칸으로 그린다", () => {
+    const onSubmit = vi.fn();
+    render(<DynamicForm config={AI_CONFIG} onSubmit={onSubmit} />);
+    expect(within(screen.getByLabelText("사유")).getByRole("option", { name: "불량" })).toBeInTheDocument();
+    expect(screen.getByLabelText("메모").tagName).toBe("TEXTAREA");
+    expect(screen.getByLabelText("수거일")).toHaveAttribute("type", "date");
+
+    fireEvent.change(screen.getByLabelText("사유"), { target: { value: "size" } });
+    fireEvent.change(screen.getByLabelText("메모"), { target: { value: "작아요" } });
+    fireEvent.click(screen.getByLabelText("포장을 뜯었어요"));
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    expect(onSubmit).toHaveBeenCalledWith({ reason: "size", memo: "작아요", opened: true });
+  });
+
+  it("누르지 않은 체크는 false 로 보낸다", () => {
+    const onSubmit = vi.fn();
+    render(<DynamicForm config={AI_CONFIG} onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    expect(onSubmit).toHaveBeenCalledWith({ opened: false });
+  });
+
+  it("disabled 면 입력칸과 제출 버튼을 끄고 제출하지 않는다", () => {
+    const onSubmit = vi.fn();
+    const { container } = render(<DynamicForm config={AI_CONFIG} disabled onSubmit={onSubmit} />);
+    expect(screen.getByLabelText("메모")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "제출" })).toBeDisabled();
+    fireEvent.submit(container.querySelector("form") as HTMLFormElement);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

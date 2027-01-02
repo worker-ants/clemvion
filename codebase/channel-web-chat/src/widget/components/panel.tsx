@@ -6,6 +6,9 @@ import {
   isTextInputSurface,
   type WidgetState,
 } from "@/lib/widget-state";
+import { pendingAiFormOf } from "@/lib/ai-form";
+import { classifyPresentation } from "@/lib/presentation";
+import type { DisplayMessage } from "@/lib/conversation";
 import type { BootMessage } from "../host-bridge";
 import { useTranslation, type WidgetTranslationKey } from "@/lib/i18n";
 import { Composer } from "./composer";
@@ -60,9 +63,18 @@ function buttonsOf(config: Record<string, unknown> | undefined): ButtonDef[] {
   return Array.isArray(raw) ? (raw as ButtonDef[]) : [];
 }
 
+/**
+ * 그릴 것이 있는 메시지인지. AI 가 글 없이 폼만 띄운 턴의 메시지에는 폼 표시물만 있고, 폼은 말풍선이 아니라
+ * 대기 표면에 그리므로 빈 말풍선이 남는다.
+ */
+function hasBubble({ text, presentations }: DisplayMessage): boolean {
+  return text !== "" || !presentations || presentations.some((p) => classifyPresentation(p) !== null);
+}
+
 export function Panel({ state, config, actions }: PanelProps) {
   const t = useTranslation();
-  const { messages, pending, phase, error, unavailable, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen } = state;
+  const { messages, pending, phase, error, unavailable, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen, aiFormSent } = state;
+  const aiForm = pendingAiFormOf(pending);
   const isEnded = phase === "ended";
   const fresh = messages.length === 0;
   const welcomeSuggestions = config.welcome?.suggestions ?? config.launcher?.suggestions ?? [];
@@ -134,14 +146,17 @@ export function Panel({ state, config, actions }: PanelProps) {
         )}
 
         <ul className="wc-messages">
-          {messages.map((m, i) => (
-            <li key={i} className={`wc-bubble-msg wc-${m.role}`} data-source={m.source}>
-              {m.text}
-              {m.presentations && (
-                <PresentationList presentations={m.presentations} onButton={actions.clickButton} />
-              )}
-            </li>
-          ))}
+          {messages.map(
+            (m, i) =>
+              hasBubble(m) && (
+                <li key={i} className={`wc-bubble-msg wc-${m.role}`} data-source={m.source}>
+                  {m.text}
+                  {m.presentations && (
+                    <PresentationList presentations={m.presentations} onButton={actions.clickButton} />
+                  )}
+                </li>
+              ),
+          )}
         </ul>
 
         {/* SOP 확인 카드 · 선택지 — 마지막 응답 아래. 텍스트 입력 표면(ai_conversation)의 conversationConfig 에
@@ -153,6 +168,18 @@ export function Panel({ state, config, actions }: PanelProps) {
             generation={sopWaitGen}
             onRespond={actions.respondToSopCard}
             onChoose={actions.submitMessage}
+          />
+        )}
+
+        {/* AI 가 띄운 폼. 폼 대신 글로 답해도 되므로 입력창을 열어 둔다(CLE-NODE-PRES-COMMON-TOOLS). key 가 폼마다
+            달라 다음 폼에 앞 폼에 쓴 값이 남지 않고, 같은 폼을 다시 받으면 쓰던 값이 남는다. */}
+        {aiForm && (
+          <DynamicForm
+            key={aiForm.key}
+            config={aiForm.config}
+            fieldErrors={fieldErrors}
+            disabled={aiFormSent !== undefined}
+            onSubmit={actions.submitForm}
           />
         )}
 
