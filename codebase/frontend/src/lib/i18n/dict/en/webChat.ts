@@ -175,6 +175,13 @@ export const webChat: Dict["webChat"] = {
       copyError: "Failed to copy",
     },
   },
+  workflowInactive: {
+    badge: "Workflow inactive",
+    title: "New chats can't start",
+    description:
+      'The connected workflow "{{workflow}}" is inactive. Activate it to let visitors start chats again',
+    open: "Open workflow",
+  },
   onboarding: {
     hint: "Set up the appearance and save it, then copy the install script and paste it right before </body> on your site",
   },

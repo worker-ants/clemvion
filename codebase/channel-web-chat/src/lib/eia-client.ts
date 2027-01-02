@@ -200,6 +200,19 @@ export function isIdentityInvalidError(err: unknown): boolean {
   return body?.error?.code === "WEBCHAT_IDENTITY_INVALID";
 }
 
+/** 시작을 받지 않는 상태의 서버 코드. 인스턴스(트리거)가 꺼졌거나 연결 워크플로우가 비활성이다. */
+const START_UNAVAILABLE_CODES: ReadonlySet<unknown> = new Set(["TRIGGER_INACTIVE", "WORKFLOW_INACTIVE"]);
+
+/**
+ * 시작 요청이 「지금은 받지 않는다」로 거부됐는가. `410` 이고 본문 `error.code` 가 `TRIGGER_INACTIVE` 나
+ * `WORKFLOW_INACTIVE` 면 참이다(REQ-WCWIDGET-057). 둘 중 어느 쪽인지는 돌려주지 않는다. 방문자에게 알리지 않기 때문이다.
+ */
+export function isStartUnavailableError(err: unknown): boolean {
+  if (!(err instanceof EiaError) || err.status !== 410) return false;
+  const body = err.detail as { error?: { code?: unknown } } | undefined;
+  return START_UNAVAILABLE_CODES.has(body?.error?.code);
+}
+
 /**
  * 고객 식별 거부 사유(`error.details.reason`, 예: `expired`). 진단 로그에만 쓴다. 없으면 `"unknown"`.
  * 사유는 서버가 정한 짧은 코드라 서명 · 시크릿을 담지 않는다(CLE-WEBCHAT-IDENTITY 「실패 처리」).

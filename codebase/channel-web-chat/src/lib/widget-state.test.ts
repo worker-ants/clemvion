@@ -172,6 +172,24 @@ describe("widgetReducer", () => {
     expect(s.error).toBe("410");
   });
 
+  it("ERROR 의 unavailable 은 상태에 남고, 표시하지 않은 ERROR 는 이전 값을 지운다", () => {
+    const off = widgetReducer(initialState, { type: "ERROR", message: "x", unavailable: true });
+    expect(off.phase).toBe("ended");
+    expect(off.unavailable).toBe(true);
+    expect(widgetReducer(off, { type: "ERROR", message: "x" }).unavailable).toBeUndefined();
+  });
+
+  it.each([
+    ["START", { type: "START" } as const],
+    ["RESTORED", { type: "RESTORED", executionId: "e1" } as const],
+    ["NEW_CHAT", { type: "NEW_CHAT" } as const],
+  ])("%s 는 앞 시작의 에러 안내를 지운다", (_name, action) => {
+    const off = widgetReducer(initialState, { type: "ERROR", message: "x", unavailable: true });
+    const s = widgetReducer(off, action);
+    expect(s.error).toBeUndefined();
+    expect(s.unavailable).toBeUndefined();
+  });
+
   it("ERROR(대기 중 pending 상태) → ended + pending 해제 + error", () => {
     // awaiting_user_message + pending 표면에서 에러가 나도 ended 로 전이하며 pending 을 비운다.
     const s = reduce([

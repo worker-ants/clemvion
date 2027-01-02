@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { identityInvalidReason, isIdentityInvalidError } from "@/lib/eia-client";
+import { identityInvalidReason, isIdentityInvalidError, isStartUnavailableError } from "@/lib/eia-client";
 import type { HookStartResponse, InteractCommand } from "@/lib/eia-types";
 import { saveSession } from "@/lib/session-store";
 import type { BlockedReason, PendingInteraction, WidgetPhase } from "@/lib/widget-state";
@@ -184,7 +184,7 @@ export function useConversation({
         return;
       }
       startedRef.current = false; // 실패 → 재시도(재open/새 대화) 허용.
-      dispatch({ type: "ERROR", message: errMessage(e) });
+      dispatch({ type: "ERROR", message: errMessage(e), unavailable: isStartUnavailableError(e) });
     }
   }, [
     clientRef,

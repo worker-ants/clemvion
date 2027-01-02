@@ -9,18 +9,19 @@ import type {
 // `relations: { workflow: true }` 가 **Workflow 엔티티 전체**를 실어 왔고 `TriggerDto` 는 그것을
 // 선언조차 하지 않았다. §5.5 응답-계약 대조를 목록·수정 경로로 넓히자 드러났다
 // (`review/code/2026/09/05/21_40_37` W1). `ScheduleDto.trigger` 와 같은 처방이다.
-// 소비처는 `triggers/page.tsx` 두 곳뿐 — `t.workflow?.id` · `t.workflow?.name`.
+// 소비처는 `triggers/page.tsx`(`id` · `name`)와 웹채팅 콘솔 `use-web-chat.ts`(`isActive`)다.
 //
 // 자매 참조 타입(`ScheduleTriggerWorkflowRefDto`)과 담는 필드가 다른 것은 의도다(아래 JSDoc)
 // — `review/consistency/2026/09/06/00_48_52` W2.
 //
 // 내부 서사를 `//` 에 두는 이유: `swagger.md §3` · `review-citations.md §3`.
 /**
- * 트리거에 연결된 워크플로우의 **참조** — `id` 와 `name` 을 담는다.
+ * 트리거에 연결된 워크플로우의 **참조**. `id` · `name` · `isActive` 를 담는다.
  *
  * 스케줄 응답의 자매 타입 `ScheduleTriggerWorkflowRefDto` 는 `name` **하나만** 싣는다 —
  * **의도적으로 다르다.** 각 참조는 그 응답의 소비처가 실제로 읽는 필드만 담는다:
- * `triggers/page.tsx` 는 `t.workflow?.id` 로 링크를 걸지만 스케줄 화면은 이름만 표시한다.
+ * `triggers/page.tsx` 는 `t.workflow?.id` 로 링크를 걸고 웹채팅 콘솔은 `t.workflow?.isActive` 로 비활성
+ * 안내를 보이지만 스케줄 화면은 이름만 표시한다.
  * 이름이 접두어 하나만 다르므로 **한쪽을 다른 쪽으로 갈아 끼우지 말 것**.
  */
 export class TriggerWorkflowRefDto {
@@ -31,6 +32,15 @@ export class TriggerWorkflowRefDto {
   /** 워크플로우 이름 */
   @ApiProperty()
   name: string;
+
+  /**
+   * 워크플로우 활성 여부. `false` 면 트리거가 활성이어도 새 실행이 시작되지 않는다.
+   *
+   * 서버는 `workflow` 를 싣는 응답에 늘 함께 싣는다. 나중에 더한 필드라 이 값이 없는 응답을 받은 클라이언트는
+   * 활성 여부를 모르는 것으로 다룬다.
+   */
+  @ApiPropertyOptional()
+  isActive?: boolean;
 }
 
 /** 트리거 응답 DTO */

@@ -62,6 +62,11 @@ export interface WidgetState {
   executionId?: string;
   error?: string;
   /**
+   * 시작이 「지금은 받지 않는다」로 거부됐는가(REQ-WCWIDGET-057). 켜지면 패널이 catalog `error.generic` 대신
+   * `error.unavailable` 을 보인다. `error` 와 함께 `ERROR` 가 세우고 다음 시작 · 복원에서 함께 지운다.
+   */
+  unavailable?: boolean;
+  /**
    * 명령 실패 안내(catalog `error.commandFailed`)를 보일지. 명령이 실패했지만 종료가 확정되지 않았을 때
    * 켠다(REQ-WCWIDGET-053). 다음 명령을 보내거나 새 대기 표면을 받으면 끈다(REQ-WCWIDGET-056).
    */
@@ -197,7 +202,7 @@ export type WidgetAction =
       origin?: CommandOrigin;
     }
   | { type: "ENDED"; reason?: string }
-  | { type: "ERROR"; message: string }
+  | { type: "ERROR"; message: string; unavailable?: boolean }
   | { type: "BLOCKED"; reason?: BlockedReason }
   | { type: "SHOW" }
   | { type: "HIDE" }
@@ -241,6 +246,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         phase: "booting",
         open: true,
         pending: null,
+        ...CLEARED_START_ERROR,
       };
     case "RESTORED":
       // **`ended` 가드를 두지 않는다 — 복원은 서버 상태가 결정한다.**
@@ -260,7 +266,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       //
       // `WAITING` 의 `ended` 가드는 유지된다 — 그건 다른 것을 막는다(world 가 바뀐 뒤 도착한
       // **옛 세계의** stale seed. 각 case 주석 참조).
-      return { ...state, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
+      return { ...state, ...CLEARED_START_ERROR, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
     case "BOOTED":
       // `START`(→`booting`) 직후에만 오므로 `ended` 에서 도달 불가 — `RESTORED` 와 대칭으로 무가드.
       return { ...state, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
@@ -351,6 +357,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         phase: "ended",
         pending: null,
         error: action.message,
+        unavailable: action.unavailable || undefined,
       };
     case "BLOCKED":
       // 임베드 허용 안 된 호스트 · 고객 식별 차단 — 위젯을 띄우지 않는다(렌더 거부 + 시작 차단).
@@ -386,6 +393,12 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       return state;
   }
 }
+
+/** 다음 시작 · 복원에서 지우는 에러 안내. 남기면 되살아난 대화 위에 앞 시작의 실패 문구가 보인다. */
+const CLEARED_START_ERROR = {
+  error: undefined,
+  unavailable: undefined,
+} as const satisfies Partial<WidgetState>;
 
 /** 종료 · 새 대기 표면에서 함께 지우는 명령 실패 표시. `composerDraft` 는 사용자 입력이라 남긴다. */
 const CLEARED_COMMAND_FEEDBACK = {

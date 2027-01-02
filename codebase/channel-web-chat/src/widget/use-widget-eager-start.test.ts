@@ -1352,6 +1352,74 @@ describe("useWidget — eager 시작(§R6)", () => {
     expect(err).not.toMatch(/500|EiaError|fetch|undefined/i);
   });
 
+  /**
+   * 꺼진 인스턴스와 비활성 워크플로우는 같은 안내로 끝난다(REQ-WCWIDGET-057). 어느 쪽인지 · 서버 원문은 화면 상태에도
+   * 콘솔에도 남기지 않는다.
+   */
+  it.each(["TRIGGER_INACTIVE", "WORKFLOW_INACTIVE"])(
+    "시작이 410 %s 로 거부되면 이용 불가로 끝나고, 다시 시작해 성공하면 안내가 사라진다",
+    async (code) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      let posts = 0;
+      const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
+        const u = String(url);
+        if (u.includes("/embed-config")) return Promise.reject(new Error("no embed-config"));
+        if (u.includes("/api/hooks/") && init?.method === "POST") {
+          posts++;
+          if (posts === 1) {
+            return Promise.resolve({
+              ok: false,
+              status: 410,
+              json: async () => ({ error: { code, message: "server-original-text" } }),
+            } as Response);
+          }
+          return Promise.resolve({
+            ok: true,
+            status: 202,
+            json: async () => ({
+              data: {
+                executionId: "e2",
+                status: "pending",
+                interaction: { token: "iext_y", expiresAt: new Date(Date.now() + NINETY_MIN_MS).toISOString(), endpoints: ENDPOINTS },
+              },
+            }),
+          } as Response);
+        }
+        return Promise.reject(new Error(`unexpected fetch ${u}`));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { result } = renderHook(() => useWidget());
+      boot();
+      await waitFor(() => expect(result.current.config).not.toBeNull());
+
+      act(() => result.current.actions.open());
+      await waitFor(() => expect(result.current.state.phase).toBe("ended"));
+      expect(result.current.state.unavailable).toBe(true);
+      expect(posts).toBe(1); // 스스로 다시 시작하지 않는다.
+      const seen = JSON.stringify(result.current.state) + JSON.stringify(warn.mock.calls);
+      expect(seen).not.toContain(code);
+      expect(seen).not.toContain("server-original-text");
+
+      act(() => result.current.actions.newChat());
+      await waitFor(() => expect(result.current.state.executionId).toBe("e2"));
+      expect(result.current.state.unavailable).toBeUndefined();
+      expect(result.current.state.error).toBeUndefined();
+      warn.mockRestore();
+    },
+  );
+
+  it("그 밖의 시작 실패(500)는 이용 불가가 아니라 일반 에러로 끝난다", async () => {
+    installFetch({ webhookStatus: 500 });
+    const { result } = renderHook(() => useWidget());
+    boot();
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    act(() => result.current.actions.open());
+    await waitFor(() => expect(result.current.state.phase).toBe("ended"));
+    expect(result.current.state.error).toBeTruthy();
+    expect(result.current.state.unavailable).toBeUndefined();
+  });
+
   // race fix(§R6) — start 직후 빠른 첫 노드(buttons)의 waiting 이벤트를 SSE 구독 전 놓쳐도
   // getStatus 시드로 현재 표면을 복원한다(미리보기 캐러셀 미표시 회귀 방지).
   it("race fix: getStatus 가 buttons waiting 표면을 주면 SSE 없이도 pending=buttons 로 시드", async () => {

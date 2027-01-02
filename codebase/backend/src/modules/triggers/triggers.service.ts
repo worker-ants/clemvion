@@ -243,15 +243,15 @@ function redactDiagnosticColumns(target: Record<string, unknown>): void {
   }
 }
 
+/** 트리거 응답에 싣는 워크플로우 참조(`TriggerWorkflowRefDto`)의 원본 모양. */
+type WorkflowRef = Pick<Workflow, 'id' | 'name' | 'isActive'>;
+
 /**
- * 조인된 `workflow` 를 **참조 2필드로** 좁힌다 — 엔티티 전체가 선언 없이 실려 나가고
- * 있었다 (`review/code/2026/09/05/21_40_37` W1). 소비처는 `id`·`name` 뿐이다.
+ * 조인된 `workflow` 를 **참조 3필드로** 좁힌다 — 엔티티 전체가 선언 없이 실려 나가고
+ * 있었다 (`review/code/2026/09/05/21_40_37` W1). 소비처는 `id` · `name` · `isActive` 를 읽는다.
  */
-function narrowWorkflowRef(wf: { id: string; name: string }): {
-  id: string;
-  name: string;
-} {
-  return { id: wf.id, name: wf.name };
+function narrowWorkflowRef(wf: WorkflowRef): WorkflowRef {
+  return { id: wf.id, name: wf.name, isActive: wf.isActive };
 }
 
 /**
@@ -1284,8 +1284,7 @@ export class TriggersService {
       if (configTouched) overrides.config = nextConfig;
     }
 
-    const wf = (trigger as { workflow?: { id: string; name: string } })
-      .workflow;
+    const wf = (trigger as { workflow?: WorkflowRef }).workflow;
     if (wf) {
       overrides.workflow = narrowWorkflowRef(wf);
     }

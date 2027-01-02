@@ -5,6 +5,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -267,6 +268,74 @@ describe("WebChatPage", () => {
   });
 
   // SUMMARY#7 — 저장 버튼 흐름: isDirty=false→disabled, 저장 성공 toast.success, 실패 toast.error
+  // 연결 워크플로우가 꺼지면 인스턴스가 활성이어도 새 대화가 시작되지 않는다(REQ-WCCON-043 · 044 · 045).
+  describe("연결 워크플로우 비활성 표시", () => {
+    const withWorkflow = (
+      workflow?: Record<string, unknown>,
+      over: Record<string, unknown> = {},
+    ) => ({ ...WEBHOOK_INSTANCE, ...over, workflow });
+
+    it("꺼져 있으면 목록 행과 상세 머리글에 배지, 상세에 안내와 워크플로우 링크를 보인다", async () => {
+      mockApi([withWorkflow({ id: "wf-1", name: "FAQ Bot", isActive: false })]);
+      await renderPage();
+
+      expect(await screen.findAllByText("Workflow inactive")).toHaveLength(2);
+      // 인스턴스 자신의 활성 상태는 따로 보인다.
+      expect(screen.getByText("Active")).toBeInTheDocument();
+      const notice = screen.getByRole("status", {
+        name: "New chats can't start",
+      });
+      expect(notice).toHaveTextContent("FAQ Bot");
+      expect(
+        within(notice).getByRole("link", { name: "Open workflow" }),
+      ).toHaveAttribute("href", "/w/team-1/workflows/wf-1");
+    });
+
+    it("워크플로우 이름은 응답의 workflow.name 에서 읽는다(최상위 workflowName 은 응답에 없다)", async () => {
+      mockApi([
+        withWorkflow(
+          { id: "wf-1", name: "Order Bot", isActive: true },
+          { workflowName: undefined },
+        ),
+      ]);
+      await renderPage();
+      expect(
+        await screen.findByText("Workflow: Order Bot"),
+      ).toBeInTheDocument();
+    });
+
+    it("인스턴스와 워크플로우가 모두 꺼져 있으면 두 상태를 각각 보인다", async () => {
+      mockApi([
+        withWorkflow(
+          { id: "wf-1", name: "FAQ Bot", isActive: false },
+          { isActive: false },
+        ),
+      ]);
+      await renderPage();
+      expect(await screen.findAllByText("Workflow inactive")).toHaveLength(2);
+      expect(screen.getAllByText("Inactive")).toHaveLength(2);
+    });
+
+    it.each([
+      ["켜져 있으면", { id: "wf-1", name: "FAQ Bot", isActive: true }],
+      [
+        "응답에 활성 여부가 없으면(옛 백엔드)",
+        { id: "wf-1", name: "FAQ Bot" },
+      ],
+      ["응답에 workflow 가 없으면", undefined],
+    ])("%s 배지와 안내를 보이지 않는다", async (_name, workflow) => {
+      mockApi([withWorkflow(workflow)]);
+      await renderPage();
+      expect((await screen.findAllByText("Support bot")).length).toBeGreaterThan(
+        0,
+      );
+      expect(screen.queryByText("Workflow inactive")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("status", { name: "New chats can't start" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe("저장 버튼 흐름 (SUMMARY#7)", () => {
     it("초기 로드 시 isDirty=false → 저장 버튼이 disabled", async () => {
       mockApi([WEBHOOK_INSTANCE]);

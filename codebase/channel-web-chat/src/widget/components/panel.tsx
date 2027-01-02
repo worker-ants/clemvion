@@ -62,7 +62,7 @@ function buttonsOf(config: Record<string, unknown> | undefined): ButtonDef[] {
 
 export function Panel({ state, config, actions }: PanelProps) {
   const t = useTranslation();
-  const { messages, pending, phase, error, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen } = state;
+  const { messages, pending, phase, error, unavailable, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen } = state;
   const isEnded = phase === "ended";
   const fresh = messages.length === 0;
   const welcomeSuggestions = config.welcome?.suggestions ?? config.launcher?.suggestions ?? [];
@@ -185,8 +185,12 @@ export function Panel({ state, config, actions }: PanelProps) {
           </div>
         )}
 
-        {/* 렌더되는 에러는 항상 generic(use-widget ERROR 경로) — BLOCKED 코드는 blocked phase 라 미렌더. */}
-        {error && <div className="wc-error" role="alert">{t("error.generic")}</div>}
+        {/* 렌더되는 에러는 ERROR 경로뿐이고 문구는 catalog 두 가지다. BLOCKED 코드는 blocked phase 라 보이지 않는다. */}
+        {error && (
+          <div className="wc-error" role="alert">
+            {t(unavailable ? "error.unavailable" : "error.generic")}
+          </div>
+        )}
         {/* 명령 실패는 대화를 끝내지 않는다 — 같은 표면에서 다시 보낸다(REQ-WCWIDGET-053). 서버 원문은 보이지 않는다. */}
         {commandFailed && !isEnded && (
           <div className="wc-error" role="alert">

@@ -172,6 +172,13 @@ export const webChat = {
       copyError: "복사하지 못했어요",
     },
   },
+  workflowInactive: {
+    badge: "워크플로우 비활성",
+    title: "새 대화가 시작되지 않아요",
+    description:
+      "연결된 「{{workflow}}」 워크플로우가 비활성이에요. 활성화하면 다시 대화를 시작할 수 있어요",
+    open: "워크플로우 열기",
+  },
   onboarding: {
     hint: "먼저 외형을 설정해 저장한 뒤, 설치 스크립트를 복사해 사이트의 </body> 앞에 붙여넣으세요",
   },

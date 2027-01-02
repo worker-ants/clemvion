@@ -72,6 +72,21 @@ describe("Panel — 에러 렌더 (i18n error.generic, §4)", () => {
     expect(alert).toHaveTextContent("잠시 후 새 대화로 다시 시도");
     expect(alert).not.toHaveTextContent("raw-internal-signal");
   });
+
+  it("state.unavailable 이면 generic 대신 이용 불가 안내를 보이고 「새 대화 시작」은 남긴다(REQ-WCWIDGET-057)", () => {
+    render(
+      <Panel
+        state={makeState({ phase: "ended", error: "raw-internal-signal", unavailable: true })}
+        config={BASE_CONFIG}
+        actions={BASE_ACTIONS}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("지금은 채팅을 이용할 수 없어요.");
+    expect(alert).not.toHaveTextContent("일시적인 오류");
+    expect(alert).not.toHaveTextContent("raw-internal-signal");
+    expect(screen.getByRole("button", { name: "새 대화 시작" })).toBeInTheDocument();
+  });
 });
 
 describe("Panel — Composer disabled 게이팅 (W6, §R6)", () => {

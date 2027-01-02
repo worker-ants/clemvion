@@ -44,7 +44,7 @@ const TRIGGER_SECRET_COLUMNS = [
 ] as const;
 
 /** `TriggerWorkflowRefDto` 의 전 필드. 이보다 많아도 적어도 실패다. */
-const WORKFLOW_REF_KEYS = ['id', 'name'] as const;
+const WORKFLOW_REF_KEYS = ['id', 'name', 'isActive'] as const;
 
 /**
  * `TriggerDto.workflow` 가 **그 응답 경로가 채워야 하는 대로** 실렸는지 확인하는 공용 단언.
@@ -121,7 +121,11 @@ export function expectTriggerWorkflowRef(
   const workflow = record.workflow as Record<string, unknown> | null;
   expect(workflow).not.toBeNull();
 
-  const ref = (workflow ?? {}) as { id?: unknown; name?: unknown };
+  const ref = (workflow ?? {}) as {
+    id?: unknown;
+    name?: unknown;
+    isActive?: unknown;
+  };
   expect(Object.keys(ref).sort()).toEqual([...WORKFLOW_REF_KEYS].sort());
   expect(typeof ref.id).toBe('string');
   // 손으로 적은 정규식 대신 정본을 실행한다 — `isUuidShaped` 가 "Postgres `uuid` 컬럼이 파싱할
@@ -129,6 +133,7 @@ export function expectTriggerWorkflowRef(
   expect(isUuidShaped(String(ref.id))).toBe(true);
   expect(typeof ref.name).toBe('string');
   expect(String(ref.name).length).toBeGreaterThan(0);
+  expect(typeof ref.isActive).toBe('boolean');
 
   if (opts.expectedWorkflowId !== undefined) {
     expect(ref.id).toBe(opts.expectedWorkflowId);

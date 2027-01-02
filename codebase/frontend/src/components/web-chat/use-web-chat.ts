@@ -20,6 +20,11 @@ export interface WebChatInstance {
   name: string;
   workflowId: string;
   workflowName: string;
+  /**
+   * 연결 워크플로우의 활성 여부. `false` 면 인스턴스가 활성이어도 새 대화가 시작되지 않는다.
+   * undefined = 응답에 값이 없어 모른다(비활성으로 보지 않는다).
+   */
+  workflowIsActive?: boolean;
   endpointPath: string;
   isActive: boolean;
   /** 마지막 호출 시각(ISO 8601, UTC). 목록 행 메타·상태 가시성용. undefined = 호출 이력 없음. */
@@ -74,7 +79,9 @@ export function useWebChatInstances() {
           id: t.id,
           name: t.name,
           workflowId: t.workflowId,
-          workflowName: t.workflowName,
+          // 백엔드 응답에는 최상위 `workflowName` 이 없고 이름은 `workflow.name` 에 실린다.
+          workflowName: t.workflow?.name ?? t.workflowName ?? "",
+          workflowIsActive: t.workflow?.isActive,
           endpointPath: t.endpointPath ?? "",
           isActive: t.isActive,
           lastTriggeredAt: t.lastTriggeredAt,
