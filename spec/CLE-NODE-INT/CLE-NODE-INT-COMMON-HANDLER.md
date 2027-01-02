@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-HANDLER"
 title: "통합 노드 공통 — 핸들러 실행 계약"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "a706af7956067abfeb3cc04caef30904a6ed63af9e76972482cd34367367ebed"
-read_as: "approved_fallback"
-task: "CLE-T-48MDW2"
+content_hash: "2bbc8e1bc47ccb9220dd108214904ee7f3fcf946fc9a77d2d9a1aaf708f8c975"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "ca550d34ede9f7696c8350005d694d2b5b5c699916c6a6f5304fb1d51e1bf9ea"
-etag: "sha256-251aaacd7dfcbe4f8902c5d0fe73920f5fd63714312228115468f8b14230dd58"
+mirror_sha256: "d7a04536300f8b9d0ff287892554e00b49e8821d62dd4de588ee5cdfafcab043"
+etag: "sha256-66b41d9d10b832a438de235b2a5d20d5c6fdf078fd595f6eb51b18b858bb9c32"
 ---
 ## 개요
 
@@ -34,6 +34,8 @@ etag: "sha256-251aaacd7dfcbe4f8902c5d0fe73920f5fd63714312228115468f8b14230dd58"
 | 4. 자격 증명 충족 검증 | 서비스별 필수 필드가 빠지면 `INTEGRATION_INCOMPLETE` |
 | 5. 외부 호출 | 노드마다 정해진 클라이언트로 부른다. HTTP Request 는 `fetch`, Database Query 는 DB 드라이버(`pg`·`mysql2`), Send Email 은 SMTP 라이브러리(`nodemailer`), Cafe24·MakeShop 은 서비스별 API 클라이언트(`Cafe24ApiClient`·`MakeshopApiClient`)를 쓴다 |
 | 6. 활동 로그 기록 | 통합을 얻은 뒤에는 성공·실패와 관계없이 `IntegrationsService.logUsage` 에 얻은 통합과 `{nodeExecutionId, workflowId, status, durationMs, error?, api?}` 를 넘긴다. 노드 취소로 끝난 호출은 성공도 실패도 아니라서 기록하지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md) 규칙 7). 1·2단계에서 끝난 실패(조회 거절, 조회 중 일시 에러, 자격 증명 읽기 실패 포함)는 얻은 통합이 없어 기록하지 않는다. 전체 목록은 [공통 에러 코드](CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) 에 있다. dry-run 재실행의 모의 출력도 외부 호출이 아니라서 기록하지 않는다([재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)) |
+
+이 문서와 노드 문서에서 「통합을 얻는다」 는 1 · 2단계가 성공해 `getForExecution` 이 통합을 돌려준 것을 뜻한다. 3단계부터 생긴 실패는 통합을 얻은 뒤의 실패다.
 
 6단계의 `api` 식별 정보(`{ label?, method?, path? }`)는 동반이 의무다. 이 값은 `integration_usage_log.api_label`·`api_method`·`api_path`(`varchar(128)`·`varchar(8)`·`varchar(256)`)에 저장된다. 통합별로 무엇을 채우는지는 [통합 데이터와 흐름 「호출 API 식별 채우기 규칙」](../CLE-INT/CLE-INT-DATA.md#호출-api-식별-채우기-규칙) 이 정하고, 각 노드 문서는 자기 노드의 값만 적는다. 값이 길면 백엔드(`logUsage` 내부)가 컬럼 한도로 자르고 끝에 `…` 를 붙인다(`clampMessage` 패턴). 호출하는 쪽이 직접 자를 필요는 없다.
 
@@ -226,3 +228,4 @@ NERV Task `CLE-T-MG0EQZ` 에서 개인 통합은 노드가 속한 워크플로�
 
 - 기각한 안: 문서를 이전 동작에 맞춰 워크스페이스 누락을 노드별 fallback 코드로 적는 안. 외부 호출 실패와 배포 구성 문제가 한 코드로 섞이고, 같은 원인이 노드마다 다른 코드로 나온다.
 - Send Email 의 서비스 미주입 동작(`requires_integration`)은 바꾸지 않았다. 규칙은 [Send Email 노드](CLE-NODE-EMAIL.md) 가 정한다.
+

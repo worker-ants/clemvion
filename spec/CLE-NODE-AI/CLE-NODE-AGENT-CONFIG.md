@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "c02f98463a83d0bf936622bb6379496f29955fcd2ce4d4f55c00a762fdf6301b"
-read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+content_hash: "b7adbcbc1845226809ff97d22cf686fddc51e058dc8a22d260406b69317eaff5"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b7ff96a8a8db006a56bef14b24f172d6312b68fa0d6a61297bb8257a0b0a0f18"
-etag: "sha256-acdbe9fa15da94d446dde1351de6b48486b4088f255f921495ac756a9601eb4e"
+mirror_sha256: "cf05da68da4b04eaf8d2c6e3da5737861157270e7fd37b65e68a2c7e4d3b08cc"
+etag: "sha256-95ea1bfa7aae598052a4a8be97b85a58d51d07e79ff3722556a984944029124b"
 ---
 ## 개요
 
@@ -171,4 +171,5 @@ etag: "sha256-acdbe9fa15da94d446dde1351de6b48486b4088f255f921495ac756a9601eb4e"
 
 결정일: 2026-07-18
 
-원본 ND-AG-24 는 "멀티턴 조건 0개면 하위 호환으로 `out` + `error`" 라고 적어 포트 절과 코드와 맞지 않았다. 코드는 프런트엔드 `resolve-dynamic-ports.ts` 의 `aiAgentConditionalPorts` 가 멀티턴·조건 없음에서 `user_ended`·`max_turns`·`error` 만 내고, 백엔드 `multiTurnPortForEndReason` 도 어떤 종료 사유도 `out` 으로 보내지 않는다(`condition`·기본값은 방어적으로 `error`). 포트 절의 마이그레이션 규칙이 이미 옛 `out` 연결선을 다시 연결하라고 정해 하위 호환 `out` 은 구현된 적이 없다. 설계 번복이 아니라 어긋난 요구사항 문구를 지운 것이다.
+멀티턴 포트를 정한 옛 요구사항(지금은 [AI 에이전트 노드](CLE-NODE-AGENT.md#요구사항))은 "멀티턴 조건 0개면 하위 호환으로 `out` + `error`" 라고 적어 포트 절과 코드와 맞지 않았다. 코드는 프런트엔드 `resolve-dynamic-ports.ts` 의 `aiAgentConditionalPorts` 가 멀티턴·조건 없음에서 `user_ended`·`max_turns`·`error` 만 내고, 백엔드 `multiTurnPortForEndReason` 도 어떤 종료 사유도 `out` 으로 보내지 않는다(`condition`·기본값은 방어적으로 `error`). 포트 절의 마이그레이션 규칙이 이미 옛 `out` 연결선을 다시 연결하라고 정해 하위 호환 `out` 은 구현된 적이 없다. 설계 번복이 아니라 어긋난 요구사항 문구를 지운 것이다.
+

@@ -2,19 +2,19 @@
 id: "CLE-ENG-SPECEVIDENCE-INTEGRITY"
 title: "스펙과 구현 근거 규약 — 스펙 문서 저장소 무결성 가드"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG-SPECEVIDENCE"
 ancestors: ["CLE-VISION", "CLE-ENG", "CLE-ENG-SPECEVIDENCE"]
 area: "CLE-ENG"
-content_hash: "ce16dad315e6da55ad5f6087ca11d0c7307052faf08fa4941005156c1767df46"
-read_as: "approved_fallback"
-task: "CLE-T-15DBHE"
+content_hash: "17975796945a38ab66d7c33afbc25b3d212555b98f394ad378925f5ea8275442"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "e22f3633213420b173f4502c4372ba75e6f7eab00173170906a60c9f23dbef88"
-etag: "sha256-3cc4572c58f1a8c4db6ce69f40328702fe10f002e3bd9232f44b56fa4775e134"
+mirror_sha256: "9ac06b1309c61902a22d46953878234e7696d4b1a45c18683099186eb899c93a"
+etag: "sha256-ef94e563a2532972a441fe708d8e4cc6803a1a004112ccc98e99856cbfe3e0be"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ Rationale 번호는 분리 전 번호를 그대로 쓴다. 이 문서에 없는 
 
 ## 언급 가드의 공용 순회
 
-링크가 아닌 언급을 보는 두 가드(`legacy-path-ratchet.test.ts` · `spec-key-mentions.test.ts`)는 `codebase-mentions.ts` 의 공용 순회로 파일을 읽는다. 읽는 파일은 `codebase/**` 의 텍스트 파일이다. 확장자(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs` · `.py` · `.sh` · `.md` · `.mdx` · `.sql` · `.json` · `.yml` · `.yaml` · `.css` · `.svg` · `.html` · `.txt` · `.toml` · `.example` · `.conf`)로 고르고 `Dockerfile` 도 읽는다. 빌드 · 테스트 산출물 디렉터리(`node_modules` · `dist` · `build` · `coverage` · `out` · `test-results` · `playwright-report`)와 점으로 시작하는 디렉터리는 건너뛴다. 가드 자신의 파일 5개(`GUARD_SELF_FILES`)는 세지 않는다. 넷(공용 순회 `codebase-mentions.ts` 와 세 가드의 테스트 파일)은 판정을 시험하는 입력(옛 경로 · 줄인 발견 ID · 없는 키)을 담는다. 나머지 하나는 래칫 기준값 파일 `legacy-path-ratchet.baseline.json` 이다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 규칙 9 · 10 을 보는 `review-citation-form.test.ts` 도 같은 순회를 쓴다. 확장자 목록 · 제외 디렉터리 · 가드 자신의 파일 목록(`GUARD_SELF_FILES`)을 바꾸면 세 가드의 범위가 함께 바뀐다. 이 목록의 기준은 이 하위 문서다. 분리 전에는 부모 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) 에 있었다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 도 같은 목록을 적는다. 목록을 고칠 때는 두 문서를 함께 고친다.
+링크가 아닌 언급을 보는 두 가드(`legacy-path-ratchet.test.ts` · `spec-key-mentions.test.ts`)는 `codebase-mentions.ts` 의 공용 순회로 파일을 읽는다. 읽는 파일은 `codebase/**` 의 텍스트 파일이다. 확장자(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs` · `.py` · `.sh` · `.md` · `.mdx` · `.sql` · `.json` · `.yml` · `.yaml` · `.css` · `.svg` · `.html` · `.txt` · `.toml` · `.example` · `.conf`)로 고르고 `Dockerfile` 도 읽는다. 빌드 · 테스트 산출물 디렉터리(`node_modules` · `dist` · `build` · `coverage` · `out` · `test-results` · `playwright-report`)와 점으로 시작하는 디렉터리는 건너뛴다. 가드 자신의 파일 5개(`GUARD_SELF_FILES`)는 세지 않는다. 그래서 이 파일들의 주석에 링크 없이 적은 실제 스펙 키는 어느 가드도 확인하지 않는다. 넷(공용 순회 `codebase-mentions.ts` 와 세 가드의 테스트 파일)은 판정을 시험하는 입력(옛 경로 · 줄인 발견 ID · 없는 키)을 담는다. 나머지 하나는 래칫 기준값 파일 `legacy-path-ratchet.baseline.json` 이다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 규칙 9 · 10 을 보는 `review-citation-form.test.ts` 도 같은 순회를 쓴다. 확장자 목록 · 제외 디렉터리 · 가드 자신의 파일 목록(`GUARD_SELF_FILES`)을 바꾸면 세 가드의 범위가 함께 바뀐다. 이 목록의 기준은 이 하위 문서다. 분리 전에는 부모 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) 에 있었다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 은 목록을 다시 적지 않고 이 절을 가리킨다.
 
 
 ## Rationale
@@ -111,7 +111,7 @@ NERV 정본 전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 링크가 아닌 �
 
 - **옛 경로 래칫** `legacy-path-ratchet`: 래칫(ratchet)은 여기서 파일별 기준값보다 늘거나 줄면 실패하는 판정을 말한다([용어 사전 — 다의어 구분](../CLE-GLOSSARY-POLY.md) 의 양방향 래칫). 이 가드는 옛 스펙 트리 경로를 적은 줄과 지운 `plan/` 경로를 적은 줄을 파일별로 세어 기준값과 견준다. 줄었는데 기준값을 그대로 두면 줄어든 만큼 새 언급이 늘어도 실패하지 않는다. 그래서 줄어도 실패로 본다. 백엔드 · 프론트엔드 타입체크 래칫(`scripts/_typecheck_ratchet.py`, 양방향 래칫)과 같은 판정이다. 형제 가드 `hardcoded-korean-ratchet` 은 판정이 다르다(단방향 래칫). 그 래칫은 기준값보다 줄면 통과하고 낡은 기준값에는 경고만 낸다.
 - **세는 경로**: 옛 스펙 트리 경로는 옛 트리의 최상위 이름(`spec/<번호>-<영역>/` · `spec/conventions/` · `spec/data-flow/` · 루트 `spec/<번호>-<이름>.md`)으로 시작하는 경로다. 확장자는 요구하지 않는다. `.md` 를 뺀 인용(`spec/5-system/13-replay-rerun §7.2`), 줄 끝에서 끊긴 경로, 영역 이름만 적은 언급(`spec/7-channel-web-chat`), 글로브도 단계 5 뒤에는 가리킬 대상이 없기 때문이다. NERV 미러 경로(`spec/CLE-*` · `spec/README.md`)는 이 이름에 들지 않는다. `spec/` 없이 파일 이름만 적은 언급(`review-citations.md §3`)은 세지 않는다. 지운 `plan/` 경로는 `plan/in-progress/` · `plan/complete/` · `plan/research/` 로 시작하는 경로다.
-- **`plan/` 경로도 세는 이유**: `plan/` 은 전환 단계 3 에서 지운 트리라 옛 스펙 경로와 같은 문제가 있다. 남은 작업은 NERV Task 키(`CLE-T-…`)로 가리킨다. 끝난 일은 PR 번호나 커밋으로 가리킨다. 리뷰 지적을 가리키던 줄은 [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 을 따른다. 옛 커밋 산출물 `review/<종류>/<날짜>/<시각>` 인용은 그 규약의 규칙 1 이 유지하는 인용이라 래칫 밖이다.
+- **`plan/` 경로도 세는 이유**: `plan/` 은 전환 단계 3 에서 지운 트리라 옛 스펙 경로와 같은 문제가 있다. 남은 작업은 NERV Task 키(`CLE-T-…`)로 가리킨다. 끝난 일은 PR 번호로 가리키고 PR 번호가 없으면 커밋으로 가리킨다. 리뷰 지적을 가리키던 줄은 [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 을 따른다. 옛 커밋 산출물 `review/<종류>/<날짜>/<시각>` 인용은 그 규약의 규칙 1 이 유지하는 인용이라 래칫 밖이다.
 - **기준값**: 들일 때 기준값은 옛 스펙 경로 1,729줄 · 722개 파일과 `plan/` 경로 116줄 · 93개 파일이다(2026-10-03). 확장자 없는 인용까지 센 값이다.
 - **적용된 마이그레이션**: `V*.sql` · `V*.conf` 의 언급은 고치지 않는다. [DB 마이그레이션 규약](CLE-ENG-MIGRATION.md) 규칙 9(append-only)가 수정을 막는다. 그래서 그 언급(옛 스펙 경로 76개 파일 · 122줄, `plan/` 경로 33개 파일 · 33줄)은 기준값에 영구히 남는다. 옛 트리를 지운 뒤에도 기준값이 0 이 되지 않는다. 가드가 아무것도 세지 않고 통과하는 일을 막는 하한(vacuity floor)은 이 영구 잔존분에 건다. 줄어드는 전체 합계에 걸면 언급을 줄이는 정상 작업이 쌓였을 때 거짓으로 실패하기 때문이다. 카탈로그 생성기 산출물은 그 파일 대신 생성기를 고친다.
 - **기준값 갱신**: 줄였으면 `LEGACY_PATH_RATCHET_UPDATE=1` 로 기준값을 다시 쓴다. 이 모드는 줄어든 값만 쓴다. 늘어난 파일이 있으면 쓰지 않고 실패한다. 파일을 옮기거나 나눠 언급이 다른 파일로 넘어간 경우에만 `LEGACY_PATH_RATCHET_UPDATE=grow` 로 늘어난 값까지 쓴다. 그때는 PR 본문에 이유를 적는다. CI 에서는 갱신을 거부한다.
@@ -129,3 +129,4 @@ NERV 정본 전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 링크가 아닌 �
 거버넌스 문서 범위(루트 `*.md` 비재귀 + `.claude/**.md`)는 2026-08-27 에 더했다. 루트를 재귀하지 않는 이유는 `spec/`·`plan/`·`codebase/` 가 딸려 들어와 다른 두 범위와 겹치고 깨진 링크가 정상인 `plan/complete/**` 까지 빨아들이기 때문이다. 예전 `scripts/check-doc-links.py` 가 내세우던 역할을 이 범위가 대신하고 그 스크립트는 지웠다. 배선된 적이 없어 실제로 아무것도 지키지 못했고 오탐도 2건 있었다.
 
 같은 날 `plan/**` 문서 안 링크 위생의 담당도 바로잡았다. `plan-coherence-checker` 가 맡는다고 적었던 서술은 틀렸다. 그 에이전트 정의에는 링크 검증이 없다(에이전트 정의 grep 0건). 담당은 `plan-frontmatter.test.ts` 의 (3) 이었다. 전환 단계 3 에서 `plan/` 과 그 가드를 지웠다.
+

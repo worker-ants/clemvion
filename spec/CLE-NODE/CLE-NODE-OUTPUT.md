@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 29
+version: 30
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "a7549692c341157c51a46dd3d01fd1dc0a0cbc5a94207d2ad3a5f2ba063a770e"
-read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+content_hash: "cdff8cddf5ec91577c7bdb5bda7bcb7e9b0db990b633c41647a2bb69a5e04680"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "e3d9c4cb8fe3f2d987b5327c068398bfa7010a553d3167df2422ce97dbb80b48"
-etag: "sha256-a185a1223aa6caf4330c9452414175e1c9de073ffe2c01c9d76ad379adf423be"
+mirror_sha256: "9b13f27e3e3a2effb8a3e7d4868be3ad79a1a46b55d3084906797a549ca6b85b"
+etag: "sha256-aff8b5faab8c191bf183c3386f7627c247ebd85a02ee31345adc6e8d824680b8"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,7 +22,7 @@ etag: "sha256-a185a1223aa6caf4330c9452414175e1c9de073ffe2c01c9d76ad379adf423be"
 
 이 문서는 모든 노드 문서가 따르는 노드 출력 규칙집이다. 노드 핸들러가 돌려주는 노드 출력(node output, `NodeHandlerOutput`)의 다섯 필드가 무엇을 뜻하고 어떤 값을 어디에 두는지 정한다. 각 노드 문서는 출력 절에서 이 규칙을 따르고, 규칙을 벗어나는 곳이 있으면 그 이유와 고칠 방법을 적는다.
 
-설계 목표는 하나다. 워크플로우 작성자가 `$node["노드 이름"].output.*` 로 값을 꺼낼 때 노드 종류를 몰라도 어디에 무엇이 있을지 예측할 수 있어야 한다.
+설계 목표는 하나다. 워크플로우를 만드는 사람이 `$node["노드 이름"].output.*` 로 값을 꺼낼 때 노드 종류를 몰라도 어디에 무엇이 있을지 예측할 수 있어야 한다.
 
 규칙은 Principle 0 부터 Principle 11 까지 번호를 붙인다. 다른 문서는 `[노드 출력 규약 Principle 9](CLE-NODE-OUTPUT.md#principle-9-컨테이너와-parallel-의-출력-덮어쓰기)` 처럼 번호와 앵커로 가리킨다. 번호는 바꾸지 않는다. 전체 목록은 [Principle 요약](#principle-요약)에 있다. Principle 3 · 4 · 5 · 6 · 7 · 9 · 10 의 본문은 [하위 문서](#하위-문서)에 있다.
 
@@ -63,7 +63,7 @@ etag: "sha256-a185a1223aa6caf4330c9452414175e1c9de073ffe2c01c9d76ad379adf423be"
    | 갈래 | 키 | 읽는 쪽 |
    | --- | --- | --- |
    | `wire 전용 (위젯 파서)` | `formConfig` · `conversationConfig` · `buttonConfig` · `interactionType` | `channel-web-chat` 의 `parseWaitingForInput` |
-   | `wire 전용 (chat-channel 렌더러)` | `payload` · `title` · `rendered` · `nodeType` | Discord·Telegram·Slack 렌더러(평면 레거시 형태) |
+   | `wire 전용 (채팅 채널 렌더러)` | `payload` · `title` · `rendered` · `nodeType` | Discord·Telegram·Slack 렌더러(평면 레거시 형태) |
 
    이 8키는 `nodeOutput` 안(노드 출력 층)의 키다. 봉투 층에도 `interactionType` · `buttonConfig` 같은 키가 있다. 봉투 키는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)과 [입력 대기 이벤트](../CLE-API/CLE-API-WS-EVENTS-WAITING.md)가 정한다.
 5. 다섯 필드 목록을 넓히지 않는다. wire 전용 키는 핸들러가 만드는 값이 아니라 전송 조립 계층이 만드는 값이다. 정본 목록은 `codebase/backend/src/nodes/core/node-output-allowlist.ts` 의 `NODE_OUTPUT_ALLOWED_KEYS` 다. 컴파일 타임 assertion 이 다섯 필드를 묶고 나머지 8키는 리터럴 테스트가 지킨다. 범위 표는 [응답 자격 증명 마스킹 §3.8](../CLE-API/CLE-API-EGRESS.md#38-외부-nodeoutput-의-fail-closed-허용-목록)이 가진다. 갈래 라벨은 그 표와 같은 문구를 쓴다.
@@ -357,3 +357,4 @@ wire 전용 키 8개는 핸들러가 아니라 전송 조립 계층이 만든다
 ### 예외 표에서 정한 노드만 배열이 아닌 입력을 빈 배열로 바꾼다
 
 → [컨테이너 출력과 빈 입력](CLE-NODE-OUTPUT-CONTAINER.md#예외-표에서-정한-노드만-배열이-아닌-입력을-빈-배열로-바꾼다)
+
