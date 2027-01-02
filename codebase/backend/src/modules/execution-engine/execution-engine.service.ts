@@ -5805,6 +5805,7 @@ export class ExecutionEngineService
    *
    * **이미 취소로 닫힌 행을 다시 닫으면** `finishedAt` · `durationMs` 를 그대로 둔다. 재시도나 재진입으로
    * 이 경로를 두 번 지나도 저장된 종료 시각과 이벤트의 종료 시각이 바뀌지 않는다(CLE-T-DCD3PH).
+   * 소요 시간만 비어 있으면 남아 있는 종료 시각으로 계산해 채운다.
    *
    * **실패는 단계를 실어 알린다** — `save()` 실패와 `NODE_CANCELLED` 발행 실패를
    * {@link NodeCancelMarkingError} 의 `stage` 로 구분한다. 메시지는 원본 그대로다.
@@ -5817,17 +5818,18 @@ export class ExecutionEngineService
     executionId: string,
     errorEnvelope?: { code: string; message: string },
   ): Promise<void> {
-    const alreadyCancelled =
-      nodeExecution.status === NodeExecutionStatus.CANCELLED &&
-      nodeExecution.finishedAt != null;
+    const keptFinishedAt =
+      nodeExecution.status === NodeExecutionStatus.CANCELLED
+        ? nodeExecution.finishedAt
+        : null;
+    const finishedAt = keptFinishedAt ?? new Date();
     nodeExecution.status = NodeExecutionStatus.CANCELLED;
     nodeExecution.outputData = null;
     nodeExecution.error = errorEnvelope ?? null;
-    if (!alreadyCancelled) {
-      nodeExecution.finishedAt = new Date();
-      nodeExecution.durationMs =
-        nodeExecution.finishedAt.getTime() - nodeExecution.startedAt.getTime();
-    }
+    nodeExecution.finishedAt = finishedAt;
+    nodeExecution.durationMs =
+      (keptFinishedAt ? nodeExecution.durationMs : null) ??
+      finishedAt.getTime() - nodeExecution.startedAt.getTime();
     try {
       await this.nodeExecutionRepository.save(nodeExecution);
     } catch (err) {
@@ -9186,7 +9188,8 @@ export class ExecutionEngineService
    * {@link commitNodeOutput} 의 사본 반영 단계. 등록된 컨텍스트의 캐시와 `context` 의
    * 캐시가 같은 객체면(분기 밖, 컨테이너 반복 컨텍스트) 아무것도 하지 않는다. 다르면
    * (병렬 분기 사본) 방금 쓴 항목을 사본에 옮기고 노드 ID 를 분기 컨텍스트의
-   * `branchWrittenNodeIds` 에 적는다. 사본인데 그 집합이 없으면 결과 노드가 조용히
+   * `branchWrittenNodeIds` 에 적고 `branchClearedNodeIds` 에서는 뺀다. 건너뛴 뒤 다시 출력을
+   * 쓴 노드를 바깥 컨텍스트에서 지우지 않기 위해서다. 사본인데 `branchWrittenNodeIds` 가 없으면 결과 노드가 조용히
    * `null` 이 되므로 예외를 던진다.
    */
   private syncParallelBranchCacheEntry(

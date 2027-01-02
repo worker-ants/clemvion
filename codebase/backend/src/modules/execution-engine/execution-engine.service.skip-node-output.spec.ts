@@ -1,5 +1,8 @@
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
-import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
+import type {
+  ExecutionContext,
+  ParallelBranchContext,
+} from '../../nodes/core/node-handler.interface';
 import { ForEachHandler } from '../../nodes/logic/foreach/foreach.handler';
 import { ParallelHandler } from '../../nodes/logic/parallel/parallel.handler';
 import { NodeCategory } from '../nodes/entities/node.entity';
@@ -28,13 +31,20 @@ describe('노드 건너뛰기 — 앞서 남긴 출력', () => {
 
   /** `next` 가 실행될 때 받은 입력과 그때 `work` 의 출력이 캐시에 있었는지. */
   let seen: { input: unknown; flat: boolean; structured: boolean }[];
+  /** `next` 가 병렬 분기 안에서 실행될 때 그 분기가 출력을 남긴 노드로 `work` 를 적어 두었는지. */
+  let countedAsWritten: (boolean | undefined)[];
 
   const SKIP = { errorHandling: { policy: 'skip_node' } };
+
+  /** 실행이 끝날 때까지 밀린 비동기 작업을 비운다. 가장 깊은 그래프(병렬 안 반복)도 이 횟수 안에 끝난다. */
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 30; i++) await flushPromises();
+  };
 
   const run = async (graph: Graph): Promise<void> => {
     armGraphs(h, { [workflowId]: graph });
     await h.service.execute(workflowId, {}, { workspaceId: 'ws-1' });
-    for (let i = 0; i < 30; i++) await flushPromises();
+    await settle();
     expect(
       h.mockWebsocketService.emitExecutionEvent.mock.calls.map(
         (c: unknown[]) => c[1],
@@ -49,6 +59,7 @@ describe('노드 건너뛰기 — 앞서 남긴 출력', () => {
     h = await createEngineServiceHarness();
     registry = h.handlerRegistry;
     seen = [];
+    countedAsWritten = [];
     registry.register('foreach', new ForEachHandler(), { kind: 'container' });
     registry.register('parallel', new ParallelHandler(), { kind: 'parallel' });
     registerHandler(registry, 'src', () =>
@@ -73,6 +84,11 @@ describe('노드 건너뛰기 — 앞서 남긴 출력', () => {
         flat: Object.hasOwn(nodeOutputCache, 'work'),
         structured: Object.hasOwn(structuredOutputCache, 'work'),
       });
+      countedAsWritten.push(
+        (context as Partial<ParallelBranchContext>).branchWrittenNodeIds?.has(
+          'work',
+        ),
+      );
       return Promise.resolve(mockOutput({ n: seen.length }));
     });
   });
@@ -206,5 +222,52 @@ describe('노드 건너뛰기 — 앞서 남긴 출력', () => {
       { flat: true, structured: true },
       { flat: false, structured: false },
     ]);
+  });
+
+  describe('병렬 분기 안의 반복', () => {
+    /** 병렬 분기 0 에 본문이 `work` 하나인 반복을 두고 `next` 를 `nextAfter` 다음에 잇는다. */
+    const loopInBranch = (nextAfter: 'box' | 'par'): Graph => ({
+      nodes: [
+        source(),
+        graphNode('par', 'parallel', { branchCount: 2 }),
+        graphNode('box', 'foreach', { arrayField: 'items' }),
+        graphNode('work', 'work', SKIP, { containerId: 'box' }),
+        graphNode('other', 'pass'),
+        graphNode('next', 'next'),
+      ],
+      edges: [
+        graphEdge('src', 'out', 'par'),
+        graphEdge('par', 'branch_0', 'box'),
+        graphEdge('box', 'body', 'work'),
+        graphEdge('work', 'out', 'box', { targetPort: 'emit' }),
+        graphEdge('par', 'branch_1', 'other'),
+        graphEdge(nextAfter, 'done', 'next'),
+      ],
+    });
+
+    it('건너뛴 뒤 다음 회차에서 출력을 쓰면 병렬이 끝난 뒤의 노드가 그 출력을 읽는다', async () => {
+      let calls = 0;
+      registerHandler(registry, 'work', () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(new Error('work failed'))
+          : Promise.resolve(mockOutput({ from: 'second' }));
+      });
+
+      await run(loopInBranch('par'));
+
+      expect(seen.map(({ flat, structured }) => [flat, structured])).toEqual([
+        [true, true],
+      ]);
+    });
+
+    it('출력을 쓴 뒤 다음 회차에서 건너뛰면 그 분기가 출력을 남긴 노드에서 빠진다', async () => {
+      await run(loopInBranch('box'));
+
+      expect(seen.map(({ flat, structured }) => [flat, structured])).toEqual([
+        [false, false],
+      ]);
+      expect(countedAsWritten).toEqual([false]);
+    });
   });
 });

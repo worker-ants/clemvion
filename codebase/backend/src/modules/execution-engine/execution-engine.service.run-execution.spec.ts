@@ -1613,6 +1613,36 @@ describe('ExecutionEngineService', () => {
       );
     });
 
+    it('취소로 닫힌 행에 소요 시간이 없으면 남아 있는 종료 시각으로 계산한다', async () => {
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.CANCELLED,
+        durationMs: null,
+      });
+      const finishedAt = new Date(ne.startedAt.getTime() + 700);
+      ne.finishedAt = finishedAt;
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      expect(ne.finishedAt).toBe(finishedAt);
+      expect(ne.durationMs).toBe(700);
+    });
+
+    it('취소로 적혔지만 종료 시각이 없는 행은 지금 시각으로 닫는다', async () => {
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.CANCELLED,
+        finishedAt: null,
+        durationMs: 5,
+      });
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      const closed = ne.finishedAt as Date | null;
+      expect(closed).toBeInstanceOf(Date);
+      expect(ne.durationMs).toBe(
+        (closed as Date).getTime() - ne.startedAt.getTime(),
+      );
+    });
+
     it('다른 상태로 닫힌 행을 취소로 바꾸면 종료 시각을 새로 적는다', async () => {
       const finishedAt = new Date(Date.now() - 500);
       const ne = Object.assign(makeNodeExec(), {

@@ -5,7 +5,11 @@ import {
   NodeExecutionStatus,
 } from '../../node-executions/entities/node-execution.entity';
 import type { Node } from '../../nodes/entities/node.entity';
-import { groupRowsByCall, type RowsByCall } from './node-execution-rows';
+import {
+  groupRowsByCall,
+  isDisabled,
+  type RowsByCall,
+} from './node-execution-rows';
 import { firstInputOf, restoreRow, type StoredOutput } from './restored-step';
 
 /** 이어서 돌릴 실행에서 되살린 노드. */
@@ -80,10 +84,11 @@ function latestOutputs(
     if (seen.has(row.nodeId)) continue;
     const stored = restoreRow({ row })?.stored;
     if (stored) outputs.set(row.nodeId, stored);
-    // 건너뛴 노드에는 출력이 없다. 더 먼저 완료한 행의 출력을 대신 쓰지 않는다.
-    if (stored || row.status === NodeExecutionStatus.SKIPPED) {
-      seen.add(row.nodeId);
-    }
+    // 에러 처리 정책으로 건너뛴 노드에는 출력이 없다. 더 먼저 완료한 행의 출력을 대신 쓰지 않는다.
+    // 비활성 노드의 행은 넘긴다. 실행 중에도 정책으로 건너뛸 때만 앞선 출력을 지운다.
+    const skippedByPolicy =
+      row.status === NodeExecutionStatus.SKIPPED && !isDisabled(row);
+    if (stored || skippedByPolicy) seen.add(row.nodeId);
   }
   return outputs;
 }

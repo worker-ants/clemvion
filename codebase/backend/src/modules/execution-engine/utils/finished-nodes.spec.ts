@@ -50,6 +50,15 @@ describe('loadFinishedNodes — 노드마다 최신 출력', () => {
     expect(outputs.get('b')?.structured.output).toEqual({ from: 'b1' });
   });
 
+  it('비활성으로 지나간 행은 앞서 완료한 행의 출력을 지우지 않는다', async () => {
+    const { outputs } = await load([
+      row('a2', 'a', 2, { ...skipped, error: null }),
+      row('a1', 'a', 1, {}),
+    ]);
+
+    expect(outputs.get('a')?.structured.output).toEqual({ from: 'a1' });
+  });
+
   it('건너뛴 뒤 다시 완료한 노드는 마지막 출력을 되살린다', async () => {
     const { outputs } = await load([
       row('a3', 'a', 3, {}),
