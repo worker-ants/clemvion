@@ -3592,7 +3592,6 @@ describe('AiTurnOrchestrator', () => {
           }),
           endMultiTurnConversation: jest.fn(),
         } as unknown as NodeHandler,
-        { kind: 'blocking', interaction: 'ai_conversation' },
       );
       contextService.createContext(executionId, workflowId);
 
