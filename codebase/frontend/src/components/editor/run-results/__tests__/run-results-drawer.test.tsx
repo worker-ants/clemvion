@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RunResultsDrawer } from "../run-results-drawer";
 import { useExecutionStore } from "@/lib/stores/execution-store";
@@ -9,10 +9,19 @@ import {
   seedWorkspaceViewer,
 } from "@/test/seed-workspace-viewer";
 
-const { wsEmitMock, wsOnceMock } = vi.hoisted(() => ({
+const { wsEmitMock, wsOnceMock, getByIdMock } = vi.hoisted(() => ({
   wsEmitMock: vi.fn(),
   wsOnceMock: vi.fn(),
+  getByIdMock: vi.fn(),
 }));
+vi.mock("@/lib/api/executions", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/api/executions")>();
+  return {
+    ...actual,
+    executionsApi: { ...actual.executionsApi, getById: getByIdMock },
+  };
+});
 vi.mock("@/lib/websocket/ws-client", () => ({
   getWsClient: () => ({
     emit: wsEmitMock,
@@ -27,7 +36,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/node-definitions", async () => {
   const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
   return {
-    getNodeDefinition: (type: string) => NODE_CAPABILITIES[type],
+    getNodeDefinition: (type: string) =>
+      type === "template"
+        ? { category: "presentation" }
+        : NODE_CAPABILITIES[type],
     getCategoryColor: () => "#6B7280",
   };
 });
@@ -300,6 +312,89 @@ describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
 
 // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」: `render_form` 폼.
 // 요약 화면(SummaryView)과 대화 항목을 고른 화면(SelectedItemDetail) 모두 `promptRender` 로 값을 채운다.
+// CLE-T-FQS5KV — 실시간 연결이 이어진 에디터는 폴링하지 않으므로 실패를 알면 실행을 한 번 조회한다.
+describe("RunResultsDrawer — 버튼 응답 실패", () => {
+  const buttonConfig = {
+    buttons: [{ id: "yes", label: "예", type: "port" }],
+  };
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn() as never;
+    wsEmitMock.mockReset();
+    wsOnceMock.mockReset();
+    getByIdMock.mockReset();
+    useLocaleStore.setState({ locale: "ko" });
+    const store = useExecutionStore.getState();
+    store.reset();
+    store.startExecution("exec-1");
+    store.addNodeResult({
+      nodeExecutionId: "ne-1",
+      nodeId: "buttons",
+      nodeLabel: "선택",
+      nodeType: "template",
+      nodeCategory: "presentation",
+      status: "waiting_for_input",
+      outputData: waitingOutput(),
+    });
+    store.pauseForButtons("buttons", buttonConfig);
+  });
+
+  function waitingOutput() {
+    return {
+      config: { outputFormat: "text", buttonConfig },
+      output: { rendered: "진행할까요?" },
+      meta: { interactionType: "buttons" },
+      status: "waiting_for_input",
+    };
+  }
+
+  function clickAndAck(payload: unknown) {
+    fireEvent.click(screen.getByRole("button", { name: "예" }));
+    expect(wsEmitMock).toHaveBeenCalledWith("execution.click_button", {
+      executionId: "exec-1",
+      buttonId: "yes",
+    });
+    expect(useExecutionStore.getState().waitingNodeId).toBeNull();
+    const [, listener] = wsOnceMock.mock.lastCall!;
+    act(() => listener(payload));
+  }
+
+  it("실패하면 실행을 조회해 버튼을 다시 띄운다", async () => {
+    getByIdMock.mockResolvedValue({
+      id: "exec-1",
+      status: "waiting_for_input",
+      startedAt: "2027-01-02T00:00:00.000Z",
+      nodeExecutions: [
+        {
+          id: "ne-1",
+          nodeId: "buttons",
+          status: "waiting_for_input",
+          startedAt: "2027-01-02T00:00:01.000Z",
+          outputData: waitingOutput(),
+          node: { type: "template", label: "선택" },
+        },
+      ],
+    });
+    renderDrawer();
+
+    clickAndAck({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" });
+
+    await waitFor(() =>
+      expect(useExecutionStore.getState().waitingNodeId).toBe("buttons"),
+    );
+    expect(screen.getByRole("button", { name: "예" })).toBeEnabled();
+  });
+
+  it("성공하면 조회하지 않는다", () => {
+    renderDrawer();
+
+    clickAndAck({ success: true });
+
+    expect(getByIdMock).not.toHaveBeenCalled();
+    expect(useExecutionStore.getState().waitingNodeId).toBeNull();
+  });
+});
+
 describe("RunResultsDrawer — render_form 폼 제출 실패", () => {
   const FORM_PRESENTATION = {
     type: "form",

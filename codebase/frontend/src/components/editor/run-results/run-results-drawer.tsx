@@ -30,6 +30,7 @@ import { buildExecutionHref } from "@/lib/workspace/href";
 import { ReRunModal } from "@/components/executions/rerun-modal";
 import { canReRun } from "@/lib/executions/can-rerun";
 import { executionsApi } from "@/lib/api/executions";
+import { restoreWaitAfterFailedCommand } from "@/lib/websocket/restore-wait-after-failed-command";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { selectCurrentRole, useWorkspaceStore } from "@/lib/stores/workspace-store";
 
@@ -107,6 +108,9 @@ export function RunResultsDrawer() {
 
   const status = useExecutionStore((s) => s.status);
   const executionId = useExecutionStore((s) => s.executionId);
+  const handleCommandFailed = useCallback(() => {
+    if (executionId) void restoreWaitAfterFailedCommand(executionId);
+  }, [executionId]);
   const startedAt = useExecutionStore((s) => s.startedAt);
   const nodeStatuses = useExecutionStore((s) => s.nodeStatuses);
   const nodeResults = useExecutionStore((s) => s.nodeResults);
@@ -455,6 +459,7 @@ export function RunResultsDrawer() {
               promptRender={promptRender}
               onButtonClick={resumeFromButtons}
               onConversationEnd={resumeFromConversation}
+              onCommandFailed={handleCommandFailed}
               onSelectConversationItem={selectConversationItem}
             />
           </div>

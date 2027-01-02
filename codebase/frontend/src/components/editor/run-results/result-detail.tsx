@@ -990,7 +990,7 @@ interface ResultDetailProps {
   promptRender?: PromptRender;
   onButtonClick: () => void;
   onConversationEnd: () => void;
-  /** 보낸 명령이 실패했을 때 부른다. 실행 상세 화면이 입력 대기를 되살리는 신호로 쓴다. */
+  /** 보낸 명령이 실패했을 때 부른다. 먼저 내린 입력 대기를 되살리는 신호로 쓴다. */
   onCommandFailed?: () => void;
   /**
    * Dispatches a change to the shared conversation-item selection. Called
