@@ -4,7 +4,7 @@ The **System Status** page (sidebar menu) gives you a real-time overview of the 
 
 ### Overall status header
 
-The card at the top summarises the worst queue state across all 22 monitored queues.
+The card at the top summarises the worst queue state across all 23 monitored queues.
 
 | Indicator | Meaning |
 |-----------|---------|
@@ -19,14 +19,16 @@ Two failure metrics are shown side by side in the header.
 
 ### Queue group cards
 
-The 22 BullMQ queues are grouped into four sections.
+The 23 BullMQ queues are grouped into four sections.
 
 | Group | Queues |
 |-------|--------|
 | Execution | execution-run, background-execution, execution-continuation, sop-scenario-run, sop-authoring-run |
-| Knowledge Base | document-embedding, graph-extraction |
+| Knowledge Base | document-embedding, graph-extraction, agent-memory-extraction |
 | Integration | notification-webhook, cafe24-token-refresh, makeshop-token-refresh |
 | System | schedule-execution, login-history-pruner, audit-log-pruner, workspace-invitations-pruner, notification-secret-rotator, terminal-revoke-reconcile, webchat-idle-reaper, chat-channel-token-rotator, integration-expiry-scanner, alerts-evaluator, notification-digest, sop-approval-reconcile |
+
+The failed count for `agent-memory-extraction` is always shown as 0.
 
 Each queue card shows:
 

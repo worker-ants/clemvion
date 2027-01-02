@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from pathlib import Path
 
 # `Read` 의 실제 한도는 25,000 토큰이다. 아래 추정식의 실제/추정 비율이 최대 1.27 이어서
 # (오류 문구에 적힌 실제 토큰 수 438건으로 맞춤) 25,000 / 1.27 을 내려 잡는다.
@@ -54,6 +55,9 @@ DIRECT_READ_WARN_LIMIT = 20
 _CODE_RE = re.compile(r"(\d+)\s*/\s*(\d+)\s*[=·:]\s*`?([0-9a-f]{8})\b")
 
 
+# 이 파일은 `<저장소>/.claude/_shared/` 에 있어서 두 단계 위가 저장소 루트다.
+_REPO_PREFIX = f"{Path(__file__).resolve().parents[2]}/"
+
 _LINE_SUFFIX_RE = re.compile(r":\d+(?:-\d+)?$")
 
 
@@ -61,9 +65,11 @@ def _names_file(written: str, required: str) -> bool:
     """리포트에 적은 `written` 이 `required` 파일을 가리키는가.
 
     `./` 접두와 `:12` · `:1-40` 접미는 떼고 본다. 절대경로는 `/<required>` 로 끝나면 되고
-    상대경로는 완전히 같아야 한다.
+    상대경로는 완전히 같아야 한다. `required` 가 저장소 안의 절대경로면 저장소 기준 상대경로도 같은 파일이다.
     """
     required = required.removeprefix("./")
+    if required.startswith(_REPO_PREFIX):
+        required = required[len(_REPO_PREFIX):]
     for form in (written, _LINE_SUFFIX_RE.sub("", written)):
         form = form.removeprefix("./")
         if form == required or (form.startswith("/") and form.endswith("/" + required)):

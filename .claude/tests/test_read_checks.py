@@ -144,6 +144,16 @@ class ReportGapsTest(unittest.TestCase):
                 text = _confirm(self.CHECKS).replace("직접 읽음: src/a.ts", f"직접 읽음: {written}")
                 self.assertEqual(rc.report_gaps(text, self.CHECKS), [])
 
+    def test_an_absolute_requirement_inside_the_repo(self):
+        root = Path(rc.__file__).resolve().parents[2]
+        checks = {"pages": [], "direct_files": [f"{root}/spec/a.md"]}
+        for written in ("spec/a.md", "./spec/a.md:3", f"{root}/spec/a.md"):
+            with self.subTest(written):
+                self.assertEqual(rc.report_gaps(f"직접 읽음: {written}\n", checks), [])
+        self.assertEqual(rc.report_gaps("직접 읽음: a.md\n", checks), checks["direct_files"])
+        outside = {"pages": [], "direct_files": ["/elsewhere/spec/a.md"]}
+        self.assertEqual(rc.report_gaps("직접 읽음: spec/a.md\n", outside), outside["direct_files"])
+
     def test_a_different_file_does_not_match(self):
         checks = {"pages": [], "direct_files": ["a.ts"]}
         for written in ("src/a.ts", "./src/a.ts", "a.tsx", "/repo/ba.ts", "a.ts.bak", "../a.ts"):

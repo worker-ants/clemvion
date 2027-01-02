@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "2bb649ffea2adbcaeac35f5a24e56944526be433349de02ecd5b93add3dc8612"
-read_as: "approved"
-task: null
+content_hash: "8ce3d260d594f63e759323e34d42ff5c6408774daf36000c889e6577ec0c5aa8"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "c6499155dbc56b7684416dd682cd7180159c6b3ef877c4509f99f92856c07b02"
-etag: "sha256-600995f7d995a12222f3669b12b256d5556d38800cc91c0900a63318fb183cb4"
+mirror_sha256: "1fe1c33a943c9a2a3494c49637bd2f10b0631fcb80f89a9e19fb21cf23334f90"
+etag: "sha256-97aaff726e0b00f3de59ddaa595dd7fd848fec24e2cc741690dedc9ea1811c5e"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -40,7 +40,7 @@ etag: "sha256-600995f7d995a12222f3669b12b256d5556d38800cc91c0900a63318fb183cb4"
 | `sop-authoring-run` | `sop-authoring.module.ts` | `SopAuthoringRunService` (편집자가 규정 문서로 제안을 요청할 때) | `SopAuthoringRunProcessor` (동시 처리 2) | 작성 실행 1건. 재시도하지 않는다 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행) |
 | `document-embedding` | `knowledge-base.module.ts` | 지식 저장소 문서 업로드·재임베딩 API·실패 문서 재시도·부팅 시 처리 중 문서 회수 | `DocumentEmbeddingProcessor` (동시 처리 3) | 문서 1건 임베딩 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md). 생산자·소비자·payload 는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
 | `graph-extraction` | `knowledge-base.module.ts` | 임베딩 완료 hook·재추출 API·실패 문서 재시도·부팅 시 처리 중 문서 회수 | `GraphExtractionProcessor` (동시 처리 2) | 문서 1건의 엔티티·관계 추출 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md). 생산자·소비자·payload 는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
-| `agent-memory-extraction` | `agent-memory.module.ts` | `AgentMemoryService.scheduleExtraction`. AI 에이전트·정보 추출기 노드의 `memoryStrategy: 'persistent'` 가 대화 턴 경계에서 비동기로 넣는다. 핫 경로를 막지 않고, 넣기 실패는 흡수한다 | `AgentMemoryExtractionProcessor` (동시 처리 2) | 대화 턴 1건의 메모리 추출. jobId 를 `agent-memory:<workspaceId>:<scopeKey>` 로 고정해 같은 범위의 추출을 직렬화한다. 고정 jobId 는 `removeOnComplete: true` 와 짝으로 둔다. payload 는 상세 문서에 있다 | [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
+| `agent-memory-extraction` | `agent-memory.module.ts` | `AgentMemoryService.scheduleExtraction`. AI 에이전트·정보 추출기 노드의 `memoryStrategy: 'persistent'` 가 대화 턴 경계에서 비동기로 넣는다. 핫 경로를 막지 않고, 넣기 실패는 흡수한다 | `AgentMemoryExtractionProcessor` (동시 처리 2) | 대화 턴 1건의 메모리 추출. jobId 를 `agent-memory:<workspaceId>:<scopeKey>` 로 고정해 같은 범위의 추출을 직렬화한다. 끝나거나 실패한 작업이 남으면 같은 jobId 를 다시 넣지 못하므로 `removeOnComplete` 와 `removeOnFail` 을 켠다. payload 는 상세 문서에 있다 | [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
 | `schedule-execution` | `schedules.module.ts` | `ScheduleRunnerService` (스케줄마다 job scheduler 를 `upsertJobScheduler` 로 등록) | `ScheduleRunnerService` (`@Processor`) | 스케줄 1회 실행 트리거 | [스케줄](../CLE-TRIG/CLE-TRIG-SCHEDULE.md) |
 | `alerts-evaluator` | `alerts.module.ts` | `AlertsEvaluatorService` (반복 작업 1개 `alerts-evaluator-5min`, 5분 주기 `*/5 * * * *` UTC) | 같은 서비스 | 작업 1회가 켜진(`enabled=true`) 알림 규칙 전체를 순회해 평가한다. 규칙마다 큐에 넣지 않는다 | [알림 §알림 규칙 평가](../CLE-OBS/CLE-OBS-NOTIFY.md#알림-규칙-평가) |
 | `integration-expiry-scanner` | `integrations.module.ts` | `IntegrationExpiryScanner` (반복 작업 4종) | 같은 모듈의 처리기 | 작업 1회가 대상 통합 전체를 일괄 처리한다. `connected-expiry`·`pending-install-ttl`·`usage-log-prune` 은 매일 `0 0 * * *` UTC, `cafe24-background-refresh` 는 6시간마다 `0 */6 * * *` UTC | [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) |
@@ -57,7 +57,7 @@ etag: "sha256-600995f7d995a12222f3669b12b256d5556d38800cc91c0900a63318fb183cb4"
 | `webchat-idle-reaper` | `external-interaction.module.ts` | `WebChatIdleReaperService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | 웹채팅 위젯 유휴 실행 회수. 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행 가운데 실행 토큰 행이 하나 이상 있고 가장 늦은 `execution_token.exp_at` 뒤로 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`)이 지난 실행을 `cancelled`(`WEBCHAT_IDLE_TIMEOUT`)로 회수하고 토큰을 폐기한다. 토큰 행이 없는 실행은 대상이 아니다. 버려진 위젯 세션의 마지막 안전장치다(EIA-RL-07) | [External Interaction API](../CLE-IX/CLE-EIA.md) · [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) |
 | `sop-approval-reconcile` | `sop-approval.module.ts` | `SopApprovalReconcileService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | SOP 승인 요청 정리. 시한이 지난 요청을 만료시키고 실행이 끝났는데 남은 요청을 닫는다. 반영하지 않은 결정이나 만료의 재개 신호를 `execution-continuation` 에 다시 넣고 보내지 못한 알림을 보낸다 | [SOP 승인 요청 — 데이터 모델과 API 「정리 작업」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업) |
 
-모니터링 레지스트리 `MONITORED_QUEUES` 는 이 표를 기준으로 삼는다. 현재 구현은 레지스트리에 `agent-memory-extraction` 이 빠져 있다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
+모니터링 레지스트리 `MONITORED_QUEUES` 는 이 표를 기준으로 삼는다.
 
 실행 엔진 큐(`execution-run` · `execution-continuation` · `background-execution`)의 재시도 · 작업 옵션과 DLQ 모니터링은 [실행 엔진 큐 옵션과 DLQ 모니터링](CLE-PLAT-QUEUE-ENGINE.md) 이 정한다.
 
@@ -203,6 +203,3 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - 기각: 외부 패키지(`@nest-lab/throttler-storage-redis` 등)를 쓴다. 새 의존성을 심사하는 부담이 커서 사람이 뺐다(2026-11-20).
 
 250ms 상한과 실패 뒤 5초 대기의 근거는 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「저장소」 에 있다.
-
-
-

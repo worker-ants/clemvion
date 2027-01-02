@@ -2,19 +2,19 @@
 id: "CLE-CHAT-CORE-FLOW"
 title: "채팅 채널 — 처리 흐름과 대화"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-CORE"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-CORE"]
 area: "CLE-CHAT"
-content_hash: "1bdcbe6bf2e0131dc7025cafe5aa9dedc5e9abb8fd56a2d24fc9ed768e7556bf"
+content_hash: "e1d95fdc4e952b8bb35392b467037f87452dd5d26c5f280847f804509ce5e716"
 read_as: "approved_fallback"
-task: "CLE-T-4E7W5Y"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "2c961ea4b169d0eaa96b33fc237bccd1a56c9bbf8d341b8b49acdc6c25ccf7d0"
-etag: "sha256-08a2047250d3abb2790eb4218b039d9160bd3a49b5248511e5fc314091453163"
+mirror_sha256: "d2f8faaf5bd4699224e4fc1abc6a9edd99ff2dff9fb286fa03ae3cbc00050296"
+etag: "sha256-8fafd864b7c57f08f080269192cb6b61bd5860f04abfcfadba55434b4a0fb915"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-08a2047250d3abb2790eb4218b039d9160bd3a49b5248511e5fc314091453163"
 
 | 시나리오 | 설명 |
 |---|---|
-| Telegram 봇 위의 AI 어시스턴트 | 사용자가 `/start` 를 보내면 워크플로우가 시작된다. 멀티턴 AI 노드와 자연스럽게 대화한 뒤 결과를 안내한다 |
+| Telegram 봇 위의 AI 어시스턴트 | 사용자가 `/start` 를 보내면 워크플로우가 시작된다. 멀티턴 AI 노드와 대화한 뒤 결과를 안내한다 |
 | Telegram 봇 위의 결재 흐름 | 사용자가 메시지를 보내면 워크플로우가 Form 노드로 필드마다 질문하고 마지막에 결과를 알린다 |
 | Telegram 봇 위의 데이터 시각화 | 사용자 명령에 워크플로우가 Chart·Table·Carousel 을 렌더한다. 1차 범위는 MarkdownV2 monospace 텍스트와 선택 버튼이고 후속 범위는 SSR PNG `sendPhoto` 다 |
 
@@ -45,6 +45,7 @@ sequenceDiagram
   participant D as ChatChannelDispatcher
   U->>TG: /start, 텍스트, 버튼 탭
   TG->>H: POST /api/hooks/:endpointPath
+  H->>H: 트리거 조회와 서명 검증
   H->>A: parseUpdate(raw), 50ms 이내
   alt 새 대화
     H->>E: execute() 시작
@@ -120,7 +121,7 @@ sequenceDiagram
 
 ## 단일 sink 구독
 
-`ChatChannelDispatcher` 는 `onModuleInit` 에서 실행 엔진의 단일 sink `WebsocketService.executionEvents$`(RxJS Subject)를 직접 구독한다. 이 Subject 에 값을 넣는 발행 함수는 `WebsocketService.emitToExecution` 이다. dispatcher 는 EIA 알림 웹훅 발송기(`NotificationDispatcher`), SSE 어댑터와 같은 facade 계층의 형제 listener 이고 그 하위 소비자가 아니다. 같은 프로세스 안에서는 Redis pub/sub 을 거치지 않는다. EIA 알림 웹훅과 채팅 채널 발송은 같은 단일 sink 에서 커밋 뒤 fan-out 되므로 둘 다 트랜잭션 커밋 뒤 발송([External Interaction API 「트랜잭션과 발송 순서」](../CLE-IX/CLE-EIA.md#트랜잭션과-발송-순서))을 지킨다. 채널 어댑터는 엔진 내부 코드를 부르지 않는다. 이 추가 facade 사용은 [External Interaction API 「단일 싱크와 외부 facade」](../CLE-IX/CLE-EIA.md#단일-싱크와-외부-facade) 가 허용한다. 트리거 단위로 이벤트를 거르는 레지스트리는 [어댑터 라이프사이클과 listener 레지스트리](CLE-CHAT-CORE-LISTENER.md) 가 정한다.
+`ChatChannelDispatcher` 는 `onModuleInit` 에서 실행 엔진의 단일 sink `WebsocketService.executionEvents$`(RxJS Subject)를 직접 구독한다. 발행 함수는 `WebsocketService.emitToExecution` 이다. dispatcher 는 EIA 알림 웹훅 발송기(`NotificationDispatcher`), SSE 어댑터와 같은 facade 계층의 형제 listener 이고 그 하위 소비자가 아니다. 같은 프로세스 안에서는 Redis pub/sub 을 거치지 않는다. EIA 알림 웹훅과 채팅 채널 발송은 같은 단일 sink 에서 커밋 뒤 fan-out 되므로 둘 다 트랜잭션 커밋 뒤 발송([External Interaction API 「트랜잭션과 발송 순서」](../CLE-IX/CLE-EIA.md#트랜잭션과-발송-순서))을 지킨다. 채널 어댑터는 엔진 내부 코드를 부르지 않는다. 이 추가 facade 사용은 [External Interaction API 「단일 싱크와 외부 facade」](../CLE-IX/CLE-EIA.md#단일-싱크와-외부-facade) 가 허용한다. 트리거 단위로 이벤트를 거르는 레지스트리는 [어댑터 라이프사이클과 listener 레지스트리](CLE-CHAT-CORE-LISTENER.md) 가 정한다.
 
 ## 인증과 보안
 

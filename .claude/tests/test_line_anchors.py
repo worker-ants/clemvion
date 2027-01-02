@@ -489,6 +489,7 @@ class PromptPayloadIntegrationTest(unittest.TestCase):
     """
 
     GUTTER = re.compile(r"^(\s*\d+)\|")
+    WITHHELD_LIST = re.compile(r"^## 직접 읽을 파일\n.*?(?=^## )", re.M | re.S)
 
     # Two fixtures, because the two block kinds need different inputs:
     #   - diff blocks need an actual diff  → a commit
@@ -645,11 +646,15 @@ class PromptPayloadIntegrationTest(unittest.TestCase):
 
         _, prompts = self._prepare_commit()
         for name, body in prompts.items():
-            # Slack covers the per-file wrapper overhead the budget accounts for
-            # approximately; the point is that the gutter did not blow the cap.
+            # `build_agent_prompt` adds the list of withheld files on top of the cap by
+            # design, and its length grows with the fixture commit. Leave it out.
+            listed = self.WITHHELD_LIST.search(body)
+            size = len(body) - (len(listed.group(0)) if listed else 0)
+            # Slack covers the reading plan, the page markers and the per-file wrapper
+            # overhead; the point is that the gutter did not blow the cap.
             self.assertLessEqual(
-                len(body), cap + 2048,
-                f"{name}: {len(body)} chars exceeds the {cap}-char cap",
+                size, cap + 2048,
+                f"{name}: {size} chars exceeds the {cap}-char cap",
             )
 
 

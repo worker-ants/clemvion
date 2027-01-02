@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-TOOLS"
 title: "AI 어시스턴트 도구"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "ea8ca97b090a59747aea7ce80ae50183043afd0dddbb9ce9a71d42efaf7913cb"
+content_hash: "a8c260289264b94ed49e6abd449227144fa99a399e3dd24d178655eaee90d01f"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-DNQE7J"
 source_paths: ["spec/3-workflow-editor/4-ai-assistant.md"]
-mirror_sha256: "d3df76d070db75afaf1419c1ca4276099c01eff6f50a5ac67a79a1247f5fb1b5"
-etag: "sha256-e498bb6a04238bfa354a6967d9f0186d9f32923b02bfc8ad00a54332d004b3eb"
+mirror_sha256: "96a45d6919b1169d5d035601f942fb76a7e0da3d774deae66b4da2b5e6b34799"
+etag: "sha256-e11f74b1ff17bac49a0dcb2e61e2d1c607e1a52aac549dec6e099287f6edf642"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/3-workflow-editor/4-ai-assistant.md` (§4, §8 워크플로우 조립 규칙 중 버튼 ID 부여, Rationale 의 에러 풍부화 Part A·프로바이더 이상동작 4·11·실행 조회 도구 결정·Runtime ports hint) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -180,7 +180,7 @@ interface Step {
 ## 구현 위치
 
 - `codebase/backend/src/modules/workflow-assistant/tools/tool-definitions.ts` (도구 스키마, `TOOL_KIND_BY_NAME`)
-- `codebase/backend/src/modules/workflow-assistant/tools/explore-tools.service.ts` (탐색·실행 조회 도구. `requesterIsWorkflowAuthor` 가 요청자가 워크플로우 작성자인지 판정하고 `list_integrations` 가 그 결과로 개인 통합을 뺀다)
+- `codebase/backend/src/modules/workflow-assistant/tools/explore-tools.service.ts` (탐색·실행 조회 도구. `integrationScopeFor` 가 요청자에게 보여 줄 통합 범위를 정하고 `list_integrations` 가 그 범위로 개인 통합을 뺀다)
 - `codebase/backend/src/modules/workflow-assistant/tools/assistant-tool-router.service.ts` (도구 이름 → kind 분류와 탐색 dispatch)
 - `codebase/backend/src/nodes/core/button-slug.util.ts` (버튼 ID slug)
 - `codebase/backend/src/scripts/migrate-button-ids.ts` (빈 버튼 ID backfill)
@@ -207,3 +207,4 @@ interface Step {
 - `ShadowResult` 를 discriminated union 으로 바꾸기
 - `ShadowWorkflow` 의 책임 나누기(`ShadowWorkflowErrorAdvisor`)
 - `schemaCache` 응답을 명시 구조(`{ ok, data, cached, warning }`)로 감싸기
+

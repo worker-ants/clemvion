@@ -214,9 +214,10 @@ describe('CodeHandler', () => {
 
     // `preserve-caught-error`(eslint 10 recommended) 대응으로 붙인 `cause: err` 를 잠근다.
     // 바로 위 케이스는 `.message` 만 보므로 `cause` 를 떼도 GREEN 이다 — 이 케이스가 그 축이다.
-    // 기준의 정본은 `spec/5-system/3-error-handling.md` §6.3.1(C1 AND C2) — 여기 요약을
-    // 두지 않는다. 이 자리가 만족하는 방식만 적는다: C1 — 감싼 message 가 원본
-    // `err.message` 를 이미 싣는다. C2 — `isolated-vm` 컴파일 예외는 `SyntaxError` 이고
+    // 기준의 정본은
+    // [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 이라 여기 요약을 두지 않는다.
+    // 이 자리가 만족하는 방식만 적는다: 조건 1 — 감싼 message 가 원본
+    // `err.message` 를 이미 싣는다. 조건 2 — `isolated-vm` 컴파일 예외는 `SyntaxError` 이고
     // own property 가 `message`/`stack` 뿐이라 민감 정보가 붙지 않는다(실측 근거는
     // `code.handler.ts` 의 같은 주석).
     it('원본 컴파일 예외를 `cause` 로 보존한다 (cause 제거 시 RED)', async () => {
@@ -242,7 +243,7 @@ describe('CodeHandler', () => {
       expect(thrown.message).toContain((cause as Error).message);
     });
 
-    // C2 캐너리 — 형제 `expression-resolver.service.spec.ts` 와 같은 축(enumerable own key).
+    // 조건 2 캐너리 — 형제 `expression-resolver.service.spec.ts` 와 같은 축(enumerable own key).
     // 왜 enumerable 인지, 왜 `message`/`stack` 이 안 잡히는지는 정본인
     // `packages/expression-engine/src/__tests__/error-shape.spec.ts` 상단 주석에 있다
     // (종전에는 형제 spec 을 가리켰는데, 그쪽도 사본이라 한 다리를 더 건너야 했다).
@@ -251,7 +252,7 @@ describe('CodeHandler', () => {
     // 예외는 `Object.keys` = `[]`, `getOwnPropertyNames` = `['stack','message']`). 즉
     // `isolated-vm` 이 호스트로 넘겨 주는 것은 표준 `Error` 모양뿐이고 부가 속성이 없다.
     // 상류가 진단 필드(예: 소스 경로·isolate 식별자)를 얹기 시작하면 이 단언이 RED 로 알린다.
-    it('C2 캐너리 — `cause` 에 enumerable own 속성이 하나도 붙지 않는다', async () => {
+    it('조건 2 캐너리 — `cause` 에 enumerable own 속성이 하나도 붙지 않는다', async () => {
       const thrown = await captureRejected(() =>
         handler.execute(null, { code: 'this is ( not valid js' }, context),
       );

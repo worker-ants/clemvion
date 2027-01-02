@@ -5,8 +5,8 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
-import type { Redis } from 'ioredis';
 import { RedisConnectionProvider } from './redis-connection.provider';
+import { RedisSubscriberConnection } from './redis-subscriber-connection';
 import { BusinessMetricsService } from '../../modules/metrics/business-metrics.service';
 
 /**
@@ -51,7 +51,7 @@ export const INTEGRATION_CACHE_INVALIDATE_CHANNEL =
 export class IntegrationCacheBus implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(IntegrationCacheBus.name);
   private readonly invalidators = new Set<IntegrationCacheInvalidator>();
-  private subscriber: Redis | null = null;
+  private readonly subscriber = new RedisSubscriberConnection();
 
   constructor(
     private readonly redis: RedisConnectionProvider,
@@ -103,23 +103,20 @@ export class IntegrationCacheBus implements OnModuleInit, OnModuleDestroy {
       );
       return;
     }
-    // duplicate() 는 base 연결의 옵션(lazyConnect: true 포함)을 그대로 상속한다 —
-    // 따라서 아래 subscribe() 호출 전까지 실제 TCP 연결은 일어나지 않고, subscribe 가
-    // connect 를 트리거한다. 'error' 핸들러를 subscribe 전에 등록해 연결 단계 오류가
-    // unhandled 로 프로세스를 죽이지 않게 한다.
-    const sub = base.duplicate();
-    sub.on('error', (err: Error) => {
-      this.logger.error(
-        `integration cache subscriber 연결 오류: ${err.message}`,
-      );
-      this.metrics?.recordRedisFailOpen(
-        'integration_cache_bus',
-        'subscribe_failed',
-      );
-    });
-    sub.on('message', (channel: string, message: string) => {
-      if (channel !== INTEGRATION_CACHE_INVALIDATE_CHANNEL) return;
-      this.runInvalidators(message);
+    const sub = this.subscriber.open(base, {
+      onError: (err) => {
+        this.logger.error(
+          `integration cache subscriber 연결 오류: ${err.message}`,
+        );
+        this.metrics?.recordRedisFailOpen(
+          'integration_cache_bus',
+          'subscribe_failed',
+        );
+      },
+      onMessage: (channel, message) => {
+        if (channel !== INTEGRATION_CACHE_INVALIDATE_CHANNEL) return;
+        this.runInvalidators(message);
+      },
     });
     // lazyConnect 연결이라 subscribe 가 connect 를 트리거한다.
     sub
@@ -135,7 +132,6 @@ export class IntegrationCacheBus implements OnModuleInit, OnModuleDestroy {
           'subscribe_failed',
         );
       });
-    this.subscriber = sub;
   }
 
   private runInvalidators(integrationId: string): void {
@@ -163,9 +159,7 @@ export class IntegrationCacheBus implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    const sub = this.subscriber;
-    this.subscriber = null;
-    if (sub) await sub.quit().catch(() => undefined);
+    await this.subscriber.close();
   }
 }
 

@@ -3,6 +3,7 @@
 
 import type { Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
+import { RedisSubscriberConnection } from '../../common/redis/redis-subscriber-connection';
 import { errorMessage } from '../../common/utils/error-message';
 import { TimeoutError, withTimeout } from '../../common/utils/with-timeout';
 import type {
@@ -43,7 +44,7 @@ export interface SseFanoutHandlers {
  * `ready` 가 되면 다시 구독).
  */
 export class SseSignalBus {
-  private subscriber: Redis | null = null;
+  private readonly subscriber = new RedisSubscriberConnection();
   private handlers: SseFanoutHandlers | null = null;
   /** 실행별 live 채널 구독의 참조 수와 SUBSCRIBE 확인. */
   private readonly liveChannels = new Map<
@@ -61,34 +62,30 @@ export class SseSignalBus {
 
   /** 구독 연결을 열고 닫기 채널을 구독한다. */
   start(base: Redis): void {
-    const sub = base.duplicate({
-      connectionName: SSE_SUBSCRIBER_CONNECTION_NAME,
-    });
-    sub.on('error', (err: Error) =>
-      this.degrade('구독 연결', 'subscribe_failed', err),
-    );
-    sub.on('message', (channel: string, message: string) =>
-      this.onMessage(channel, message),
-    );
     // 첫 준비 전에 보낸 SUBSCRIBE 는 오프라인 큐에서 기다렸다가 처리되고, 그 확인은 `retainLive` 가 기다리거나 늦은 확인으로
     // 알린다. 그래서 놓친 구간을 알리는 것은 끊겼다가 다시 준비됐을 때뿐이다.
     let readyBefore = false;
-    sub.on('ready', () => {
-      this.health.recover('구독 연결');
-      this.resubscribe(sub, readyBefore);
-      readyBefore = true;
-    });
+    const sub = this.subscriber.open(
+      base,
+      {
+        onError: (err) => this.degrade('구독 연결', 'subscribe_failed', err),
+        onMessage: (channel, message) => this.onMessage(channel, message),
+        onReady: (connection) => {
+          this.health.recover('구독 연결');
+          this.resubscribe(connection, readyBefore);
+          readyBefore = true;
+        },
+      },
+      { connectionName: SSE_SUBSCRIBER_CONNECTION_NAME },
+    );
     sub.subscribe(SSE_CLOSE_CHANNEL).catch((err: unknown) => {
       this.degrade('닫기 채널 구독', 'subscribe_failed', err);
     });
-    this.subscriber = sub;
   }
 
   async stop(): Promise<void> {
-    const sub = this.subscriber;
-    this.subscriber = null;
     this.liveChannels.clear();
-    if (sub) await sub.quit().catch(() => undefined);
+    await this.subscriber.close();
   }
 
   /** 다른 서버 인스턴스에서 온 이벤트 · 닫기 신호를 받을 쪽을 건다. */
@@ -104,7 +101,7 @@ export class SseSignalBus {
    * 인스턴스의 이벤트는 구독 연결이 다시 `ready` 가 된 뒤부터 받는다.
    */
   retainLive(executionId: string): Promise<boolean> {
-    const sub = this.subscriber;
+    const sub = this.subscriber.current;
     if (!sub) return Promise.resolve(false);
     const existing = this.liveChannels.get(executionId);
     if (existing) {
@@ -150,7 +147,7 @@ export class SseSignalBus {
     state.refs -= 1;
     if (state.refs > 0) return;
     this.liveChannels.delete(executionId);
-    const sub = this.subscriber;
+    const sub = this.subscriber.current;
     if (!sub) return;
     sub.unsubscribe(sseLiveChannel(executionId)).catch((err: unknown) => {
       this.degrade('live 채널 구독 해제', 'subscribe_failed', err);

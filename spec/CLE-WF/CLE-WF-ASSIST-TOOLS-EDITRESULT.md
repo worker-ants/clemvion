@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-TOOLS-EDITRESULT"
 title: "AI 어시스턴트 도구 — 편집 응답의 포트와 선택 후보"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST-TOOLS"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST-TOOLS"]
 area: "CLE-WF"
-content_hash: "60e2a8362c92d15ec4b98b7ba476cabc3448f7eddc49cd4a60e258bdcff44e95"
+content_hash: "a5f8f3501fad26463a9ce3518e1a03b6193ba58257d88ab88222af5538be878b"
 read_as: "approved_fallback"
-task: "CLE-T-9RAN3Y"
+task: "CLE-T-DNQE7J"
 source_paths: []
-mirror_sha256: "b1ab814bab7b1a6f9ed3febda768ca95b54a5211b2d337701192d47a95808db6"
-etag: "sha256-5d1c0ccbd7cf9501a72e5b1c97fa5c08f51de8bc8a27f1f735a804b11e7e0004"
+mirror_sha256: "19641062ae2c2a34b281ab0b36a5e1af8a474bb47ec2e350b8e81560e1910eba"
+etag: "sha256-296d79a914d849bf5b8f34db5b84f43a6dd957d7ee0393479420d169c1a7a2b0"
 ---
 ## 개요
 
@@ -71,7 +71,7 @@ interface CandidateEntry {
 | `kb-selector` | 지식 저장소(`KnowledgeBase`) | `workspace_id` 일치. 이름 오름차순. 여러 개를 고를 수 있다 |
 | `workflow-selector` | 워크플로우(`Workflow`) | 같은 `workspace_id` 이고 `id != session.workflow_id`(현재 편집 중인 워크플로우 제외). 최근 수정 순 |
 
-`list_integrations` 와 두 통합 위젯(`integration-selector` · `mcp-server-selector`)은 같은 함수(`requesterIsWorkflowAuthor`)로 요청자가 워크플로우 작성자인지 판정한다. 편집 중인 워크플로우를 찾지 못하거나 작성자를 알 수 없으면 요청자를 작성자가 아닌 것으로 보고 요청자의 개인 통합도 뺀다. [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)이 워크플로우 작성자를 알 수 없는 참조를 통과시키지 않는 것과 같은 방향이다.
+`list_integrations` 와 두 통합 위젯(`integration-selector` · `mcp-server-selector`)은 같은 함수(`integrationScopeFor`)로 요청자에게 보여 줄 통합 범위를 정한다. 요청자가 워크플로우 작성자가 아니면 조직 통합만 보여 준다. 편집 중인 워크플로우를 찾지 못하거나 작성자를 알 수 없으면 요청자를 작성자가 아닌 것으로 보고 요청자의 개인 통합도 뺀다. [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)이 워크플로우 작성자를 알 수 없는 참조를 통과시키지 않는 것과 같은 방향이다.
 
 위젯마다 후보는 20개까지다. 넘는 후보는 응답에서 자르고 프론트엔드는 후보 선택기에 "Settings 에서 더 많은 후보 보기" 링크를 붙인다.
 
@@ -174,3 +174,4 @@ interface RuntimePortDescriptor {
 
 - `resolveEffectiveOutputPorts` 를 바꾸면 frontend `resolveDynamicPorts` 와 동작이 같은지 확인한다. 두 파일이 각자 테스트를 가지므로 한쪽만 고치면 품질 점검이 거짓 양성·거짓 음성을 낸다. 새 `DynamicPortsSpec.kind` 를 더하면 양쪽에 동시에 분기를 더한다.
 - `DANGLING_OUTPUT_PORTS` 의 weak·strong 경계를 바꾸면 `resolve-dynamic-ports.spec.ts` 의 `isUserConfigured` 단언과 `review-workflow.spec.ts` "does NOT flag weak ports" 를 함께 고친다.
+

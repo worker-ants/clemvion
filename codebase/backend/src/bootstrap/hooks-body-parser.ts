@@ -4,7 +4,7 @@ import type { IncomingMessage } from 'http';
 
 const logger = new Logger('HooksBodyParser');
 
-/** 본문 파서를 스코프하는 라우트 prefix (`main.ts` 가 `app.use(HOOKS_ROUTE_PREFIX, ...)`). */
+/** 본문 파서를 스코프하는 라우트 prefix (`registerRequestPipeline` 이 `app.use(HOOKS_ROUTE_PREFIX, ...)`). */
 export const HOOKS_ROUTE_PREFIX = '/api/hooks';
 
 /**
@@ -102,8 +102,8 @@ export function createHooksBodyParsers(
  * 전역 본문 파서 (json + form-urlencoded, 기본 100KB) — Nest 기본 파서 대체.
  *
  * `main.ts` 가 `NestFactory.create(AppModule, { bodyParser: false })` 로 Nest 기본 파서를
- * 끄므로, **모든 라우트**의 본문 파싱을 직접 책임진다. hooks 파서를 먼저 등록해 `/api/hooks/*`
- * 를 1MB 로 처리한 뒤(`req._body` 세팅), 이 전역 파서가 그 외 라우트를 100KB 로 처리한다
+ * 끄므로, **모든 라우트**의 본문 파싱을 직접 책임진다. `registerRequestPipeline` 이 hooks 파서를 먼저 등록해
+ * `/api/hooks/*` 를 1MB 로 처리한 뒤(`req._body` 세팅), 이 전역 파서가 그 외 라우트를 100KB 로 처리한다
  * (hooks 는 `req._body` 가드로 재파싱 skip). rawBody 보존은 두 파서 공통.
  */
 export function createGlobalBodyParsers(

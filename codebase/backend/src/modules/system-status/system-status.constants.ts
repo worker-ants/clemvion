@@ -1,3 +1,4 @@
+import { AGENT_MEMORY_EXTRACTION_QUEUE } from '../agent-memory/queues/agent-memory-extraction.queue';
 import { BACKGROUND_EXECUTION_QUEUE } from '../execution-engine/queues/background-execution.queue';
 import {
   CONTINUATION_EXECUTION_QUEUE,
@@ -88,6 +89,11 @@ export const MONITORED_QUEUES: readonly MonitoredQueue[] = [
   },
   { name: DOCUMENT_EMBEDDING_QUEUE, group: 'knowledge-base', concurrency: 3 },
   { name: GRAPH_EXTRACTION_QUEUE, group: 'knowledge-base', concurrency: 2 },
+  {
+    name: AGENT_MEMORY_EXTRACTION_QUEUE,
+    group: 'knowledge-base',
+    concurrency: 2,
+  },
   { name: NOTIFICATION_WEBHOOK_QUEUE, group: 'integration', concurrency: 1 },
   { name: CAFE24_REFRESH_QUEUE, group: 'integration', concurrency: 1 },
   { name: MAKESHOP_REFRESH_QUEUE, group: 'integration', concurrency: 1 },

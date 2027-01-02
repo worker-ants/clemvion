@@ -2,19 +2,19 @@
 id: "CLE-TRIG-WEBHOOK-LIMIT"
 title: "웹훅 — 요청 제한과 남용 방어"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-WEBHOOK"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-WEBHOOK"]
 area: "CLE-TRIG"
-content_hash: "4f1ab219706a9cae3f292318aed54ee172c6c289e502eec914daa87b0914781c"
+content_hash: "1247cf6a1c4b1846ad8a50ff149ef6a6e0c86226c881f350dc1874d696f6077c"
 read_as: "approved_fallback"
-task: "CLE-T-XQYZR7"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "7683e7b93025e5c9af8851d5426afeeba3cf16fc1fee363e2c9a476ec04c1b78"
-etag: "sha256-fdc09f8dd0a73884f2008d168b07ddd9edc72d79f214e54d151e479152f345ce"
+mirror_sha256: "b22684143439b7c121af5c8b7df93e08a05dcc2a84afdaeeabec8a4c5bc2fdce"
+etag: "sha256-954b7adb9ac45125a2077082e76cc0a4586cc08087b64c8c353c1b8d23d5c1af"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ etag: "sha256-fdc09f8dd0a73884f2008d168b07ddd9edc72d79f214e54d151e479152f345ce"
 - 인증 웹훅: `/api/hooks/*`(`HOOKS_ROUTE_PREFIX` 상수) 라우트 전용 body-parser(`createHooksBodyParsers`, `src/bootstrap/hooks-body-parser.ts`)가 본문을 1MB(기본)까지 받는다. `HOOKS_MAX_BODY_BYTES` 로 바꿀 수 있고 과도한 설정으로 인한 메모리 부족을 막으려고 상한 `HOOKS_MAX_BODY_BYTES_CEILING`(16MiB)으로 자른다. 넘으면 body-parser 가 413 을 던지고 `GlobalExceptionFilter` 가 표준 봉투 `PAYLOAD_TOO_LARGE` 로 바꾼다.
 - 공개 웹훅: 그 위에서 `PublicWebhookThrottleGuard` 가 32KB(`DEFAULT_MAX_BODY_BYTES`, config `publicWebhook.maxBodyBytes`)를 넘으면 `413 PUBLIC_WEBHOOK_BODY_TOO_LARGE` 로 더 막는다. 채팅 채널 트리거는 이 32KB 를 받지 않고 인증 웹훅과 같은 1MB 파서 상한만 받는다.
 - 그 밖의 라우트: 전역 100KB(`createGlobalBodyParsers`)를 명시로 등록해 웹훅이 아닌 라우트의 방어선을 지킨다.
-- 파서 등록 순서: `main.ts` 는 `NestFactory.create(AppModule, { bodyParser: false })` 로 Nest 기본 파서를 끄고 hooks 파서(1MB)를 먼저, 전역 파서(100KB)를 다음에 직접 등록한다. hooks 파서가 먼저 파싱해 `req._body` 를 세우면 뒤의 전역 파서는 hooks 요청을 다시 파싱하지 않는다. 두 파서는 공통 `verify` 로 rawBody 를 보존해 HMAC 검증과 맞는다.
+- 파서 등록 순서: `main.ts` 는 `NestFactory.create(AppModule, { bodyParser: false })` 로 Nest 기본 파서를 끄고 `registerRequestPipeline`(`src/bootstrap/request-pipeline.ts`)을 부른다. 이 함수가 hooks 파서(1MB)와 [절차집 파서](../CLE-SOP/CLE-SOP-BOOK-UI.md#본문-한도는-1mb-다)(1MB)를 먼저, 전역 파서(100KB)를 나중에 등록한다. hooks 파서가 먼저 파싱해 `req._body` 를 세우면 뒤의 전역 파서는 hooks 요청을 다시 파싱하지 않는다. hooks 파서와 전역 파서는 공통 `verify` 로 rawBody 를 보존해 HMAC 검증과 맞는다.
 
 ## 호출 빈도 제한
 
@@ -70,6 +70,7 @@ IP 를 알 수 없는 요청은 `<ip>` 자리에 sentinel(`__no_client_ip__`, `U
 - `codebase/backend/src/modules/hooks/hook-trigger-throttler.guard.ts` (이 라우트의 전역 요청 한도. `@DeferGlobalThrottle()` 로 비킨 전역 가드 대신 `PublicWebhookThrottleGuard` 뒤에서 같은 한도로 세고 서명 참조가 있는 채팅 채널 트리거는 세지 않는다. 판정 `isSignedChatChannelTrigger` 는 `codebase/backend/src/modules/chat-channel/chat-channel-secret-refs.ts`), `codebase/backend/src/modules/hooks/hooks-throttle.wire.spec.ts` (가드 체인 확인)
 - `codebase/backend/src/modules/hooks/public-webhook-quota.service.ts` (Redis fixed-window 카운터, 분당·시간당 상한)
 - `codebase/backend/src/bootstrap/hooks-body-parser.ts`
+- `codebase/backend/src/bootstrap/request-pipeline.ts` (`registerRequestPipeline`, 파서 등록 순서)
 
 ## Rationale
 
@@ -113,3 +114,4 @@ IP 를 알 수 없는 요청은 `<ip>` 자리에 sentinel(`__no_client_ip__`, `U
 - 모든 채팅 채널 트리거를 빼면 서명 참조가 없는 트리거에 IP 단위 한도가 하나도 남지 않는다. 그 트리거에 서명 검증 실패 한도가 걸리지 않고 대화 단위 한도는 피할 수 있는 사정은 [본문 크기를 공개와 인증으로 나눈 이유](#본문-크기를-공개와-인증으로-나눈-이유) 에 적었다.
 - 판정(`isSignedChatChannelTrigger`)은 인바운드 인증기가 서명을 검증하는 조건과 같다. 저장된 참조만 보고 시크릿을 읽지 않으므로 요청마다 DB · 시크릿 저장소 조회가 늘지 않는다.
 - 공개 웹훅 한도는 이 결정과 상관없다. 채팅 채널 트리거면 서명 참조 유무와 상관없이 공개 웹훅 한도를 받지 않는다([본문 크기를 공개와 인증으로 나눈 이유](#본문-크기를-공개와-인증으로-나눈-이유)).
+

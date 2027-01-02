@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-API"
 title: "용어 사전 — API 와 개발 규약"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "2d9adf56a817bf17e5c29fd02e1e75953eb37d44b879f075092683d47887f31e"
-read_as: "approved"
-task: null
+content_hash: "8b2045ac1e0a833726052ebe0338d375c1983c2056d65aed4c43c829b8a86b0f"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "8635a6545f6435cf94211894d1b7e2c00dbc2c694451049d81d97b88ed918c13"
-etag: "sha256-754b6e18009ebade72f1e95795f57fefd94506bf05a63ccd09e77621d0bd7889"
+mirror_sha256: "6a4c4db35a25b7658318fba49702d5af57dbb8b437970ed80e868cc4dc19eb8a"
+etag: "sha256-6f16c4bc4b918559a988597a1001dbf2c4c55dabe1fc935cdc118c352eba53fb"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ etag: "sha256-754b6e18009ebade72f1e95795f57fefd94506bf05a63ccd09e77621d0bd7889"
 | OpenAPI 문서 | OpenAPI, Swagger | `@nestjs/swagger` 로 만드는 API 문서와 그 작성 규약. | 없음 | [OpenAPI 문서화](CLE-API/CLE-API-SWAGGER.md) |
 | 응답 DTO·요청 DTO | response DTO, request DTO | OpenAPI 스키마에 쓰는 wire 형태 선언. 엔티티를 그대로 노출하지 않는다. | 없음 | [OpenAPI 문서화](CLE-API/CLE-API-SWAGGER.md) |
 | 응답 마스킹 | egress masking | DB 원문은 그대로 두고 REST·WebSocket·SSE·EIA 알림 웹훅·채팅 채널로 나갈 때만 자격 증명 값을 가리는 정책. | egress 마스킹, 값-패턴 마스킹(정책 이름으로) | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md) |
-| 마스킹 마커 | mask markers, `***`, `[REDACTED]`, `[REDACTED_DEPTH]` | 가린 값 자리에 남는 예약 문자열. | 마커(단독) | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md) |
+| 마스킹 마커 | mask markers, `***`, `[REDACTED]`, `[REDACTED_DEPTH]` | 가린 값 자리에 남는 예약 문자열. 남기는 표면에 따라 값 마커와 키 마커로 나눈다([용어 사전 — 통합](CLE-GLOSSARY-INT.md)). `[REDACTED_DEPTH]` 는 깊이 한도를 넘어 가린 자리에 남는다. | 마커(단독) | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md) |
 | 마스킹 값 재제출 거부 | `MASKED_VALUE_RESUBMITTED` | 수동 실행 경로(재실행의 입력 덮어쓰기, 워크플로우 실행 파라미터)로 마스킹 마커와 같은 값을 다시 보내면 400 으로 막는 규칙. 웹훅 수신과 스케줄은 대상이 아니다. | 없음 | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md) |
 | 다국어 | i18n | 화면 문구를 한국어와 영어로 제공하는 체계. 두 언어의 키가 같아야 한다. | 없음 | [다국어와 화면 문구](CLE-UI/CLE-UI-I18N.md) |
 | 화면 문구 사전 | dict, `dict/{ko,en}` | 메인 앱 화면 문자열 파일. 웹채팅 위젯은 별도 로컬 카탈로그를 쓴다. | 없음 | [다국어와 화면 문구](CLE-UI/CLE-UI-I18N.md) |
@@ -148,4 +148,3 @@ NERV Task `CLE-T-Y4RZGZ` 가 고쳤다. NERV Task `CLE-T-KYPH36` 이 [HTTP API �
 결정일: 2026-11-27
 
 NERV Task `CLE-T-2JG0HW` 8번 항목이다. 가드 대상 목록은 [세션과 토큰 — 운영 환경 가드](CLE-ACCT/CLE-ACCT-SESSION-GUARD.md#운영-환경-가드) 한 절에 있다. 기준 문서 칸이 상위 문서 [세션과 토큰](CLE-ACCT/CLE-ACCT-SESSION.md) 을 가리켜 목록을 찾으려면 한 번 더 따라가야 했다.
-

@@ -67,7 +67,11 @@ export class CandidateLookupService {
     const integrationScope = pending.some((field) =>
       INTEGRATION_WIDGETS.has(field.widget),
     )
-      ? this.integrationCandidateScope(workspaceId, userId, currentWorkflowId)
+      ? this.exploreTools.integrationScopeFor(
+          workspaceId,
+          currentWorkflowId,
+          userId,
+        )
       : Promise.resolve(undefined);
     return Promise.all(
       pending.map(async (field) => ({
@@ -81,19 +85,6 @@ export class CandidateLookupService {
         ),
       })),
     );
-  }
-
-  private async integrationCandidateScope(
-    workspaceId: string,
-    userId: string,
-    currentWorkflowId: string,
-  ): Promise<'organization' | undefined> {
-    const isAuthor = await this.exploreTools.requesterIsWorkflowAuthor(
-      workspaceId,
-      currentWorkflowId,
-      userId,
-    );
-    return isAuthor ? undefined : 'organization';
   }
 
   private async lookup(

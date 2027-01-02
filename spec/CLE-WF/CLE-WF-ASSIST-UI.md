@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-UI"
 title: "워크플로우 AI 어시스턴트 — 패널 화면"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST"]
 area: "CLE-WF"
-content_hash: "86a240d13f04ad276b2bf39070a8333f9da2dd6a2f9f0f22da40c848e12824e2"
+content_hash: "d2e0ecde108975a9c3b22031bce48322a886495b2393af727d3e57f53542fcc2"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-DNQE7J"
 source_paths: []
-mirror_sha256: "8f88b460759df0075727e96e67e19e2b233b9b0bf655cd7294600f433565c439"
-etag: "sha256-2dd8a86b03de02917073a5ddbfdc267fba2462e6aa999bc5d11017f52fc3dd93"
+mirror_sha256: "f33a1f891420ec7d6e18aee3a2c02bf5356e206e70b460a8705a6b1fa9cc37b9"
+etag: "sha256-c09b203f2d50335d3dd6118bb8009850c73d096df25900007bb51a4b0dd270bb"
 ---
 ## 개요
 
@@ -189,7 +189,7 @@ AI 어시스턴트를 처음 열거나 새 대화를 시작하면 보이는 화�
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/workflow-assistant/tools/explore-tools.service.ts` (통합 목록 도구, 작성자 판정 `requesterIsWorkflowAuthor`)
+- `codebase/backend/src/modules/workflow-assistant/tools/explore-tools.service.ts` (통합 목록 도구, 보여 줄 통합 범위 `integrationScopeFor`)
 - `codebase/backend/src/modules/workflow-assistant/tools/candidate-lookup.service.ts` (후보 선택기 후보 조회)
 - `codebase/frontend/src/components/editor/assistant-panel/*.ts`, `*.tsx` (패널, 메시지, 배지, 후보 선택기)
 - `codebase/frontend/src/lib/i18n/dict/ko/assistant.ts`, `codebase/frontend/src/lib/i18n/dict/en/assistant.ts` (에러 안내 문구 등 패널 문구)
@@ -244,7 +244,7 @@ AI 어시스턴트를 처음 열거나 새 대화를 시작하면 보이는 화�
 
 도구 호출 배지 요약은 영문 고정 문자열이라 한국어 로케일에서도 영문으로 보였다. NERV Task `CLE-T-F9QEJC` 가 고정 단어를 `assistant.toolBadge*` 사전 키로 옮겼고 `CLE-T-9T5MNG` 가 세션 생성 · 응답 실패 토스트를 옮겼다. [다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md#규칙) 규칙 1 의 예외 항목도 함께 지웠다.
 
-- **도구 인자 · 결과에서 온 값은 번역하지 않는다.** 노드 라벨은 워크플로우에 들어가는 이름이다. 노드 타입 · 설정 키 · 실행 상태 값 · 도구 이름은 코드 식별자다. 둘 다 사전에 둘 화면 문구가 아니어서 그대로 싣는다.
+- **도구 인자 · 결과에서 온 값은 번역하지 않는다.** 노드 라벨은 워크플로우에 들어가는 이름이다. 노드 유형 · 설정 키 · 실행 상태 값 · 도구 이름은 코드 식별자다. 둘 다 사전에 둘 화면 문구가 아니어서 그대로 싣는다.
 
 ### 남은 영문 폴백을 사전 키로 옮겼다
 

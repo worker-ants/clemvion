@@ -277,17 +277,3 @@ export function truncateForErrorDetails(
   if (str.length <= maxLen) return str;
   return `${str.slice(0, maxLen)}…(+${str.length - maxLen} chars truncated)`;
 }
-
-/**
- * Mask an email address for error `details`. Keeps the first character of
- * the local-part + domain suffix so operators can recognise the account
- * without exposing the full identifier. `alice@example.com` → `a***@example.com`.
- */
-export function maskEmailForErrorDetails(email: string): string {
-  const at = email.indexOf('@');
-  if (at <= 0) return '***';
-  const local = email.slice(0, at);
-  const domain = email.slice(at + 1);
-  const masked = local.length <= 1 ? '***' : `${local[0]}***`;
-  return `${masked}@${domain}`;
-}

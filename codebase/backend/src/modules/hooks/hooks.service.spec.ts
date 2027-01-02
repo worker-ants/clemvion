@@ -411,6 +411,22 @@ describe('HooksService', () => {
     }
   });
 
+  it('실행 시작 로그에는 endpointPath 가 아니라 트리거 ID 를 적는다', async () => {
+    triggerRepo.findOne.mockResolvedValue(activeTrigger);
+    engine.execute.mockResolvedValue('exec-1');
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    try {
+      await service.handleWebhook('endpoint-path-1', input);
+      const written = JSON.stringify(logSpy.mock.calls);
+      expect(written).toContain(
+        `Webhook trigger ${activeTrigger.id} started execution exec-1`,
+      );
+      expect(written).not.toContain('endpoint-path-1');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('extracts parameters from body and calls executor with { parameters, ...input }', async () => {
     triggerRepo.findOne.mockResolvedValue(activeTrigger);
     triggerRepo.save.mockImplementation((t) => Promise.resolve(t as Trigger));

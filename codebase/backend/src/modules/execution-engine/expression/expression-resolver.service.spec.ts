@@ -150,16 +150,16 @@ describe('ExpressionResolverService', () => {
     // 위 두 케이스는 `.message` 만 보므로 `cause` 를 떼도 GREEN 이다 — 이 케이스가 그 축이다.
     //
     // 부착 여부의 **기준은 여기 적지 않는다** — 정본은
-    // `spec/5-system/3-error-handling.md` §6.3.1(C1 AND C2)이다. 여기 요약을 두면 정본이
-    // 바뀔 때 갈린다(실제로 갈렸다: 이 주석은 한때 C1 만 적고 있었고, `--spec` 검토가
-    // "`cause` 는 `err` **객체 전체**를 붙인다" 를 짚어 C2 가 추가됐다).
+    // [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 이다. 여기 요약을 두면 정본이
+    // 바뀔 때 갈린다(실제로 갈렸다: 이 주석은 한때 조건 1 만 적고 있었고, `--spec` 검토가
+    // "`cause` 는 `err` **객체 전체**를 붙인다" 를 짚어 조건 2 가 추가됐다).
     //
-    // 이 자리가 그 기준을 어떻게 만족하는지만 적는다: C1 — 던지는 message 가 원본
-    // `err.message` 를 그대로 싣는다. C2 — 표현식 평가 예외라 message·name 밖에 **민감**
+    // 이 자리가 그 기준을 어떻게 만족하는지만 적는다: 조건 1 — 던지는 message 가 원본
+    // `err.message` 를 그대로 싣는다. 조건 2 — 표현식 평가 예외라 message·name 밖에 **민감**
     // 속성이 붙지 않는다(부가 own property 의 실측은 `expression-resolver.service.ts` 의
     // 같은 주석). 한정어 없이 "속성이 없다" 로 적으면 거짓이다 — `ExpressionError` 는
     // `code`/`position` 을 갖는다.
-    // 반대 사례(비부착)는 `SecretResolverService.resolve` 이고 §6.3.1 이 그것을 지목한다.
+    // 반대 사례(비부착)는 `SecretResolverService.resolve` 이고 정본이 그것을 지목한다.
     it('원본 예외를 `cause` 로 보존한다 (cause 제거 시 RED)', () => {
       const thrown = captureThrown(() =>
         service.resolveConfig({ url: '{{ $input. }}' }, baseContext),
@@ -171,8 +171,8 @@ describe('ExpressionResolverService', () => {
       expect(thrown.message).toContain((cause as Error).message);
     });
 
-    // C2 캐너리 — §6.3.1 의 C2("message·name 밖의 **민감** 정보를 속성으로 갖지 않는다")를
-    // 주석이 아니라 **단언**으로 잠근다. 위 케이스는 C1(감싼 message 가 원본을 싣는다)만
+    // 조건 2 캐너리 — 정본의 조건 2("message·name 밖의 **민감** 정보를 속성으로 갖지 않는다")를
+    // 주석이 아니라 **단언**으로 잠근다. 위 케이스는 조건 1(감싼 message 가 원본을 싣는다)만
     // 검증하므로, `cause` 에 민감 속성이 새로 붙어도 RED 가 나지 않았다.
     //
     // 축이 **enumerable** own key 인 이유는 정본이 따로 있다 —
@@ -207,7 +207,7 @@ describe('ExpressionResolverService', () => {
       ['ExpressionTypeError', '{{ $input.count.b.c }}', 'EXPR_TYPE_ERROR'],
       ['ExpressionFunctionError', '{{ unknownFn() }}', 'EXPR_FUNCTION_ERROR'],
     ])(
-      'C2 캐너리 — %s 의 `cause` enumerable own key 가 비민감 화이트리스트를 벗어나지 않는다',
+      '조건 2 캐너리 — %s 의 `cause` enumerable own key 가 비민감 화이트리스트를 벗어나지 않는다',
       (className, expression, expectedCode) => {
         const thrown = captureThrown(() =>
           service.resolveConfig({ url: expression }, baseContext),

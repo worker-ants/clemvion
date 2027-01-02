@@ -14,6 +14,7 @@ import {
   isPostgresLockNotAvailable,
   isPostgresUniqueViolation,
 } from '../db/pg-error';
+import { currentRequestId } from '../logging/request-context';
 
 /** http-errors(body-parser 등)·express 미들웨어 오류가 싣는 숫자 상태 필드. */
 type HttpErrorLike = { status?: number; statusCode?: number };
@@ -57,8 +58,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     'Request payload too large.';
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
-    const requestId = uuidv4();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    const requestId = currentRequestId(http.getRequest()) ?? uuidv4();
     const { status, code, message, details } = this.resolveError(
       exception,
       requestId,
