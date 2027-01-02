@@ -23,11 +23,13 @@ export const CAFE24_PLANNED_BY_RESOURCE: Record<
   Cafe24Resource,
   readonly Cafe24PlannedOperationEntry[]
 > = {
-  // All 18 resources are fully implemented as supported (2026-05-21).
+  // 2026-05-21 에 18 resource 를 모두 supported 로 올렸다. 2027-01-02 에 공식 문서에서 다시 확인한
+  // 세 행(mains 수정 · 삭제, Apple 로그인 연동 수정)을 planned 로 올렸다.
+  // 근거: `codebase/api-catalogs/cafe24/_overview.md` Rationale 의 G-3l 정정.
   // Final 6 store rows — `privacy_{boards,join,orders}_{get,update}` —
   // shipped here; catalog row 의 `planned → supported` 승격은
   // `codebase/api-catalogs/cafe24/store.md` 참조.
-  store: [],
+  store: [{ id: 'socials_apple_update' }],
   product: [],
   order: [],
   customer: [],
@@ -35,7 +37,7 @@ export const CAFE24_PLANNED_BY_RESOURCE: Record<
   design: [],
   promotion: [],
   application: [],
-  category: [],
+  category: [{ id: 'mains_update' }, { id: 'mains_delete' }],
   collection: [],
   supply: [],
   shipping: [],
