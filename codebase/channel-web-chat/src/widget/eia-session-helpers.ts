@@ -148,15 +148,15 @@ export type SeedOptions = {
 export type SeedTailDecision = "abort" | "defer" | "open";
 
 /**
- * seed 결과를 꼬리 블록의 할 일로 바꾼다. 두 호출부(`start()` · `applyConfig`)가 이 함수 하나로 판정한다.
+ * seed 결과를 꼬리 블록의 할 일로 바꾼다. 두 호출부(`start()` · `restoreSavedSession`)가 이 함수 하나로 판정한다.
  *
  * 갈래를 `switch` 로 모두 나열한다. `SeedOutcome` 에 갈래가 늘면 `never` 검사에서 컴파일이 깨지므로 그
  * 자리에서 새 갈래의 꼬리 동작을 정한다. 타입을 우회한 값이 런타임에 들어오면 `"abort"` 로 떨어진다
  * (fail-closed).
  *
  * 꼬리 블록 전체를 합치지 않고 판정만 뽑았다. 나머지는 두 호출부가 실제로 다르다.
- * - `live`: `start()` 는 `sessionRef.current` 가 비면 멈추고 `applyConfig` 는 복원한 `saved` 로 폴백한다.
- * - checkpoint: `applyConfig` 만 `clientRef` null 가드 안에서 `isAttemptStale(attempt)` 를 한 번 더 본다.
+ * - `live`: `start()` 는 `sessionRef.current` 가 비면 멈추고 `restoreSavedSession` 은 복원한 `saved` 로 폴백한다.
+ * - checkpoint: `restoreSavedSession` 만 client 가 있는 갈래에서 `isAttemptStale(attempt)` 를 한 번 더 본다.
  *   `start()` 는 world 축(`isStale(gen)`)만 본다.
  * - `openStream` · `scheduleRefresh`: 부작용이고 checkpoint 바로 뒤 동기 구간에 있어야 한다.
  *   `applyBootConfig` 의 catch 가드가 그 순서에 기댄다.

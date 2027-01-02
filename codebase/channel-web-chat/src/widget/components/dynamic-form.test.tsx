@@ -91,6 +91,17 @@ describe("DynamicForm — 필드 종류와 안내문", () => {
     expect(screen.getByText("받은 상품의 상태를 알려 주세요.")).toBeInTheDocument();
   });
 
+  it("라벨이 빈 문자열이면 필드 이름과 항목 값을 보인다", () => {
+    render(
+      <DynamicForm
+        config={{ fields: [{ name: "size", label: "", type: "select", options: [{ value: "L", label: "" }] }] }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("size")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "L" })).toBeInTheDocument();
+  });
+
   it("라디오는 고를 항목을 보이고 여러 줄 글 · 날짜 · 체크는 맞는 입력칸으로 그린다", () => {
     const onSubmit = vi.fn();
     render(<DynamicForm config={AI_CONFIG} onSubmit={onSubmit} />);

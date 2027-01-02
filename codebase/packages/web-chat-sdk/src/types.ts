@@ -39,6 +39,7 @@ export interface BootConfig {
  * `boot` 를 다시 보낸다.
  *
  * 위젯의 `BootIdentity`(`codebase/channel-web-chat/src/lib/eia-types.ts`)와 짝이다. 필드를 바꾸면 함께 바꾼다.
+ * 위젯의 `boot-decision.test.ts` 가 두 선언의 타입을 대조한다.
  */
 export interface BootIdentity {
   /** 바뀌지 않는 회원 ID. 1~128자. 숫자 회원 번호도 문자열로 보낸다. 이메일 · 전화번호는 넣지 않는다. */
