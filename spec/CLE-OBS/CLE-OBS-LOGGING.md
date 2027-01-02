@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING"
 title: "로깅과 헬스 체크"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "eb1377fa7983762667d4d1ca2bba996255a5aa0df6241f0da420e1311d66bd09"
+content_hash: "a5033e66a9dd0c2b61a0cde6215624bb7203551024feab9e5a8cd620bcd426ad"
 read_as: "approved_fallback"
 task: "CLE-T-J1YA0X"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "8cbaae73988c5170babdb51c1c3a5c9c63c4a1dd484fde2f3df4f35fe6dad10b"
-etag: "sha256-6b333d2813e4c374644daa11eea0a246f1a20996c28822cade034a5e60c01dbc"
+mirror_sha256: "b08b468a4d2aca076fd00a4da757cea0ed6c1acd4b242598c639c0ff33d9f380"
+etag: "sha256-6ad582390ec032faa58b4280c9e270f07a4b5728a1ef6f04e610eb649b7dc8b4"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md` (§6 로깅 정책, §7 헬스 체크, Rationale 의 `Error.cause` 항목), `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -112,7 +112,7 @@ flowchart LR
 필드 순서는 정하지 않는다. NestJS 가 더하는 `pid` 같은 필드도 그대로 남는다.
 
 - **형식 고르기**: 환경 변수 `LOG_FORMAT` 이 `json` 이면 위 형식이고 `text` 면 사람이 읽는 한 줄 텍스트다. 로거는 텍스트 줄에 `requestId` 필드를 붙이지 않는다. 메시지 문장에 적은 값은 그대로 나온다. 비었거나 모르는 값이면 `NODE_ENV=production` 은 `json`, 그 밖은 `text` 다. 마스킹은 두 형식에 똑같이 적용한다.
-- **요청 ID**: 요청을 받으면 본문을 읽기 전에 서버가 uuid v4 를 만든다. 그 요청을 처리하는 동안 남긴 로그와 에러 응답이 같은 값을 쓴다. 클라이언트가 보낸 요청 ID 헤더는 읽지 않는다. HTTP 요청이 아닌 일(워커, 예약 작업, WebSocket 메시지, 부팅)의 로그에는 `requestId` 가 없다.
+- **요청 ID**: 요청을 받으면 본문을 읽기 전에 서버가 uuid v4 를 만든다. 그 요청을 처리하는 동안 남긴 로그와 에러 응답이 같은 값을 쓴다. 클라이언트가 보낸 요청 ID 헤더는 읽지 않는다. HTTP 요청이 아닌 일(워커, 예약 작업, WebSocket 메시지, 부팅)의 로그에는 `requestId` 가 없다. 요청을 처리하다 열린 공유 연결의 로그는 예외다(아래 Rationale).
 - **요청 로그**: `LoggingInterceptor` 가 `METHOD 경로 status Nms` 를 남긴다. 쿼리 문자열은 남기지 않는다. 이름에 `token` 이 든 경로 변수와 웹훅의 `endpointPath` 는 값을 `***` 로 바꾼다.
 - **범위 밖**: 별도 프로세스로 돌리는 스크립트(`dist/scripts/*`)와 데이터베이스 마이그레이션은 이 로거를 쓰지 않는다.
 
@@ -122,16 +122,16 @@ flowchart LR
 
 | 대상 | 결과 |
 | --- | --- |
-| 응답 마스킹의 누출 패턴(`SECRET_LEAK_PATTERNS`)에 걸리는 문자열. API Key, Bearer Token, 비밀번호, OAuth 토큰, 접속 문자열의 비밀번호 등 | `***` |
+| 응답 마스킹의 누출 패턴(`SECRET_LEAK_PATTERNS`)에 걸리는 문자열. API 키, Bearer 토큰, 비밀번호, OAuth 토큰, 접속 문자열의 비밀번호 등 | `***` |
 | 객체에서 이름이 자격 증명인 필드(`password`, `apiKey`, `botToken` 등)의 문자열 · 객체 값 | `***` |
 | 이메일 주소 | 로컬 파트의 첫 글자와 도메인만 남긴다(`g***@example.com`) |
 
-개인정보 가운데 로거가 가리는 것은 이메일 주소뿐이다.
+개인정보 가운데 로거가 가리는 것은 이메일 주소뿐이다. 다른 개인정보는 부른 모듈이 로그에 넘기지 않는다.
 
 크기에도 한도가 있다.
 
 - 문자열 하나가 16,384자를 넘으면 앞부분만 남기고 잘라 낸 글자 수를 적는다.
-- 객체를 가리면서 읽는 양은 글자 262,144자까지다. 항목마다 100자를 더해 센다. JSON 형식은 로그 한 줄에, 텍스트 형식은 값 하나에 이 한도를 쓴다. 넘으면 그 자리에 `[Truncated]` 를 남기고 나머지는 읽지 않는다. 문자열로 남긴 로그 문장은 `stack` · `params` 보다 먼저 센다. 추가 인자가 아주 커도 문장은 남는다.
+- 객체를 가리면서 읽는 양은 글자 262,144자까지다. 항목마다 100자를 더해 센다. JSON 형식의 배열과 객체는 안쪽 항목의 몫을 열 때 한꺼번에 센다. JSON 형식은 로그 한 줄에, 텍스트 형식은 값 하나에 이 한도를 쓴다. 넘으면 그 자리에 `[Truncated]` 를 남기고 나머지는 읽지 않는다. 문자열로 남긴 로그 문장은 `stack` · `params` 보다 먼저 센다. 추가 인자가 아주 커도 문장은 남는다.
 - `Map` · `Set` · `Error` 의 안쪽과 텍스트 형식의 객체는 8단계까지만 내려간다. 더 깊은 값은 `[Truncated]` 로 바꾼다.
 - `Map` · `Set` · 배열은 항목 100개까지만 읽는다. JSON 형식의 객체도 필드 100개까지다. 넘으면 앞쪽만 남기고 뺀 개수를 적는다.
 
@@ -271,6 +271,7 @@ probe 는 자주 불린다(준비 상태 10초, 생존 확인 30초). 성공 로
 - `codebase/backend/src/modules/health/health.service.ts` (`HealthService.check()`: `database` · `redis` 점검)
 - `codebase/backend/src/common/logging/app-logger.ts` (`AppLogger`: JSON · 텍스트 형식, `LOG_FORMAT`)
 - `codebase/backend/src/common/logging/mask-log-value.ts` (객체 값 마스킹), `codebase/backend/src/common/logging/mask-log-text.ts` (로그 문자열 마스킹), `codebase/backend/src/shared/utils/mask-email.ts` (이메일 마스킹)
+- `codebase/backend/src/common/logging/service-name.ts` (`service` 값)
 - `codebase/backend/src/common/logging/request-context.ts` (요청 ID 발급과 요청 문맥)
 - `codebase/backend/src/bootstrap/request-pipeline.ts` (요청 ID 미들웨어와 본문 파서 등록)
 - `codebase/backend/src/main.ts` (로거 교체)
@@ -292,6 +293,7 @@ probe 는 자주 불린다(준비 상태 10초, 생존 확인 30초). 성공 로
 - **`userId` · `workspaceId` · `workflowId` · `executionId` · `nodeId` 는 넣지 않는다.** 옛 목표 형식에는 있었다. 인증 전의 로그와 워커 로그, 실행과 무관한 로그에는 값이 없고 공용 로거가 모듈마다 다른 출처에서 이 값을 모을 수 없어서 늘 비거나 일부만 채워진다. 필요한 로그는 문장에 식별자를 적는다.
 - **개발 환경은 텍스트가 기본이다.** 터미널에서 읽는 로그라 JSON 이면 읽기 어렵다.
 - **여러 요청이 함께 쓰는 연결의 로그**: 요청을 처리하다 처음 열린 공유 연결이 나중에 남기는 로그에는 그 연결을 연 요청의 ID 가 붙을 수 있다. 연결마다 문맥을 끊는 코드를 두지 않고 받아들인다. 그런 로그는 `context` 와 문장으로 연결 로그임을 알 수 있다.
+- **개인정보는 이메일만 가린다.** 이메일은 모양이 분명하다. 전화번호는 실행 번호나 시각과 모양이 겹쳐서 가리면 장애를 찾을 때 쓰는 식별자까지 지워진다. 이름과 주소는 모양으로 알아낼 수 없다.
 - **문자열을 자른다.** 마스킹 비용이 문자열 길이에 따라 커진다. 자르지 않고 마스킹만 건너뛰면 긴 문자열이 가려지지 않은 채 남는다. 마스킹은 동기로 돌아서 큰 객체 하나가 다른 요청을 멈추게 할 수 있다. 그래서 객체를 읽는 양과 항목 수에도 한도를 둔다. 항목 수는 텍스트 형식이 배열을 찍는 개수에 맞췄다.
 - **요청 로그에는 경로를 남긴다.** [트레이스](CLE-OBS-LOGGING-METRICS.md)는 받는 URL 의 쿼리와 나가는 호출의 경로에 비밀값이 실려서 경로를 남기지 않는다. 요청 로그는 쿼리를 빼고 남기고 경로는 우리 라우트가 정하므로 비밀값을 싣는 변수를 이름으로 가려낼 수 있다. 그런 라우트를 새로 만들면 변수 이름에 `token` 을 넣는다. 웹훅의 `endpointPath` 는 [비밀 키 역할](../CLE-TRIG/CLE-TRIG-WEBHOOK-API.md#비밀성)을 하지만 이미 공개된 이름이라 따로 가린다.
 - **응답 마스킹과 같은 패턴을 쓴다.** 로그용 목록을 따로 두면 새 자격 증명 모양을 한쪽에만 더하기 쉽다. 객체를 글자로 찍은 모양과 이메일은 로그에만 나오므로 로거가 따로 다룬다.
