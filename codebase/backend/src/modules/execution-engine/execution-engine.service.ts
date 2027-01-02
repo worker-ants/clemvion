@@ -188,7 +188,6 @@ import {
 import { extractBackgroundRunId } from './utils/extract-background-run-id';
 import { closeRowIfRunning } from './utils/close-running-row';
 import {
-  isSkippedByPolicy,
   latestRowInCall,
   withoutBackgroundBodyRows,
 } from './utils/node-execution-rows';
@@ -259,11 +258,15 @@ import {
   storedOutputAsStructured,
   toRoutedFlatOutput,
 } from './handler-output.adapter';
-import { loadFinishedNodes, type FinishedNodes } from './utils/finished-nodes';
+import {
+  FINISHED_ROW_STATUSES,
+  loadFinishedNodes,
+  pickOutputs,
+  type FinishedNodes,
+} from './utils/finished-nodes';
 import {
   callInputOf,
   restoredCallOf,
-  restoreRow,
   routingOf,
   type StoredOutput,
 } from './utils/restored-step';
@@ -8007,7 +8010,7 @@ export class ExecutionEngineService
    * 그 결과 main loop 의 `gatherNodeInput` 이 정상 실행과 동일하게 상류 출력을
    * 재구성하고, 대상 노드의 `$node['predecessor']` 표현식도 resolve 된다.
    *
-   * previousExecutionId 미지정 또는 predecessor 없음 → no-op (gatherNodeInput 이
+   * previousExecutionId 미지정, predecessor 없음, 채울 출력 없음 → no-op (gatherNodeInput 이
    * workflowInput=수동 입력으로 fallback). 직속 predecessor 만 seed 하므로 비인접
    * `$node[...]` 참조나 추가 컨텍스트는 복원하지 않는다(디버그 도구 v1 범위 —
    * spec/5-system/13-replay-rerun.md §15 C3 재조정 주석 참조).
@@ -8042,36 +8045,24 @@ export class ExecutionEngineService
 
   /**
    * 주어진 실행(executionId)에서 지정 노드마다 가장 늦게 끝난 행의 출력을 고른다. 컨테이너 반복 등으로 한
-   * 노드의 행이 여러 개일 수 있다. 어떤 행에 출력이 있는지는 실행을 되살릴 때와 같은 {@link restoreRow} 가
-   * 정한다. 그래서 에러 포트로 끝난 `failed` 행의 출력도 쓴다. 에러 처리 정책으로 건너뛴 행이 더 늦으면 그
-   * 노드는 결과에서 뺀다({@link isSkippedByPolicy}). 단일 노드 실행의 입력을 채울 때만 쓴다.
+   * 노드의 행이 여러 개일 수 있다. 출력을 고르는 규칙은 실행을 되살릴 때와 같다({@link pickOutputs}). 그래서
+   * 에러 포트로 끝난 `failed` 행의 출력도 쓰고 에러 처리 정책으로 건너뛴 행이 더 늦으면 그 노드는 결과에서
+   * 뺀다. 단일 노드 실행의 입력을 채울 때만 쓴다.
    * finishedAt 이 같으면 순서가 바뀌지 않도록 id 로 정한다.
    */
   private async getLatestPredecessorOutputs(
     executionId: string,
     predecessorNodeIds: string[],
   ): Promise<Map<string, StoredOutput>> {
-    const outputs = new Map<string, StoredOutput>();
     const rows = await this.nodeExecutionRepository.find({
       where: {
         executionId,
         nodeId: In(predecessorNodeIds),
-        status: In([
-          NodeExecutionStatus.COMPLETED,
-          NodeExecutionStatus.FAILED,
-          NodeExecutionStatus.SKIPPED,
-        ]),
+        status: In(FINISHED_ROW_STATUSES),
       },
       order: { finishedAt: 'DESC', id: 'DESC' },
     });
-    const settled = new Set<string>();
-    for (const row of rows) {
-      if (settled.has(row.nodeId)) continue;
-      const stored = restoreRow({ row })?.stored;
-      if (stored) outputs.set(row.nodeId, stored);
-      if (stored || isSkippedByPolicy(row)) settled.add(row.nodeId);
-    }
-    return outputs;
+    return pickOutputs(rows);
   }
 
   /**

@@ -12,6 +12,13 @@ import {
 } from './node-execution-rows';
 import { firstInputOf, restoreRow, type StoredOutput } from './restored-step';
 
+/** 끝난 행의 상태. 어떤 행에 출력이 있는지는 {@link restoreRow} 가 정한다. */
+export const FINISHED_ROW_STATUSES = [
+  NodeExecutionStatus.COMPLETED,
+  NodeExecutionStatus.FAILED,
+  NodeExecutionStatus.SKIPPED,
+];
+
 /** 이어서 돌릴 실행에서 되살린 노드. */
 export interface FinishedNodes {
   /** 맨 바깥 그래프부터 이어서 실행할 노드가 있는 호출까지의 끝난 노드. */
@@ -39,11 +46,7 @@ export async function loadFinishedNodes(
   const finished = await repositories.nodeExecutions.find({
     where: {
       executionId,
-      status: In([
-        NodeExecutionStatus.COMPLETED,
-        NodeExecutionStatus.FAILED,
-        NodeExecutionStatus.SKIPPED,
-      ]),
+      status: In(FINISHED_ROW_STATUSES),
     },
     order: { startedAt: 'DESC' },
   });
@@ -78,9 +81,17 @@ function latestOutputs(
   const topLevelRows = anchor
     ? []
     : grouped.calls[0].map(({ row }) => row).toReversed();
+  return pickOutputs([...topLevelRows, ...grouped.rows]);
+}
+
+/**
+ * 노드마다 `rows` 에서 가장 앞에 있는 출력을 고른다. 출력 없이 끝난 행은 넘기고 다음 행을 본다. 먼저 쓸 행이 앞에 오도록
+ * 정렬해서 넘긴다.
+ */
+export function pickOutputs(rows: NodeExecution[]): Map<string, StoredOutput> {
   const outputs = new Map<string, StoredOutput>();
   const seen = new Set<string>();
-  for (const row of [...topLevelRows, ...grouped.rows]) {
+  for (const row of rows) {
     if (seen.has(row.nodeId)) continue;
     const stored = restoreRow({ row })?.stored;
     if (stored) outputs.set(row.nodeId, stored);

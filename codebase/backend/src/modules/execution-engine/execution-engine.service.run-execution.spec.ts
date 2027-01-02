@@ -289,6 +289,7 @@ describe('ExecutionEngineService', () => {
               NodeExecutionStatus.SKIPPED,
             ]),
           }),
+          order: { finishedAt: 'DESC', id: 'DESC' },
         }),
       );
       // 완료 outputData = 대상 노드(node-2) 출력 (topological-last node-3 아님).
@@ -310,11 +311,22 @@ describe('ExecutionEngineService', () => {
     });
 
     it.each([
-      ['정책으로 건너뛴 행', { message: 'boom' }, { manual: 1 }],
-      ['비활성 노드의 행', null, { seeded: 42 }],
+      [
+        '정책으로 건너뛴 행',
+        NodeExecutionStatus.SKIPPED,
+        { message: 'boom' },
+        { manual: 1 },
+      ],
+      ['비활성 노드의 행', NodeExecutionStatus.SKIPPED, null, { seeded: 42 }],
+      [
+        '출력 없이 실패한 행',
+        NodeExecutionStatus.FAILED,
+        { message: 'boom' },
+        { seeded: 42 },
+      ],
     ])(
       '완료 뒤에 %s 이 있을 때 상류 출력을 쓸지 정한다',
-      async (_label, error, expectedInput) => {
+      async (_label, status, error, expectedInput) => {
         passThroughCreate();
         const seenInputs: unknown[] = [];
         (mockHandler.execute as jest.Mock).mockImplementation(
@@ -328,7 +340,7 @@ describe('ExecutionEngineService', () => {
             id: 'ne-prev-2',
             executionId: 'prev-exec',
             nodeId: 'node-1',
-            status: NodeExecutionStatus.SKIPPED,
+            status,
             error,
             outputData: null,
             finishedAt: new Date(),
