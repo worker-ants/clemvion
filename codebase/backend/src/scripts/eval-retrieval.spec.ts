@@ -1,5 +1,12 @@
+import { resolve } from 'path';
 import type { EvalReport } from '../modules/knowledge-base/eval/retrieval-metrics';
-import { checkGate, loadWorkspaceIds, searchEntries } from './eval-retrieval';
+import {
+  checkGate,
+  evaluateGoldenSet,
+  isOutsideDir,
+  loadWorkspaceIds,
+  searchEntries,
+} from './eval-retrieval';
 
 const KB_1 = '6f1d1c1e-0000-4000-8000-00000000000a';
 const KB_2 = '6f1d1c1e-0000-4000-8000-00000000000b';
@@ -41,19 +48,70 @@ describe('eval-retrieval', () => {
     });
   });
 
-  describe('searchEntries', () => {
-    const entry = (id: string, knowledgeBaseId: string) => ({
-      id,
-      query: `q-${id}`,
-      language: 'ko' as const,
-      knowledgeBaseId,
-      goldChunkIds: ['c1'],
-      shouldRetrieve: true,
-      source: 'manual' as const,
-      reviewed: true,
-      difficulty: 'single' as const,
+  describe('isOutsideDir', () => {
+    it.each([
+      ['report.json', false],
+      ['sub/r.json', false],
+      ['..foo.json', false],
+      ['..', true],
+      ['../x.json', true],
+      ['sub/../../x.json', true],
+      ['../work-other/x.json', true],
+      ['/etc/x.json', true],
+    ])('%s → %s', (path, outside) => {
+      expect(isOutsideDir('/srv/work', resolve('/srv/work', path))).toBe(
+        outside,
+      );
+    });
+  });
+
+  const entry = (id: string, knowledgeBaseId: string) => ({
+    id,
+    query: `q-${id}`,
+    language: 'ko' as const,
+    knowledgeBaseId,
+    goldChunkIds: ['c1'],
+    shouldRetrieve: true,
+    source: 'manual' as const,
+    reviewed: true,
+    difficulty: 'single' as const,
+  });
+
+  describe('evaluateGoldenSet', () => {
+    const evaluate = (rows: { id: string; workspace_id: string }[]) =>
+      evaluateGoldenSet(
+        { query: jest.fn().mockResolvedValue(rows) },
+        {
+          searchWithMeta: jest
+            .fn()
+            .mockResolvedValue({ results: [{ chunkId: 'c1', score: 0.9 }] }),
+        },
+        {
+          meta: { version: 1 },
+          entries: [entry('found', KB_1), entry('unknown', KB_2)],
+        },
+        { ks: [1], topK: 1, threshold: 0 },
+      );
+
+    it('워크스페이스를 모르는 항목을 지표의 분모에서 뺀다', async () => {
+      const { report, skipped } = await evaluate([
+        { id: KB_1, workspace_id: 'ws-1' },
+      ]);
+
+      expect(skipped).toBe(1);
+      expect(report.overall.count).toBe(1);
+      expect(report.overall.recall[1]).toBe(1);
     });
 
+    it('모든 항목의 워크스페이스를 모르면 평가한 항목이 0개다', async () => {
+      const { report, skipped } = await evaluate([]);
+
+      expect(skipped).toBe(2);
+      expect(report.overall.count).toBe(0);
+    });
+  });
+
+  describe('searchEntries', () => {
     it('워크스페이스를 모르는 항목은 검색하지 않고 평가에서 뺀다. 검색에 실패한 항목은 빈 결과로 남긴다', async () => {
       const searchWithMeta = jest.fn((query: string) =>
         query === 'q-fails'
@@ -131,6 +189,7 @@ describe('eval-retrieval', () => {
         ['--fail-metric=recall', '--fail-under=high'],
         3,
       ],
+      ['기준값이 비었으면 3', ['--fail-metric=recall', '--fail-under='], 3],
     ])('%s', (_name, flags, exitCode) => {
       process.argv = ['node', 'eval-retrieval.ts', ...flags];
       expect(checkGate(report)).toBe(exitCode);

@@ -416,6 +416,7 @@ export class RagSearchService {
   }
 
   private loadKbs(ids: string[], workspaceId: string): Promise<KbRow[]> {
+    // 넘긴 순서를 지킨다. 여러 저장소를 함께 리랭킹할 때 이 순서대로 후보를 번갈아 뽑는다.
     return this.dataSource.query<KbRow[]>(
       `SELECT id,
               name,
@@ -873,6 +874,7 @@ export class RagSearchService {
       ],
     );
 
+    // 점수가 높은 순서를 유지한다. seed 를 앞으로 모으면 후보를 자를 때 점수가 높은 확장 청크가 빠진다.
     const found = rows.map((r): SearchResult => ({
       chunkId: r.chunkId,
       documentId: r.documentId,

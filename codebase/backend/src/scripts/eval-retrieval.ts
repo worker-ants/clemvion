@@ -1,7 +1,7 @@
 /**
  * RAG 검색 지표 러너 (P0 Phase 1).
  *
- * SoT: spec/conventions/rag-evaluation.md.
+ * SoT: CLE-KB-EVAL.
  *
  * 골든셋(golden.json)을 `RagSearchService.searchWithMeta()` 로 돌려 Recall@k /
  * Precision@k / MRR / nDCG@k / hit-rate@k 를 산출한다. 결정적 지표 계산은
@@ -127,6 +127,14 @@ function loadGoldenSet(goldenPath: string): ParsedGoldenSet {
   return schemaResult.data;
 }
 
+/** 절대 경로 `target` 이 `base` 아래에 있지 않은지 본다. `base` 자신은 밖으로 보지 않는다. */
+export function isOutsideDir(base: string, target: string): boolean {
+  const fromBase = relative(base, target);
+  return (
+    fromBase === '..' || fromBase.startsWith(`..${sep}`) || isAbsolute(fromBase)
+  );
+}
+
 /** 검색과 출력 옵션을 명령줄에서 읽는다. `--out` 은 현재 디렉터리 아래만 받는다. */
 function readEvalOptions(): EvalOptions {
   const ksParsed = (parseCliFlag('--ks') ?? '1,3,5,10')
@@ -142,12 +150,7 @@ function readEvalOptions(): EvalOptions {
 
   const out = parseCliFlag('--out');
   const outPath = out ? resolve(process.cwd(), out) : undefined;
-  const outRelative = outPath ? relative(process.cwd(), outPath) : '';
-  if (
-    outRelative === '..' ||
-    outRelative.startsWith(`..${sep}`) ||
-    isAbsolute(outRelative)
-  ) {
+  if (outPath && isOutsideDir(process.cwd(), outPath)) {
     console.error(`--out 경로가 현재 디렉터리 밖을 가리킵니다: ${outPath}`);
     process.exit(1);
   }
@@ -232,6 +235,33 @@ export async function searchEntries(
   return { retrievedByEntryId, evaluated: targets.map(({ entry }) => entry) };
 }
 
+/** 골든셋을 검색해 지표를 낸다. `skipped` 는 워크스페이스를 몰라 평가에서 뺀 항목 수다. */
+export async function evaluateGoldenSet(
+  dataSource: Pick<DataSource, 'query'>,
+  ragSearch: Pick<RagSearchService, 'searchWithMeta'>,
+  goldenSet: ParsedGoldenSet,
+  options: Pick<EvalOptions, 'ks' | 'topK' | 'threshold'>,
+): Promise<{ report: EvalReport; skipped: number }> {
+  const workspaceIds = await loadWorkspaceIds(
+    dataSource,
+    goldenSet.entries.map((entry) => entry.knowledgeBaseId),
+  );
+  const { retrievedByEntryId, evaluated } = await searchEntries(
+    ragSearch,
+    workspaceIds,
+    goldenSet.entries,
+    options,
+  );
+  return {
+    report: evaluateRetrieval(
+      { ...goldenSet, entries: evaluated },
+      retrievedByEntryId,
+      options.ks,
+    ),
+    skipped: goldenSet.entries.length - evaluated.length,
+  };
+}
+
 function printReport(
   report: EvalReport,
   {
@@ -276,7 +306,8 @@ export function checkGate(report: EvalReport): 0 | 3 | 4 {
         `MRR 은 maxK(${report.maxK}) 기반 단일 스칼라입니다.`,
     );
   }
-  const threshNum = Number(failUnder);
+  // 빈 문자열은 Number 로 0 이 되어 게이트가 늘 통과하므로 숫자가 아닌 값으로 다룬다.
+  const threshNum = failUnder.trim() === '' ? NaN : Number(failUnder);
   const metricMap: Record<string, Record<number, number> | number> = {
     recall: report.overall.recall,
     precision: report.overall.precision,
@@ -321,27 +352,13 @@ async function main(): Promise<void> {
     logger: ['error', 'warn'],
   });
   try {
-    const workspaceIds = await loadWorkspaceIds(
+    const { report, skipped } = await evaluateGoldenSet(
       app.get(DataSource),
-      goldenSet.entries.map((entry) => entry.knowledgeBaseId),
-    );
-    const { retrievedByEntryId, evaluated } = await searchEntries(
       app.get(RagSearchService),
-      workspaceIds,
-      goldenSet.entries,
+      goldenSet,
       options,
     );
-
-    const report = evaluateRetrieval(
-      { ...goldenSet, entries: evaluated },
-      retrievedByEntryId,
-      options.ks,
-    );
-    printReport(report, {
-      ...options,
-      goldenPath,
-      skipped: goldenSet.entries.length - evaluated.length,
-    });
+    printReport(report, { ...options, goldenPath, skipped });
     if (options.outPath) {
       writeFileSync(
         options.outPath,

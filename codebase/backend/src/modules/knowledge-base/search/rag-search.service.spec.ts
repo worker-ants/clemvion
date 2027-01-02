@@ -1302,6 +1302,13 @@ describe('RagSearchService', () => {
           'ws-1',
         );
 
+        // 후보를 번갈아 뽑는 순서는 넘긴 저장소의 순서다. DB 가 그 순서로 돌려줘야 한다.
+        const [kbSql, kbParams] = mockDataSource.query.mock.calls[0] as [
+          string,
+          unknown[],
+        ];
+        expect(kbSql).toContain('ORDER BY array_position($1::uuid[], id)');
+        expect(kbParams[0]).toEqual(['kb-1', 'kb-2']);
         // 후보는 코사인 하한 없이 rerank_candidate_k 만큼 가져온다.
         expect(mockDataSource.query.mock.calls[1][1]).toEqual([
           expect.any(String),

@@ -452,7 +452,7 @@ export class KnowledgeBaseController {
   @ApiOperation({
     summary: 'RAG 검색 (디버그)',
     description:
-      '지식 저장소를 검색합니다(디버깅용). 모두 같은 설정으로 리랭킹을 켰으면 리랭킹 점수로, 아니면 유사도로 정렬합니다. 한 곳이라도 실패하면 오류이고 검색할 수 없는 저장소는 빠집니다.',
+      '지식 저장소를 검색합니다(디버깅용). 모두 같은 설정으로 리랭킹했으면 리랭킹 점수로, 아니면 유사도로 정렬합니다. 임베딩이나 조회가 한 곳이라도 실패하면 오류이고 검색할 수 없는 저장소는 빠집니다.',
   })
   @ApiOkWrappedArrayResponse(RagSearchChunkDto, {
     description: '검색 결과 (유사 청크 목록)',

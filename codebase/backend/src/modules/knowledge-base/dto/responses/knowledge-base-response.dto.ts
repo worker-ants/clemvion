@@ -234,15 +234,19 @@ export class DocumentDto {
 
 /** RAG 검색 결과 청크 */
 export class RagSearchChunkDto {
+  /** 찾은 청크의 ID */
   @ApiProperty({ format: 'uuid' })
   chunkId: string;
 
+  /** 청크가 들어 있는 문서의 ID */
   @ApiProperty({ format: 'uuid' })
   documentId: string;
 
+  /** 청크가 들어 있는 문서의 이름 */
   @ApiProperty({ example: '환불 정책.md' })
   documentName: string;
 
+  /** 청크 본문 */
   @ApiProperty()
   content: string;
 
@@ -253,12 +257,13 @@ export class RagSearchChunkDto {
   })
   score: number;
 
+  /** 청크의 위치 정보. 문서 형식에 따라 쪽 번호나 제목이 들어 있습니다. */
   @ApiProperty({ type: 'object', additionalProperties: true })
   metadata: Record<string, unknown>;
 
   @ApiPropertyOptional({
     description:
-      '리랭킹했으면 `reranked` 입니다. 그래프 저장소에서는 벡터로 찾은 `seed` 와 그래프로 넓힌 `expanded` 로 나뉩니다.',
+      '리랭킹했으면 `reranked` 입니다. 그래프 저장소에서는 벡터로 찾은 `seed` 와 그래프로 넓힌 `expanded` 로 나뉩니다. 벡터 저장소의 결과와 리랭킹에 실패한 결과에는 키가 없습니다.',
     enum: ['seed', 'expanded', 'reranked'],
   })
   origin?: 'seed' | 'expanded' | 'reranked';
