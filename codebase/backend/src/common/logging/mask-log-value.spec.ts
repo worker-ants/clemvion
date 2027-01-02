@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 import {
   LogMaskBudget,
   MAX_LOG_VALUE_DEPTH,
-  MAX_LOG_VALUE_LENGTH,
+  LOG_MASK_BUDGET_CHARS,
   maskLogValue,
   PRINTED_ITEMS,
 } from './mask-log-value';
@@ -125,7 +125,7 @@ describe('maskLogValue', () => {
   describe('한 번에 읽는 양', () => {
     it('한도를 넘으면 표식을 남기고 나머지 속성은 옮기지 않는다', () => {
       const chunk = 'a'.repeat(10_000);
-      const fields = Math.ceil(MAX_LOG_VALUE_LENGTH / chunk.length) + 5;
+      const fields = Math.ceil(LOG_MASK_BUDGET_CHARS / chunk.length) + 5;
       const masked = maskLogValue(
         Object.fromEntries(
           Array.from({ length: fields }, (_, i) => [`f${i}`, chunk]),
@@ -147,7 +147,7 @@ describe('maskLogValue', () => {
 
     it('한도를 넘긴 뒤에는 더 읽지 않는다', () => {
       const budget = new LogMaskBudget();
-      expect(budget.spend(MAX_LOG_VALUE_LENGTH)).toBe(false);
+      expect(budget.spend(LOG_MASK_BUDGET_CHARS)).toBe(false);
       expect(budget.spend(1)).toBe(false);
       expect(new LogMaskBudget().spend(1)).toBe(true);
     });

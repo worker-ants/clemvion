@@ -13,18 +13,27 @@ export const MAX_LOG_VALUE_DEPTH = 8;
 
 const TRUNCATED = '[Truncated]';
 
-/** `inspect` 는 배열 · Map · Set 을 이 개수까지만 찍는다. 나머지는 옮기지 않는다. */
+/**
+ * `inspect` 는 배열 · Map · Set 을 이 개수까지만 찍는다. 나머지는 옮기지 않는다. JSON 형식의 배열과 객체에도
+ * 같은 개수를 쓴다.
+ */
 export const PRINTED_ITEMS = 100;
 
-/** 값 하나를 가리면서 읽는 글자 수의 한도. 마스킹은 동기로 돌아서 큰 값이 이벤트 루프를 막지 않게 한다. */
-export const MAX_LOG_VALUE_LENGTH = 262_144;
+/**
+ * {@link LogMaskBudget} 하나로 읽을 수 있는 글자 수. 마스킹은 동기로 돌아서 큰 값이 이벤트 루프를 막지 않게
+ * 한다.
+ */
+export const LOG_MASK_BUDGET_CHARS = 262_144;
 
 /** 길이와 상관없이 값마다 드는 비용을 글자 수로 센 것. 짧은 값이 아주 많은 객체도 한도에 걸린다. */
 const ITEM_COST = 100;
 
-/** 로그 한 번에 가릴 수 있는 양. 넘으면 그 뒤의 값은 읽지 않는다. */
+/**
+ * 가리면서 읽을 수 있는 양. JSON 형식은 로그 한 줄에, 텍스트 형식은 값 하나에 하나씩 쓴다. 다 쓰면 그 뒤의 값은
+ * 읽지 않는다.
+ */
 export class LogMaskBudget {
-  private remaining = MAX_LOG_VALUE_LENGTH;
+  private remaining = LOG_MASK_BUDGET_CHARS;
 
   get exhausted(): boolean {
     return this.remaining < 0;
@@ -37,7 +46,10 @@ export class LogMaskBudget {
   }
 }
 
-/** 직렬화 도중에 만난 값 하나를 가린다. 한도를 넘었으면 읽지 않고 표식으로 바꾼다. */
+/**
+ * 직렬화 도중에 만난 값 하나를 가린다. 한도를 넘었으면 읽지 않고 표식으로 바꾼다. 큰 배열과 객체는 직렬화가
+ * 안쪽을 돌기 전에 앞쪽 항목만 남긴다.
+ */
 export function maskLogEntry(
   key: string,
   value: unknown,
@@ -45,7 +57,28 @@ export function maskLogEntry(
 ): unknown {
   if (!budget.spend(readLength(value))) return TRUNCATED;
   if (isMaskedLogEntry(key, value)) return VALUE_MASK_MARKER;
-  return typeof value === 'string' ? maskLogText(value) : value;
+  if (typeof value === 'string') return maskLogText(value);
+  return typeof value === 'object' && value !== null
+    ? firstEntries(value)
+    : value;
+}
+
+/** 항목이 {@link PRINTED_ITEMS} 개를 넘는 배열 · 객체는 앞쪽만 담은 새 값으로 바꾼다. */
+function firstEntries(value: object): object {
+  const isArray = Array.isArray(value);
+  const keys = isArray ? [] : Object.keys(value);
+  const size = isArray ? value.length : keys.length;
+  const kept = copiedCount(size);
+  if (kept === size) return value;
+  const omitted = `${size - kept} more items`;
+  if (isArray) {
+    return [...(value as unknown[]).slice(0, kept), `${TRUNCATED} ${omitted}`];
+  }
+  const source = value as Record<string, unknown>;
+  return Object.fromEntries([
+    ...keys.slice(0, kept).map((key) => [key, source[key]] as const),
+    [TRUNCATED, omitted],
+  ]);
 }
 
 function readLength(value: unknown): number {
@@ -173,7 +206,7 @@ function copy(value: unknown, depth: number, state: CopyState): unknown {
   return out;
 }
 
-/** Map · Set 에서 옮길 개수. 넘치면 한 자리를 나머지 개수를 적는 데 쓴다. */
+/** 옮길 항목의 개수. 넘치면 한 자리를 나머지 개수를 적는 데 쓴다. */
 function copiedCount(size: number): number {
   return size > PRINTED_ITEMS ? PRINTED_ITEMS - 1 : size;
 }

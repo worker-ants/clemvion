@@ -1,5 +1,5 @@
 import { AppLogger, resolveLogFormat } from './app-logger';
-import { MAX_LOG_VALUE_LENGTH } from './mask-log-value';
+import { LOG_MASK_BUDGET_CHARS, PRINTED_ITEMS } from './mask-log-value';
 
 /** 로거가 쓴 것을 모아 돌려준다. */
 function capture(run: () => void): string {
@@ -128,16 +128,60 @@ describe('AppLogger', () => {
 
     it('아주 큰 객체는 일부만 싣고 나머지 필드는 그대로 둔다', () => {
       const big = Object.fromEntries(
-        Array.from({ length: 1_000 }, (_, i) => [`f${i}`, 'a'.repeat(10_000)]),
+        Array.from({ length: PRINTED_ITEMS }, (_, i) => [
+          `f${i}`,
+          'a'.repeat(10_000),
+        ]),
       );
       const written = capture(() =>
         logger.error(big, 'Error: x\n  at y', 'Ctx'),
       );
       const line = JSON.parse(written) as Record<string, unknown>;
-      expect(written.length).toBeLessThan(MAX_LOG_VALUE_LENGTH * 2);
+      expect(written.length).toBeLessThan(LOG_MASK_BUDGET_CHARS * 2);
       expect(Object.values(line.message as object).at(-1)).toBe('[Truncated]');
       expect(line).toMatchObject({ context: 'Ctx', level: 'ERROR' });
       expect(String(line.stack)).toContain('at y');
+    });
+
+    it.each<[string, () => unknown]>([
+      ['배열', () => new Array<number>(200_000).fill(1)],
+      ['Buffer', () => ({ data: Buffer.alloc(200_000) })],
+      [
+        '객체',
+        () =>
+          Object.fromEntries(
+            Array.from({ length: 50_000 }, (_, i) => [`k${i}`, i]),
+          ),
+      ],
+      [
+        '객체의 배열',
+        () => Array.from({ length: 50_000 }, (_, i) => ({ id: i, on: true })),
+      ],
+    ])('항목이 아주 많은 %s 은 앞쪽만 싣고 뺀 개수를 적는다', (_name, big) => {
+      const written = capture(() =>
+        logger.log('done', { value: big() }, 'Ctx'),
+      );
+      expect(written.length).toBeLessThan(10_000);
+      expect(written).toContain('[Truncated]');
+      expect(written).toMatch(/\d+ more items/);
+      expect(parseLines(written)[0]).toMatchObject({ message: 'done' });
+    });
+
+    it('항목이 한도와 같은 배열 · 객체는 모두 싣는다', () => {
+      const list = Array.from({ length: PRINTED_ITEMS }, (_, i) => i);
+      const fields = Object.fromEntries(list.map((i) => [`k${i}`, i]));
+      const [line] = parseLines(capture(() => logger.log({ list, fields })));
+      expect(line.message).toEqual({ list, fields });
+    });
+
+    it('추가 인자가 아주 커도 로그 문장은 남긴다', () => {
+      const big = Array.from({ length: PRINTED_ITEMS }, () =>
+        'a'.repeat(10_000),
+      );
+      const written = capture(() => logger.log('job failed', { big }, 'Ctx'));
+      const [line] = parseLines(written);
+      expect(line).toMatchObject({ message: 'job failed', context: 'Ctx' });
+      expect(written).toContain('[Truncated]');
     });
 
     it('읽는 양의 한도는 줄마다 새로 시작한다', () => {
