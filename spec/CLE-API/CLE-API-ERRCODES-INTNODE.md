@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTNODE"
 title: "에러 코드 카탈로그 — 통합 노드 · MCP"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "0da15910a0a7322450abda10e7d4c0bdc5fd11139ea0e07c3660723d74a9cdd6"
+content_hash: "da7739a8f26641de650bede7c201595f4250c3bd33d37d9670f8392443f66e93"
 read_as: "approved_fallback"
 task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "4559c52a4cc4bb8aa182553e21c2f11f2e724bb589ccb2542d81fc8179ec297c"
-etag: "sha256-811c1301dcf7703ee0f1b56731b1bd1d2b487aefe1a7afc69edaae91df63ff6c"
+mirror_sha256: "07148ed532d74276caeaf8ccc35dd7752f978df043d45686b15f6a63cf35bade"
+etag: "sha256-2ee35fd57a6984b088e4981fb153ed1a60dd5438156419a3715f4697335b2ba1"
 ---
 ## 개요
 
@@ -58,7 +58,7 @@ etag: "sha256-811c1301dcf7703ee0f1b56731b1bd1d2b487aefe1a7afc69edaae91df63ff6c"
 | `CAFE24_MCP_NO_SESSION` · `MAKESHOP_MCP_NO_SESSION` | 없음 (도구 결과 `error.code`) | 이 실행에서 도구 목록을 만들지 않았는데 도구가 불림 | [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
 | `CAFE24_MCP_INTEGRATION_UNKNOWN` · `MAKESHOP_MCP_INTEGRATION_UNKNOWN` | 없음 (도구 결과 `error.code`) | 도구 이름의 서버 id 에 맞는 통합이 이 실행의 도구 목록에 없음 | [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
 | `CAFE24_MCP_TOOL_ARGS_INVALID` · `MAKESHOP_MCP_TOOL_ARGS_INVALID` | 없음 (도구 결과 `error.code`) | 도구 인자가 JSON 으로 해석되지 않음 | [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
-| `CAFE24_CALL_FAILED` · `MAKESHOP_CALL_FAILED` | 없음 (도구 결과 `error.code`) | 도구 호출 중 인증 · 한도 · 전송 실패 밖의 API 클라이언트 예외(불완전한 자격 증명, `IntegrationError`, 분류되지 않은 예외). 도구 경로에서만 쓴다. 토큰 갱신이 인증 실패 밖 상태로 실패해도 이 코드다(Cafe24 는 갱신 큐를 거치면 `CAFE24_TRANSPORT_FAILED`) | [통합 operation 실행 층 — 결과와 에러 「도구 경로 규칙」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙), [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
+| `CAFE24_CALL_FAILED` · `MAKESHOP_CALL_FAILED` | 없음 (도구 결과 `error.code`) | 도구 호출 중 인증 · 한도 · 전송 실패 밖의 API 클라이언트 예외(불완전한 자격 증명, `IntegrationError`, 분류되지 않은 예외). 도구 경로에서만 쓴다. 토큰 갱신이 인증 실패 밖 상태로 실패해도 이 코드다(갱신 큐를 거치면 `CAFE24_TRANSPORT_FAILED` · `MAKESHOP_TRANSPORT_FAILED`) | [통합 operation 실행 층 — 결과와 에러 「도구 경로 규칙」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙), [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
 
 - **경로 자리표시자 접두는 코드가 아니다(규칙 9).** Cafe24 · MakeShop 노드는 operation 경로의 자리표시자가 채워지지 않으면 메시지가 `CAFE24_UNRESOLVED_PATH_PARAM: …` · `MAKESHOP_UNRESOLVED_PATH_PARAM: …` 로 시작하는 에러를 던진다. 출력 코드는 `INTEGRATION_CALL_FAILED` 다. 이 접두로 분기하지 않는다(규칙 4). 메시지 전체는 [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드) · [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) 에 있다.
 - **429 재전송을 끈 호출도 `CAFE24_RATE_LIMITED` 다(규칙 9).** 실행 층 호출자는 429 재전송을 끄는 옵션(`rateLimitRetry: 'off'`, Cafe24 만)을 넘길 수 있다. 지금은 SOP 도구 실행기의 Cafe24 쓰기 호출만 넘긴다. 그 호출은 첫 429 에서 `CAFE24_RATE_LIMITED` 로 끝난다([통합 노드 공통 — 통합 operation 실행 층 「다시 보내기」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기), 아래 Rationale 「재전송을 끈 429 도 `CAFE24_RATE_LIMITED` 다」).
