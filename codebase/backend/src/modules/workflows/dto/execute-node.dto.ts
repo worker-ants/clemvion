@@ -12,7 +12,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 export class ExecuteNodeDto {
   @ApiPropertyOptional({
     description:
-      '입력 seed 출처가 되는 직전 실행 id. 그 실행의 상류 노드 출력을 단일 노드 입력으로 자동 주입한다. 미지정 시 input(수동 입력)만 사용.',
+      '입력 seed 출처가 되는 직전 실행 id. 그 실행의 상류 노드 출력을 단일 노드 입력으로 자동 주입한다. 미지정이거나 넣을 상류 출력이 없으면 input(수동 입력)을 쓴다.',
     format: 'uuid',
     example: '3f5a9b0c-2b8d-4e9a-8f1b-7c9e2d4a5b6c',
   })
