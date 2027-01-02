@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-CONN"
 title: "MCP 클라이언트 — 연결과 URL 검증"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "cc1f7dfbca818f4362a6037d4051ceec4f0bf4e312067fadd3368a41662d95fb"
+content_hash: "0c386280f81a8cc58caab4da97e057156e37572a7902bd830a75c0710283dc40"
 read_as: "approved_fallback"
-task: "CLE-T-D5AEF6"
+task: "CLE-T-J2CN91"
 source_paths: []
-mirror_sha256: "b964681e77f8a78547512b79338987dc63b6e489b690be097fab629fee7723a2"
-etag: "sha256-5a6274b3aa0840d3b58e24ba319c1ef756f8735e7739cf2a2a764bd4f0788648"
+mirror_sha256: "910f8013f2403752b4f149e135c4d716ade085019631fb7875fb8ad969a40dc0"
+etag: "sha256-d10164e08753ae2479a74733678c53331f7aec76ba2cfbc790de4fb7d07d0cf4"
 ---
 ## 개요
 
@@ -149,7 +149,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 }
 ```
 
-**실패 응답 형식**: `preview-test` 와 저장된 통합의 `POST /api/integrations/:id/test` 는 실패해도 예외를 던지지 않는다. HTTP 200 OK 본문에 `{ success: false, code, message }` 를 담아 돌려준다. MCP 테스트가 낸 실패의 `code` 는 [에러 코드](CLE-INT-MCP-ERROR.md#에러-코드) 중 `MCP_HTTPS_REQUIRED`·`MCP_HOST_BLOCKED`·`MCP_AUTH_FAILED`·`MCP_CONNECT_FAILED`·`MCP_LIST_FAILED`·`MCP_TIMEOUT`·`MCP_READ_LIMIT_EXCEEDED` 다. connect 나 `tools/list` 가 `TimeoutError` 로 만료되면 `MCP_TIMEOUT` 이다. 화면은 이 본문을 그대로 보여 준다. `:id/test` 가 테스트 전에 거절하는 경우(자격 증명 복호화 실패 등)의 코드는 [통합 관리 「연결 테스트」](CLE-INT-MANAGE.md#연결-테스트) 가 정한다.
+**실패 응답 형식**: `preview-test` 와 저장된 통합의 `POST /api/integrations/:id/test` 는 실패해도 예외를 던지지 않는다. HTTP 200 OK 본문에 `{ success: false, code, message }` 를 담아 돌려준다. MCP 테스트가 낸 실패의 `code` 는 [에러 코드](CLE-INT-MCP-ERROR.md#에러-코드) 중 `MCP_HTTPS_REQUIRED`·`MCP_HOST_BLOCKED`·`MCP_AUTH_FAILED`·`MCP_CONNECT_FAILED`·`MCP_LIST_FAILED`·`MCP_TIMEOUT`·`MCP_READ_LIMIT_EXCEEDED` 다. connect 나 `tools/list` 가 `TimeoutError` 로 만료되면 `MCP_TIMEOUT` 이다. 화면 문구는 [통합 관리 — 연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트) 를 따른다. `:id/test` 가 테스트 전에 거절하는 경우(자격 증명 복호화 실패 등)의 코드는 [통합 관리 「연결 테스트」](CLE-INT-MANAGE.md#연결-테스트) 가 정한다.
 
 **이미 저장된 통합의 자격 증명 교체**: `POST /api/integrations/:id/rotate` 도 새 값으로 같은 테스트를 먼저 돌린다. 실패하면 저장하지 않고 400 으로 거절한다([통합 관리 「에러 코드」](CLE-INT-MANAGE.md#에러-코드)).
 
@@ -185,6 +185,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 | 400 | `INTEGRATION_CREDENTIALS_UNREADABLE` | 저장된 자격 증명을 복호화하지 못했다 |
 | 400 | `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` | 등록한 URL 을 쓸 수 없다 |
 | 400 | `MCP_AUTH_FAILED` | 자격 증명이 없거나 형식이 틀리거나 서버가 거절했다 |
+| 429 | `RATE_LIMITED` | 분당 한도나 동시 상한을 넘었다 |
 | 502 | `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · `MCP_READ_LIMIT_EXCEEDED` | 서버에 닿지 못했거나 서버가 쓸 수 있는 목록을 돌려주지 않았다 |
 
 - 연결 테스트와 같이 활동 로그를 남기지 않고 통합 상태도 바꾸지 않는다. 동시에 도는 수의 상한도 연결 테스트와 함께 쓴다.
@@ -286,7 +287,7 @@ NERV Task `CLE-T-DDN3MS` 의 변경이다. 그때까지 주소 차단(리터럴 
 - 새 코드 이름은 `DB_HOST_BLOCKED` · `EMAIL_HOST_BLOCKED` 와 짝인 `MCP_HOST_BLOCKED` 다. 세 판정 지점이 모두 이 코드를 쓴다. message 는 전처럼 호스트 이름만 싣는다.
 - `MCP_HTTPS_REQUIRED` 는 https 위반과 파싱할 수 없는 URL 에 남긴다. 파싱 실패용 새 코드 `MCP_URL_INVALID` 를 만드는 안은 기각했다(2026-11-20). 두 실패 모두 사용자가 URL 문자열을 고쳐야 해서 할 일이 같다. 이름이 파싱 실패를 담지 못한다는 사실은 [에러 코드 — 예외 등록 코드](../CLE-API/CLE-API-ERRCODES-EXCEPT.md) 에 남긴다.
 - AI 에이전트 노드 실행의 도구 목록 구성은 전처럼 `MCP_CONNECT_FAILED` 로 모은다(사람 결정, 2026-11-20). 코드 값만 가르는 변경이라 `mcpDiagnostics` 의 진단 코드는 바꾸지 않았다.
-- 연결 테스트(`preview-test` · `:id/test`) 응답의 `code` 값이 바뀌는 wire 변경이다. 프런트엔드와 사용자 가이드에는 이 코드로 분기하는 곳이 없다.
+- 연결 테스트(`preview-test` · `:id/test`) 응답의 `code` 값이 바뀌는 wire 변경이다. 그때는 이 코드로 분기하는 화면이 없었다.
 
 ### capabilities 캐시를 채택하지 않는다 (R-wontdo-cached-capabilities)
 

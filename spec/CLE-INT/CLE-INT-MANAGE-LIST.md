@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-LIST"
 title: "통합 관리 — 목록과 추가 화면"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "453a79107fd2da8dc1b7315b6d026bfc80204664b2fde1910dffaf675e329bce"
+content_hash: "6e045b041b1ed2de62848c539d2aebc6a9e52f0817a32c898eecf7e103e03472"
 read_as: "approved_fallback"
-task: "CLE-T-FH3246"
+task: "CLE-T-J2CN91"
 source_paths: []
-mirror_sha256: "77e897730084133aaaf2da7cc1c8084b7f613ed3c2151c44bd5a525c7bc6519e"
-etag: "sha256-e0147ab17b642517aff13914f7e613839b365fcd4a6ec9ba77a9b441531bed98"
+mirror_sha256: "a521b1bb79d3c28714a313542bbd8d944958d2fe26435b2bbf3eb071e0822c71"
+etag: "sha256-7d239d34fd6346bbe1a6ad18b6483e248062ba762cd26df21f4b1ccc476249e6"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ stateDiagram-v2
 
 - 저장 전 연결 테스트(`POST /api/integrations/preview-test`)를 자동으로 부른다. DB 에 저장하지 않고 메모리의 자격 증명으로 확인한다.
 - OAuth 는 팝업에서 토큰 교환이 이미 끝났으므로 필드 구조만 확인한다. 서비스별 확인 범위는 [서비스별 인증 방식과 자격 증명](CLE-INT-AUTH.md).
-- 성공하면 `[Save integration]` 버튼을 활성화한다.
+- 성공하면 `[Save integration]` 버튼을 활성화한다. 자격 증명을 확인하지 못한 성공(`verified: false`)은 이유와 함께 경고로 보이고 버튼은 똑같이 활성화한다([연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트)).
 - 실패하면 에러 메시지와 `[Back to auth]` 버튼을 보인다. 인증 단계로 돌아가도 입력값은 유지한다.
 
 ### 저장 단계

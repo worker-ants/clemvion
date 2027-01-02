@@ -17,6 +17,7 @@ import {
   isTokenRefreshAuthFailure,
 } from '../_base/token-refresh-failure.util';
 import { parseJwtExp } from '../../../modules/integrations/jwt-exp.js';
+import { redactAndClamp } from '../../../shared/utils/redact-and-clamp.js';
 import { parseRetryAfterHeader } from '../../../shared/utils/retry-after.js';
 import { normalizeCafe24IsoTimezone } from '../../../modules/integrations/cafe24-token-utils.js';
 import { IntegrationActionRequiredNotifier } from '../../../modules/integrations/integration-action-required-notifier.service.js';
@@ -146,18 +147,26 @@ export class Cafe24AuthFailedError extends Error {
   }
 }
 
+/** 응답 본문 요약의 최대 길이(글자). */
+const ERROR_SUMMARY_MAX_LEN = 200;
+
 /**
  * Extract a compact, user-actionable summary from Cafe24's error body.
  * Cafe24 wraps errors in several shapes depending on which API/endpoint
  * surface — try each one in order. The summary surfaces on the
  * `Cafe24AuthFailedError.message` so the MCP error response carries the
- * real cause ("INVALID_TOKEN: Access token has expired") rather than a
- * generic "authentication failed (403)". Tokens never appear in Cafe24's
- * error bodies, so it's safe to forward.
+ * real cause ("INVALID_TOKEN - Access token has expired") rather than a
+ * generic "authentication failed (403)". Credential-like values are masked
+ * before the summary is cut ({@link redactAndClamp}).
  */
 function summarizeCafe24ErrorBody(body: unknown): string {
+  return redactAndClamp(cafe24ErrorBodyText(body), ERROR_SUMMARY_MAX_LEN);
+}
+
+/** 응답 본문에서 요약에 쓸 문구를 고른다. 가리거나 자르지 않은 원문이다. */
+function cafe24ErrorBodyText(body: unknown): string {
   if (body === null || body === undefined) return '';
-  if (typeof body === 'string') return body.slice(0, 200);
+  if (typeof body === 'string') return body;
   if (typeof body !== 'object') return '';
   const b = body as Record<string, unknown>;
   const errorObj =
@@ -173,13 +182,14 @@ function summarizeCafe24ErrorBody(body: unknown): string {
     (errorObj && pickString(errorObj.message)) ||
     pickString(b.error_description) ||
     pickString(b.message);
-  if (code && message) return `${code}: ${message}`.slice(0, 200);
-  if (code) return code.slice(0, 200);
-  if (message) return message.slice(0, 200);
+  // `: ` 로 이으면 `invalid_token` 같은 오류 코드가 `이름: 값` 꼴의 자격 증명으로 보여 가려진다.
+  if (code && message) return `${code} - ${message}`;
+  if (code) return code;
+  if (message) return message;
   // Fall back to a JSON snippet — last resort so we never silently drop
   // diagnostic info on an unfamiliar shape.
   try {
-    return JSON.stringify(body).slice(0, 200);
+    return JSON.stringify(body);
   } catch {
     return '';
   }

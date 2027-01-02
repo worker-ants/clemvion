@@ -55,6 +55,7 @@ import { IntegrationsService } from './integrations.service';
 import type { IntegrationModifyAction } from './integration-visibility';
 import { ROLE_REQUIRED } from '../../common/constants/workspace-roles';
 import { IntegrationOAuthService } from './integration-oauth.service';
+import { CONNECTION_TEST_MAX_PER_USER } from './connection-test-queue';
 import { CurrentUser, WorkspaceId } from '../../common/decorators';
 import type { JwtPayload } from '../../common/decorators';
 import { CurrentWorkspaceRole } from '../../common/decorators/workspace-role.decorator';
@@ -74,6 +75,7 @@ import {
 
 /** 외부로 실제 접속하는 라우트(저장 전 · 저장된 통합 테스트, MCP 도구 목록, 교체)의 분당 한도. 횟수는 라우트마다 따로 센다. */
 const OUTBOUND_TEST_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
+const OUTBOUND_TEST_LIMITED = `요청 한도(분당 ${OUTBOUND_TEST_THROTTLE.default.limit}회)나 사용자 한 명이 한꺼번에 걸어 둘 수 있는 연결 테스트 수(${CONNECTION_TEST_MAX_PER_USER}개)를 넘음. 코드는 둘 다 RATE_LIMITED`;
 
 /**
  * `oauth/begin` 의 oneOf 응답. 팝업 `{ authUrl, state }`, Cafe24 Private 설치 대기 안내, MakeShop 설치 대기 안내 셋이다.
@@ -242,13 +244,13 @@ export class IntegrationsController {
     description:
       '지원하지 않는 serviceType/authType 조합 또는 자격 증명 검증 실패',
   })
-  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
+  @ApiTooManyRequestsResponse({ description: OUTBOUND_TEST_LIMITED })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
-  previewTest(@Body() body: PreviewTestDto) {
+  previewTest(@CurrentUser() user: JwtPayload, @Body() body: PreviewTestDto) {
     // m-1: serviceType/authType 조합 검증은 IntegrationsService.validateServiceAuthType
     // (previewTest 내부 호출)로 이관 — controller 의 도메인 registry(findVariant) 의존 제거.
-    return this.integrationsService.previewTest(body);
+    return this.integrationsService.previewTest(user.sub, body);
   }
 
   @Post('oauth/begin')
@@ -578,7 +580,7 @@ export class IntegrationsController {
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })
   @ApiNotFoundResponse({ description: NOT_FOUND_INTEGRATION })
-  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
+  @ApiTooManyRequestsResponse({ description: OUTBOUND_TEST_LIMITED })
   async testConnection(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
@@ -605,7 +607,7 @@ export class IntegrationsController {
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
   @ApiNotFoundResponse({ description: NOT_FOUND_INTEGRATION })
-  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
+  @ApiTooManyRequestsResponse({ description: OUTBOUND_TEST_LIMITED })
   @ApiBadGatewayResponse({
     description:
       'MCP 서버에 닿지 못했거나 서버가 목록을 돌려주지 않음(`MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · `MCP_READ_LIMIT_EXCEEDED`)',
@@ -639,7 +641,7 @@ export class IntegrationsController {
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_EDITOR_OR_ORG_ADMIN })
   @ApiNotFoundResponse({ description: NOT_FOUND_INTEGRATION })
-  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
+  @ApiTooManyRequestsResponse({ description: OUTBOUND_TEST_LIMITED })
   async rotate(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,

@@ -72,9 +72,9 @@ export function maskNotificationUrlUserinfo(url: string): string {
 }
 
 /**
- * 알림 마지막 오류에만 거는 userinfo 국소 패턴. 공유 값 패턴(`redactSecrets`)은 `user:pass@` 만 가리고 사용자명만
- * 있는 형태(`https://tok@host`)와 빈 사용자명(`https://:pw@host`)은 두는데, 이 칸에는 fetch 가 알림 URL 원문을 담아
- * 저장한 옛 값이 남아 있을 수 있어 비어 있지 않은 userinfo 를 모두 `***` 로 바꾼다. 공유 패턴을 넓히지 않는 이유는
+ * 알림 마지막 오류에만 거는 userinfo 국소 패턴. 공유 값 패턴(`redactSecrets`)은 비밀번호가 있는 userinfo 만 가리고
+ * 사용자명만 있는 형태(`https://tok@host`)는 두는데, 이 칸에는 fetch 가 알림 URL 원문을 담아 저장한 옛 값이 남아 있을 수
+ * 있어 비어 있지 않은 userinfo 를 모두 `***` 로 바꾼다. 공유 패턴을 넓히지 않는 이유는
  * CLE-API-EGRESS-TRIGGER Rationale 에 있다.
  */
 const NOTIFICATION_LAST_ERROR_USERINFO_PATTERN = /(?<=:\/\/)[^/\s@]+(?=@)/g;

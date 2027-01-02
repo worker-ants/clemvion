@@ -635,7 +635,7 @@ describe('TriggersService.findOneDetail', () => {
     expect(triggerRepo.save).not.toHaveBeenCalled();
   });
 
-  // 공유 값 패턴은 `user:pass@` 만 가린다. 알림 마지막 오류에는 사용자명만 · 빈 사용자명 형태도 가리는 국소 패턴을 더 건다.
+  // 공유 값 패턴은 비밀번호가 있는 userinfo 만 가린다. 알림 마지막 오류에는 사용자명만 있는 형태도 가리는 국소 패턴을 더 건다.
   // 채팅 채널 마지막 오류에는 걸지 않는다(NERV Task `CLE-T-RCQGCC`).
   it.each([
     [

@@ -3247,3 +3247,34 @@ describe('Cafe24ApiClient', () => {
     });
   });
 });
+
+describe('Cafe24AuthFailedError 의 응답 요약', () => {
+  const summaryOf = (body: unknown) =>
+    new Cafe24AuthFailedError(401, 'fake-mall', body).message.split(' — ')[1];
+
+  it.each<[unknown, string]>([
+    ['plain text body', 'plain text body'],
+    [
+      { error: 'invalid_token', error_description: 'Access token has expired' },
+      'invalid_token - Access token has expired',
+    ],
+    [{ detail: 'x' }, '{"detail":"x"}'],
+  ])('응답에서 원인을 골라 싣는다 (%#)', (body, expected) => {
+    expect(summaryOf(body)).toBe(expected);
+  });
+
+  // 먼저 자르면 닫는 `@` 가 없어져 값을 알아보지 못하는 길이다.
+  const text = `${'가'.repeat(170)} https://fake:${'f'.repeat(40)}@example.com`;
+  it.each<[unknown]>([
+    [text],
+    [{ error_code: 'E1', error_message: text }],
+    [{ error: text }],
+    [{ message: text }],
+    [{ detail: text }],
+  ])('자격 증명을 가린 뒤 200자로 자른다 (%#)', (body) => {
+    const summary = summaryOf(body);
+    expect(summary.length).toBeLessThanOrEqual(200);
+    expect(summary).toContain('가');
+    expect(summary).not.toMatch(/fake|fff/);
+  });
+});

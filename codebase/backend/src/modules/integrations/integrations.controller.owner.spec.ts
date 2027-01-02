@@ -95,6 +95,7 @@ function makeQueryBuilder(): Record<string, Mock> {
 }
 
 describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
+  let service: IntegrationsService;
   let controller: IntegrationsController;
   let integrationRepo: Record<string, Mock>;
   let oauthBegin: Mock;
@@ -123,7 +124,7 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
     listMcpTools = jest
       .fn()
       .mockResolvedValue({ ok: true, items: [], truncated: false });
-    const service = new IntegrationsService(
+    service = new IntegrationsService(
       integrationRepo as never,
       repoWithQb as never, // usageLog
       repoWithQb as never, // node
@@ -479,6 +480,15 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
     } as never);
     expect(precheckCafe24).toHaveBeenCalledWith('ws-1', 'my-mall', OTHER);
     expect(precheckMakeshop).toHaveBeenCalledWith('ws-1', 'shop1', OTHER);
+  });
+
+  it('저장 전 테스트는 요청자를 넘긴다 — 동시 실행 몫을 사용자마다 센다', async () => {
+    const previewTest = jest
+      .spyOn(service, 'previewTest')
+      .mockResolvedValue({ success: true, message: 'ok' });
+    const body = { serviceType: 'http', authType: 'none', credentials: {} };
+    await controller.previewTest(userOf(OTHER), body);
+    expect(previewTest).toHaveBeenCalledWith(OTHER, body);
   });
 
   it('목록은 요청자를 넘긴다 — 남의 personal 을 SQL 에서 거른다', async () => {

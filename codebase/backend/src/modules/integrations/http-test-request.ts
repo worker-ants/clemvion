@@ -8,7 +8,6 @@ import {
   safeOutboundDispatcher,
 } from '../../common/utils/ssrf/outbound-guard';
 import { outboundBlockReason } from '../../nodes/integration/_ops/http-redirect';
-import { clampMessage } from './clamp-message';
 import { CONNECTION_TEST_CODES } from './connection-test-codes';
 import type { IntegrationTestResult } from './integrations.service';
 
@@ -43,7 +42,7 @@ function connectFailure(message: string): IntegrationTestResult {
   };
 }
 
-/** 전송 오류의 문구. 주소가 여럿인 호스트에 모두 닿지 못하면 원인의 문구가 비어 있어서 코드(`ECONNREFUSED`)를 쓴다. */
+/** 전송 오류의 원문. 주소가 여럿인 호스트에 모두 닿지 못하면 원인의 문구가 비어 있어서 코드(`ECONNREFUSED`)를 쓴다. */
 function describeFailure(err: unknown): string {
   if (!(err instanceof Error)) return String(err);
   const cause = err.cause as { message?: unknown; code?: unknown } | undefined;
@@ -93,7 +92,7 @@ export async function sendTestRequest(
     return connectFailure(
       name === 'TimeoutError' || name === 'AbortError'
         ? `The request timed out after ${HTTP_TEST_TIMEOUT_MS / 1000} seconds.`
-        : clampMessage(describeFailure(err)),
+        : describeFailure(err),
     );
   }
 }

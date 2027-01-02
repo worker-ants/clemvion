@@ -1,4 +1,7 @@
-import { CONNECTION_TEST_CODES } from './connection-test-codes';
+import {
+  CONNECTION_TEST_CODES,
+  CONNECTION_TEST_UNVERIFIED_REASONS,
+} from './connection-test-codes';
 import type { IntegrationTestResult } from './integrations.service';
 
 describe('연결 테스트 결과 코드', () => {
@@ -17,6 +20,13 @@ describe('연결 테스트 결과 코드', () => {
       HTTP_AUTH_FAILED: 'HTTP_AUTH_FAILED',
       HTTP_SERVER_ERROR: 'HTTP_SERVER_ERROR',
       HTTP_CONNECT_FAILED: 'HTTP_CONNECT_FAILED',
+    });
+  });
+
+  it('확인하지 못한 이유 코드의 wire 값', () => {
+    expect(CONNECTION_TEST_UNVERIFIED_REASONS).toEqual({
+      HTTP_BASE_URL_MISSING: 'HTTP_BASE_URL_MISSING',
+      HTTP_STATUS_NOT_VERIFIABLE: 'HTTP_STATUS_NOT_VERIFIABLE',
     });
   });
 

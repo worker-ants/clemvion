@@ -226,6 +226,21 @@ describe('Integration connection test — Database · HTTP · MCP · Webhook (e2
     });
   });
 
+  it('M. preview-test — base_url 이 없는 HTTP 는 성공이지만 자격 증명을 확인하지 못했다고 알린다', async () => {
+    const res = await post('/api/integrations/preview-test').send({
+      serviceType: 'http',
+      authType: 'bearer_token',
+      credentials: { token: 'e2e-token' },
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      success: true,
+      verified: false,
+      unverifiedReason: 'HTTP_BASE_URL_MISSING',
+    });
+  });
+
   it('C. 저장된 Database 통합의 :id/test 도 같은 테스터를 탄다', async () => {
     const id = await createIntegration({
       serviceType: 'database',

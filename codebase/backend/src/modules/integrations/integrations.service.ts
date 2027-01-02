@@ -7,12 +7,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, Repository } from 'typeorm';
-import { createTransport } from 'nodemailer';
-import pLimit from 'p-limit';
 import {
   EMAIL_HOST_BLOCKED_MESSAGE,
   checkSmtpHost,
-  guardedSmtpGetSocket,
 } from '../../nodes/integration/send-email/smtp-host-guard';
 import { SSRF_GUARD_FAILED_CLIENT_MESSAGE } from '../../common/utils/ssrf/outbound-guard';
 import {
@@ -75,6 +72,7 @@ import {
   validateCredentials,
 } from './services/service-registry';
 import { isUnreadableCredentials } from './services/credentials-transformer';
+import { reservedKeyProblems } from './services/reserved-keys';
 import {
   isPersonalIntegration,
   judgePersonalIntegrationUse,
@@ -99,7 +97,7 @@ import {
 import { readMcpConnectParams } from '../mcp/mcp-connect-params';
 import { MCP_ERROR_CODES } from '../mcp/mcp-error-codes';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
-import { clampMessage } from './clamp-message';
+import { clampMessage, testFailureMessage } from './clamp-message';
 import { throwInvalidReferences } from '../../common/utils/reference-in-scope';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
@@ -124,7 +122,10 @@ import {
 import {
   CONNECTION_TEST_CODES,
   type IntegrationTestResultCode,
+  type UnverifiedReason,
 } from './connection-test-codes';
+import { ConnectionTestQueue } from './connection-test-queue';
+import { verifySmtpConnection } from './smtp-connection-test';
 
 /**
  * Public shape returned to the integrations UI for both `previewTest` and
@@ -139,14 +140,26 @@ export interface IntegrationTestResult {
   capabilities?: ServerCapabilities;
   serverInfo?: ServerInfo;
   preview?: ConnectionPreview;
-  /** 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때만 싣는다. 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다. */
+  /**
+   * `success: true` 인데 자격 증명을 확인하지 못했을 때만 `false` 로 싣는다. 확인했거나 실패했으면 싣지 않는다. 저장과 자격 증명
+   * 교체는 `success` 만 보므로 막히지 않는다.
+   */
+  verified?: false;
+  /** 확인하지 못한 이유. {@link verified} 와 함께 싣는다. 화면은 이 값으로 문구를 고른다. */
+  unverifiedReason?: UnverifiedReason;
+  /**
+   * 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때와 HTTP 테스트가 4xx 때문에 자격 증명을 확인하지 못했을 때만 싣는다. 웹훅의
+   * 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다.
+   */
   statusCode?: number;
 }
 
 /**
  * Strategy for performing the per-service transport test invoked from
  * {@link IntegrationsService.dispatchTest}. New services register a tester
- * here so {@link dispatchTest} stays closed against modification.
+ * here so {@link dispatchTest} stays closed against modification. A failure
+ * `message` carries the raw error text, uncut: the service masks and clamps it
+ * ({@link IntegrationsService.runTester}).
  */
 type TransportTester = (
   authType: string,
@@ -165,24 +178,11 @@ export type EntityAwareTester = (
   integration: Integration,
 ) => Promise<IntegrationTestResult>;
 
-// `__` 로 시작하는 최상위 키는 복호화하지 못한 자격 증명의 표식(`services/credentials-transformer.ts` 의 `__unreadable` ·
-// `__original_ciphertext`)이 쓰는 이름이다. 사용자 입력으로 받지 않는다.
-const RESERVED_CREDENTIAL_KEY_PREFIX = '__';
-
-/**
- * 생성 · 교체 요청의 `credentials` 최상위에 `__` 로 시작하는 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로
- * 거부한다. 그대로 저장하면 `encryptJson` 이 표식으로 보고 `__original_ciphertext` 에 적힌 값을 암호화하지 않고 저장한다
- * (CLE-T-WANRPY). 서버가 만드는 값(OAuth 토큰 등)에는 부르지 않는다.
- */
+/** 생성 · 교체 요청의 `credentials` 에 예약 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로 거부한다. */
 function assertNoReservedCredentialKeys(
   credentials: Record<string, unknown> | undefined,
 ): void {
-  const problems = Object.keys(credentials ?? {})
-    .filter((key) => key.startsWith(RESERVED_CREDENTIAL_KEY_PREFIX))
-    .map((key) => ({
-      field: `credentials.${key}`,
-      message: `credentials.${key} uses a reserved key prefix "${RESERVED_CREDENTIAL_KEY_PREFIX}"`,
-    }));
+  const problems = reservedKeyProblems(credentials, 'credentials');
   if (problems.length > 0) throwInvalidReferences(problems);
 }
 
@@ -202,9 +202,6 @@ function credentialInputErrors(
   ];
 }
 
-/** email(SMTP) 연결 테스트의 connection/greeting/socket 공통 타임아웃 (ms). */
-const SMTP_TEST_TIMEOUT_MS = 10_000;
-
 /** 통합 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2). */
 const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
   name: 'i.name',
@@ -215,30 +212,6 @@ const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
   last_used_at: 'i.last_used_at',
   token_expires_at: 'i.token_expires_at',
 };
-
-/**
- * 프로세스 안에서 동시에 도는 연결 테스트의 상한 — transport 테스터(mcp · email · database · http · webhook)와 entity tester
- * (`registerEntityTester`, 지금은 Cafe24 · MakeShop)가 **한 줄을 공유**한다. 넘는 요청은 줄을 선다.
- *
- * 연결 테스트는 사용자가 준 host 를 `dns.lookup` 으로 푼다(SSRF 가드 · 드라이버 · `fetch`). `dns.lookup` 은 libuv
- * 스레드풀(기본 4)을 쓰고 Node 쪽 타임아웃 옵션이 없다 — 스레드는 libc resolver 가 포기할 때까지 잡힌다(backend 이미지
- * `node:24-alpine`(musl)에서 응답 없는 네임서버로 실측 5.0초 뒤 `EAI_AGAIN`, 2026-09-19). 그런 테스트가 겹치면 풀이 차서
- * 같은 풀을 쓰는 무관한 작업(`fs` · `crypto` · `zlib`)까지 멈춘다 — `@Throttle` 은 요청 **속도**만 묶고 동시 **개수**는
- * 묶지 않는다. 슬롯은 영구히 잡히지 않는다: Database 는 가드 lookup(5) · 연결(10) · 쿼리(10) · 닫기(1) 상한의 합(약 26초),
- * HTTP 는 가드 lookup(5)과 리다이렉트 체인 전체에 걸린 10초 신호, 그리고 신호가 끝나기 직전에 시작한 홉 가드 lookup 하나(5)
- * 까지(약 20초)다. 웹훅은 리다이렉트를 따라가지 않아 가드 lookup(5)과 10초 신호(약 15초)다.
- * Database · HTTP · 웹훅 테스트는 lookup 을 한 번에 하나씩 한다(가드 → 연결, 리다이렉트 홉마다 순차) — 그 셋만 보면 이 상한이
- * 테스트가 쥘 수 있는 스레드 수이고, 풀의 절반으로 둬 나머지를 남긴다. MCP 는 SDK 가 연결 중 요청을 겹치는지 재지
- * 않았으므로 테스트 하나가 스레드를 둘 이상 쥘 수 있다(그래도 테스트 수에 비례해 묶인다). 타임아웃을 거는 것으로는
- * 안 된다 — 응답만 끊을 뿐 스레드는 lookup 이 끝날 때까지 잡혀 있다.
- *
- * MCP 도구 목록 조회(`listMcpTools`)도 이 줄을 함께 쓴다. 슬롯을 얻은 뒤의 전체 한도는 `MCP_CALL_TIMEOUT_MS`(기본
- * 30초)이고 닫기에 최대 1초가 더 든다. 데이터베이스 연결 테스트가 잡는 시간과 비슷하다.
- *
- * 지금의 entity tester 둘은 호스트가 `*.cafe24api.com` · `connect.makeshop.co.kr` 로 고정이라 이 위험이 없지만, 확장점으로
- * 들어오는 테스터가 사용자 host 를 받을 수 있으므로 기본적으로 같은 상한에 묶는다.
- */
-export const CONNECTION_TEST_MAX_CONCURRENCY = 2;
 
 const UNREADABLE_CREDENTIALS_MESSAGE =
   'Credentials cannot be decrypted with the current key. Reconnect to rebuild this integration.';
@@ -651,10 +624,8 @@ export class IntegrationsService {
    */
   private readonly entityTesters = new Map<string, EntityAwareTester>();
 
-  /** 연결 테스트(transport · entity)의 동시 실행 상한 — {@link CONNECTION_TEST_MAX_CONCURRENCY}. */
-  private readonly connectionTestLimit = pLimit(
-    CONNECTION_TEST_MAX_CONCURRENCY,
-  );
+  /** 연결 테스트(transport · entity)와 MCP 도구 목록 조회가 함께 서는 줄. */
+  private readonly connectionTests = new ConnectionTestQueue();
 
   constructor(
     @InjectRepository(Integration)
@@ -710,11 +681,13 @@ export class IntegrationsService {
    * module's `onModuleInit`. Re-registration is allowed (test resets) but
    * emits a warning so production wiring drift surfaces in logs. The tester
    * itself MUST not throw — return a failure result instead, since
-   * {@link testConnection} surfaces the result as-is to the HTTP response.
+   * {@link testConnection} surfaces the result to the HTTP response. Only a
+   * failure `message` is changed there: credential-like values are masked and
+   * the length is clamped ({@link runTester}), so return it uncut.
    * It runs inside the connection-test concurrency limit
-   * ({@link CONNECTION_TEST_MAX_CONCURRENCY}), so it MUST NOT call back into
-   * `testConnection` / `previewTest` / `rotate` — a nested wait on the same
-   * limit can deadlock once every slot is held by such a tester.
+   * ({@link ConnectionTestQueue}), so it MUST NOT call back into
+   * `testConnection` / `previewTest` / `rotate` / `listMcpTools` — a nested
+   * wait on the same limit can deadlock once every slot is held by such a tester.
    */
   registerEntityTester(serviceType: string, tester: EntityAwareTester): void {
     if (this.entityTesters.has(serviceType)) {
@@ -1446,10 +1419,10 @@ export class IntegrationsService {
     // needs the row for proactive refresh + 401 retry against the real API).
     const entityTester = this.entityTesters.get(entity.serviceType);
     if (entityTester) {
-      // 같은 동시 상한 안에서 — 확장점으로 들어오는 테스터도 기본적으로 묶는다(CONNECTION_TEST_MAX_CONCURRENCY).
-      return this.connectionTestLimit(() => entityTester(entity));
+      return this.runTester(userId, () => entityTester(entity));
     }
     return this.dispatchTest(
+      userId,
       entity.serviceType,
       entity.authType,
       entity.credentials,
@@ -1486,7 +1459,7 @@ export class IntegrationsService {
       });
     }
     const { authType, credentials } = entity;
-    const result = await this.connectionTestLimit(() =>
+    const result = await this.connectionTests.run(userId, () =>
       this.mcpToolList.list(authType, credentials),
     );
     if (result.ok) {
@@ -1498,7 +1471,10 @@ export class IntegrationsService {
       : new BadRequestException({ code, message });
   }
 
-  async previewTest(body: PreviewTestDto): Promise<IntegrationTestResult> {
+  async previewTest(
+    userId: string,
+    body: PreviewTestDto,
+  ): Promise<IntegrationTestResult> {
     this.validateServiceAuthType(body.serviceType, body.authType);
     // 테스트에 성공한 값이 저장에서 거부되지 않도록 생성과 같은 검사를 먼저 한다.
     const errors = credentialInputErrors(
@@ -1508,7 +1484,12 @@ export class IntegrationsService {
       body.credentials,
     );
     if (errors.length) return { success: false, message: errors.join('; ') };
-    return this.dispatchTest(body.serviceType, body.authType, body.credentials);
+    return this.dispatchTest(
+      userId,
+      body.serviceType,
+      body.authType,
+      body.credentials,
+    );
   }
 
   /**
@@ -1690,6 +1671,7 @@ export class IntegrationsService {
     const merged = this.mergeAndValidateCredentials(entity, body.credentials);
 
     const test = await this.dispatchTest(
+      userId,
       entity.serviceType,
       entity.authType,
       merged,
@@ -2260,7 +2242,22 @@ export class IntegrationsService {
     }
   }
 
+  /**
+   * 연결 테스터를 부르는 한 곳. 종류를 가리지 않고 동시 실행 상한({@link ConnectionTestQueue})을 나눠 쓰고, 실패 문구에서
+   * 자격 증명을 가린 뒤 길이를 자른다({@link testFailureMessage}). 그래서 테스터는 잡은 오류의 원문을 자르지 않고 돌려준다.
+   */
+  private async runTester(
+    userId: string,
+    tester: () => Promise<IntegrationTestResult>,
+  ): Promise<IntegrationTestResult> {
+    const result = await this.connectionTests.run(userId, tester);
+    return result.success
+      ? result
+      : { ...result, message: testFailureMessage(result.message) };
+  }
+
   private async dispatchTest(
+    userId: string,
     serviceType: string,
     authType: string,
     credentials: Record<string, unknown>,
@@ -2277,7 +2274,7 @@ export class IntegrationsService {
     // transport tester is added for them.
     const tester = this.transportTesters.get(serviceType);
     if (tester) {
-      return this.connectionTestLimit(() => tester(authType, credentials));
+      return this.runTester(userId, () => tester(authType, credentials));
     }
     return {
       success: true,
@@ -2291,9 +2288,7 @@ export class IntegrationsService {
    * transport tester 가 없어 구조 검증만 통과하면 무조건 "성공" 으로 표시돼,
    * 인증 실패한 자격증명도 연결 성공으로 보이던 문제를 해소한다.
    *
-   * 구성은 send-email 핸들러의 `resolveTransport` 와 동일한 매핑을 따른다
-   * (`secure: 'tls'` → 암묵 TLS, `'starttls'` → requireTLS). 단 연결 테스트는
-   * 1회성이므로 pool 을 쓰지 않고, 매달리지 않도록 짧은 타임아웃을 둔다.
+   * 전송 설정과 시간 상한은 {@link verifySmtpConnection} 이 맡는다.
    * `dispatchTest` 가 `validateCredentials` 로 필수 필드(host/port/secure/
    * username/password)를 이미 보장하므로 여기서는 형변환만 한다.
    */
@@ -2327,24 +2322,14 @@ export class IntegrationsService {
         message: EMAIL_HOST_BLOCKED_MESSAGE,
       };
     }
-    const secure = credentials.secure as 'none' | 'starttls' | 'tls';
-    const transporter = createTransport({
-      host: credentials.host as string,
-      port: credentials.port as number,
-      secure: secure === 'tls',
-      requireTLS: secure === 'starttls',
-      auth: {
-        user: credentials.username as string,
-        pass: credentials.password as string,
-      },
-      // 연결 테스트가 응답 없는 서버에 매달리지 않도록 3종 타임아웃을 동일하게 둔다.
-      connectionTimeout: SMTP_TEST_TIMEOUT_MS,
-      greetingTimeout: SMTP_TEST_TIMEOUT_MS,
-      socketTimeout: SMTP_TEST_TIMEOUT_MS,
-      getSocket: guardedSmtpGetSocket(),
-    });
     try {
-      await transporter.verify();
+      await verifySmtpConnection({
+        host: credentials.host as string,
+        port: credentials.port as number,
+        secure: credentials.secure as 'none' | 'starttls' | 'tls',
+        username: credentials.username as string,
+        password: credentials.password as string,
+      });
       return { success: true, message: 'Connection successful' };
     } catch (err) {
       if (findConnectTimeBlock(err, this.logger, 'email connection test')) {
@@ -2356,11 +2341,9 @@ export class IntegrationsService {
       }
       return {
         success: false,
-        message: clampMessage(err instanceof Error ? err.message : String(err)),
+        message: err instanceof Error ? err.message : String(err),
         code: CONNECTION_TEST_CODES.EMAIL_CONNECT_FAILED,
       };
-    } finally {
-      transporter.close();
     }
   }
 

@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-RUN"
 title: "통합 관리 — 사용처 · 연결 테스트 · 실행 연동"
 type: "design"
-version: 11
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "165ad4db96498e9cdb05118514a1f4b604bdf1c0bc48c751e9a1092ee9e68559"
-read_as: "approved"
-task: null
+content_hash: "b1c4f4c0c286b43fff548b48c55cc33c60228f5560ae727fcb7d1fa471ca626e"
+read_as: "approved_fallback"
+task: "CLE-T-9B8CDS"
 source_paths: []
-mirror_sha256: "d522be2608ebd20c0a476d9e5f4dac865cb741f59ba05deb2e202ed790c0f044"
-etag: "sha256-c5d774aa2e09855b276c004616f0e8ef894efe5c9ee866f04b2185aa6daa4d70"
+mirror_sha256: "b316336fe3a76aba1391091dd557185f6bb43be81e708371e01631e0df01aea9"
+etag: "sha256-d2d8089a2510f26c33cf643cf0ba0df709af57755f5bbb21973a4add222236cd"
 ---
 ## 개요
 
@@ -60,15 +60,18 @@ etag: "sha256-c5d774aa2e09855b276c004616f0e8ef894efe5c9ee866f04b2185aa6daa4d70"
 연결 테스트를 하는 경로는 셋이다. 저장 전 연결 테스트 `preview-test`(본문 `{ serviceType, authType, credentials }`, `PreviewTestDto`), 저장된 자격 증명으로 하는 `:id/test`, 안에서 새 자격 증명으로 테스트하고 성공할 때만 저장하는 자격 증명 교체 `:id/rotate` 다. 엔드포인트 목록은 [통합 관리 — API](CLE-INT-MANAGE-API.md#api) 가 정한다.
 
 - 결과는 `IntegrationTestResult`(`{ success, code, message }` 와 서비스별 추가 필드)다. 서비스마다 무엇을 확인하고 어떤 코드를 내는지는 [서비스별 인증 방식과 자격 증명](CLE-INT-AUTH.md) 이 정한다.
+- 성공했지만 자격 증명을 확인하지 못했으면 `verified: false` 와 이유 코드 `unverifiedReason` 을 함께 싣는다. 지금은 HTTP/REST 만 싣고 그 밖의 성공에는 두 키가 없다([부재 표현](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 기준 (b)). 추가 화면과 상세 화면은 이 결과를 성공 대신 경고로 보인다. 저장은 막지 않고 자격 증명 교체는 경고 없이 저장한다([근거](#확인하지-못한-성공은-경고로-보인다)).
+- 화면은 결과 코드로 사전 문구를 고르고 괄호에 `message` 를 붙인다. 교체 실패는 `details.testCode` 로 같은 문구를 고른다([백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)).
 - 실패 코드는 노드 출력의 `output.error.code` 와 다른 이름공간이다. 노드 코드와 이름이 같은 값도 연결 테스트 결과로 받았으면 연결 테스트의 정의로 읽는다. 이름이 같은 값은 두 무리다.
   - host 차단 코드(`EMAIL_HOST_BLOCKED`·`DB_HOST_BLOCKED`·`HTTP_BLOCKED`)는 노드와 같은 SSRF 가드의 판정이라 뜻도 같다.
   - Cafe24·MakeShop 의 인증 실패와 전송 실패(`CAFE24_AUTH_FAILED`·`CAFE24_TRANSPORT_FAILED`·`MAKESHOP_AUTH_FAILED`·`MAKESHOP_TRANSPORT_FAILED`)는 노드와 같은 API 클라이언트가 내서 이름이 같다. 뜻은 다를 수 있다. MakeShop 연결 테스트는 403 을 `MAKESHOP_AUTH_FAILED` 로 내지만 통합 상태를 낮추지 않는다. 노드 실행은 같은 403 에 같은 코드를 내고 상태를 `error(auth_failed)` 로 낮춘다([서비스별 인증 방식과 자격 증명 「MakeShop」](CLE-INT-AUTH.md#makeshop)).
 - 외부를 실제로 부르는 서비스는 Email·MCP·HTTP·Database·Webhook 이고 Cafe24·MakeShop·Google·GitHub 은 저장 전 테스트에서 구조만 확인한다. Cafe24·MakeShop 은 저장 뒤 `:id/test` 에서 실제로 부른다.
-- `preview-test` · `:id/test` · `:id/rotate` 는 사용자 기준 분당 20회로 제한한다. 라우트마다 따로 센다. 수치의 정본은 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 표다. 세 경로는 사용자가 적은 공개 host 에 실제로 접속하고 실패 원인을 코드로 구분해 돌려주므로 제한적인 포트 탐색에 쓰일 수 있다. 이 위험은 받아들였다([연결 테스트의 탐색 위험을 받아들인다](#연결-테스트의-탐색-위험을-받아들인다)).
-- 설치 대기 통합에 `:id/test` 를 부르면 외부 호출 없이 `200 + { success:false, code:'INTEGRATION_INCOMPLETE' }` 로 바로 거절한다. 토큰이 없어 외부 호출이 의미가 없다. 서비스 유형이 아니라 상태만 보는 가드라 설치 대기를 쓰는 모든 서비스에 적용된다. 화면의 버튼 비활성을 우회한 API 직접 호출의 백엔드 방어다.
+- `preview-test` · `:id/test` · `:id/rotate` 는 사용자 기준 분당 20회로 제한한다. 라우트마다 따로 센다. 수치의 정본은 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 표다. 실패 원인을 코드로 구분해 돌려주므로 제한적인 포트 탐색에 쓰일 수 있는 위험은 받아들였다([연결 테스트의 탐색 위험을 받아들인다](#연결-테스트의-탐색-위험을-받아들인다)).
+- 외부를 부르는 테스트와 [MCP 도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회)는 서버 프로세스마다 동시에 2개까지 돌고 나머지는 줄을 선다. 한 사용자가 걸어 둔 수(도는 것과 줄 선 것)가 4개를 넘으면 줄을 세우지 않고 429 `RATE_LIMITED` 로 거절한다. 자리가 언제 날지 몰라 `Retry-After` 는 없다([근거](#연결-테스트를-동시에-2개-사용자마다-4개로-묶는다)).
+- 설치 대기 통합에 `:id/test` 를 부르면 외부 호출 없이 `200 + { success:false, code:'INTEGRATION_INCOMPLETE' }` 로 바로 거절한다. 서비스 유형이 아니라 상태만 보므로 설치 대기를 쓰는 모든 서비스에 적용된다([근거](#설치-대기-연결-테스트는-200-과-successfalse-로-거절한다)).
 - 같은 엔드포인트의 다른 가드도 같은 모양이다. 복호화 실패는 `INTEGRATION_CREDENTIALS_UNREADABLE`, Cafe24 자격 증명 필드 누락은 `INTEGRATION_INCOMPLETE` 를 200 과 `IntegrationTestResult` 로 돌려준다.
 - 사용자가 직접 누른 연결 테스트의 실패는 연속 네트워크 실패(`consecutive_network_failures`)에 합산하지 않는다.
-- 자격 증명 교체(`:id/rotate`)는 결과 객체를 돌려주지 않는다. 안의 연결 테스트가 실패하면 400 `INTEGRATION_TEST_FAILED` 에러 봉투로 거절하고 자격 증명과 상태를 바꾸지 않는다. 테스트 결과의 `message` 와 `code` 를 어디에 싣는지는 [에러 코드](CLE-INT-MANAGE-API.md#에러-코드) 가 정한다. `:id/test` 와 `preview-test` 의 실패는 이 코드를 쓰지 않는다.
+- 자격 증명 교체(`:id/rotate`)는 결과 객체를 돌려주지 않는다. 안의 연결 테스트가 실패하면 400 `INTEGRATION_TEST_FAILED` 에러 봉투로 거절하고 자격 증명과 상태를 바꾸지 않는다. 테스트 결과의 `message` 와 `code` 를 어디에 싣는지는 [에러 코드](CLE-INT-MANAGE-API.md#에러-코드) 가 정한다.
 
 ## 노드 실행 연동
 
@@ -83,7 +86,6 @@ etag: "sha256-c5d774aa2e09855b276c004616f0e8ef894efe5c9ee866f04b2185aa6daa4d70"
 - 노드 에러 코드(`INTEGRATION_CALL_FAILED`·`INTEGRATION_TYPE_MISMATCH`·`INTEGRATION_NOT_CONNECTED`·`INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED`·`INTEGRATION_SERVICE_UNAVAILABLE` 등 공통 코드와 노드별 코드)는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 과 각 노드 문서가 정한다. 존재하지 않거나 다른 워크스페이스의 통합은 별도 `INTEGRATION_NOT_FOUND` 없이 `INTEGRATION_CALL_FAILED` 다.
 - 개인 통합 사용 판정을 통과하지 못한 개인 통합도 같은 코드와 같은 문구로 실패한다. 노드 출력만 보고는 남의 개인 통합인지 알 수 없다. AI 에이전트의 `mcpServers[].integrationId` 는 없는 통합과 같이 그 서버만 건너뛰고 노드는 계속 실행한다. 건너뛴 서버를 알리는 방식은 [MCP 클라이언트 「통합 조회 기준」](CLE-INT-MCP.md#통합-조회-기준) 이 정한다.
 - HTTP Request 노드는 2xx 가 아닌 응답을 노드 출력 `HTTP_4XX`·`HTTP_5XX` 로 내고 활동 로그에는 `HTTP_{status}`(예: `HTTP_502`)로 남긴다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
-- 연결 테스트가 내는 코드의 전체 목록은 [서비스별 인증 방식과 자격 증명](CLE-INT-AUTH.md) 이 서비스마다 정한다. 예를 들면 연결 테스트 전용 코드(`EMAIL_CONNECT_FAILED`·`DB_AUTH_FAILED`·`HTTP_CONNECT_FAILED` 등), 노드와 공유하는 host 차단 코드(`EMAIL_HOST_BLOCKED`·`DB_HOST_BLOCKED`·`HTTP_BLOCKED`), Cafe24·MakeShop API 클라이언트가 내는 코드(`CAFE24_API_ERROR`·`MAKESHOP_API_ERROR`·`CAFE24_INSUFFICIENT_SCOPE` 등)가 있다.
 
 활동 로그 기록 시점:
 
@@ -123,6 +125,7 @@ Cafe24 Private 의 재설치 대기 경로도 같은 빈틈에 들어간다. 통
 ## 구현 위치
 
 - `codebase/backend/src/modules/integrations/**` (`integrations.service.ts`: `getForExecution`·`logUsage`·`testConnection`, 사용처 조회 `queryUsageNodes`. 연결 참조의 노드 유형과 키는 `node-integration-refs.ts` 의 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` 에서 가져온다)
+- `codebase/backend/src/modules/integrations/connection-test-queue.ts` (동시 실행과 사용자별 상한)
 - `codebase/backend/src/modules/integrations/integrations.controller.ts` (`preview-test` · `:id/test` · `:id/rotate` 의 `@Throttle`)
 - `codebase/backend/src/modules/integrations/integrations.controller.throttle.spec.ts` (세 경로의 한도 메타데이터를 확인하는 단위 테스트. 테스트 환경은 요청 빈도 제한을 건너뛰어 e2e 로는 확인하지 않는다)
 - e2e: `codebase/backend/test/integration-connection-test.e2e-spec.ts`(연결 테스트 세 경로와 교체 실패의 `details.testCode`), `codebase/backend/test/integration-usage-mcp.e2e-spec.ts`(사용처 세 경로의 `usageKind` 와 삭제 차단)
@@ -139,8 +142,8 @@ Cafe24 Private 의 재설치 대기 경로도 같은 빈틈에 들어간다. 통
 - 원인 구분은 연결 테스트의 목적이다. 사용자는 이 구분으로 자격 증명 오류와 네트워크 오류를 가린다.
 - `preview-test` 는 이미 편집자 이상과 분당 20회였다. `:id/test` 는 워크스페이스 멤버면 부를 수 있었고 전역 한도(분당 100회)만 받았다. 두 경로가 같은 일을 하므로 같은 분당 20회(사용자 기준)를 건다. 라우트마다 따로 센다.
 - 역할 하한은 바꾸지 않았다. `:id/test` 는 지금처럼 워크스페이스 멤버면 부를 수 있다.
-- 자격 증명 교체(`:id/rotate`)에도 같은 분당 20회를 건다. 2027-01-01 에 사용자가 정했다(NERV Task `CLE-T-KNXT0Y`). 교체도 저장 전에 같은 연결 테스트로 외부에 접속하고 실패 원인을 `details.testCode` 로 돌려준다. 전역 한도만 받을 때는 같은 탐색을 다섯 배 빠르게 할 수 있었다.
-- 라우트마다 따로 세므로 연결 테스트를 하는 세 경로를 합치면 한 사용자가 분당 60회까지 접속할 수 있다. 이 잔여도 받아들였다. MCP 도구 목록 조회의 한도(분당 20회)는 이 합계에 넣지 않았다.
+- 자격 증명 교체(`:id/rotate`)에도 같은 분당 20회를 건다. 2027-01-01 에 사용자가 정했다(NERV Task `CLE-T-KNXT0Y`). 교체도 저장 전에 같은 연결 테스트로 외부에 접속하고 실패 원인을 `details.testCode` 로 돌려준다.
+- 라우트마다 따로 세므로 연결 테스트를 하는 세 경로를 합치면 한 사용자가 분당 60회까지 접속할 수 있다. 이 잔여도 받아들였다. MCP 도구 목록 조회(분당 20회)는 합계에 넣지 않았다.
 
 검토한 다른 안:
 
@@ -151,41 +154,64 @@ Cafe24 Private 의 재설치 대기 경로도 같은 빈틈에 들어간다. 통
 교체 한도를 정할 때 검토한 다른 안(2027-01-01):
 
 - 세 경로가 한도 하나를 나눠 쓰는 안은 쓰지 않았다. 공용 카운터를 새로 만들어야 하고 기존 두 경로의 동작이 바뀐다.
-- 분당 10회는 쓰지 않았다. 같은 접속을 하는 두 경로와 값이 달라진다.
-- 교체에 한도를 두지 않는 안은 쓰지 않았다. 전역 한도만으로는 위의 빠른 탐색이 남는다.
+- 분당 10회와 한도를 두지 않는 안은 위와 같은 이유로 쓰지 않았다.
+
+### 확인하지 못한 성공은 경고로 보인다
+
+결정일: 2027-01-02
+
+HTTP/REST 연결 테스트는 `base_url` 이 비었거나 401 · 403 밖의 4xx 를 받으면 자격 증명을 확인하지 못한다. 전에는 이 사실이 `message` 에만 있었다. 추가 화면은 «연결 성공» 으로만 보였다(NERV Task `CLE-T-A87QFZ`).
+
+- 실패로 바꾸지 않는다. 맞는 자격 증명의 저장과 교체가 막힌다([근거](CLE-INT-AUTH.md#연결-테스트-databasehttp-는-실제로-접속하고-googlegithubwebhook-은-구조만-검증한다)).
+- 두 키는 확인하지 못했을 때만 싣는다. 모든 성공에 `verified: true` 를 실으면 구조만 본 결과가 확인한 것으로 읽힌다.
+- 웹훅은 확인하지 않은 것을 성공 문구에 이미 적는다. 구조만 보는 Google · GitHub 의 표시는 바꾸지 않았다.
+- 이유는 `code` 에 싣지 않는다. `code` 는 실패 코드의 이름공간이다. 이유 코드도 에러 코드가 아니라 카탈로그에 올리지 않는다.
+
+### 연결 테스트를 동시에 2개, 사용자마다 4개로 묶는다
+
+결정일: 2027-01-02
+
+Node 의 이름 풀이(`dns.lookup`)는 프로세스마다 4개인 libuv 스레드를 쓰고 중간에 끊을 수 없다. 같은 스레드를 쓰는 다른 작업에 자리를 남기려고 동시에 2개까지만 돌린다. 전에는 줄에 상한이 없어 한 사용자가 쌓은 만큼 다른 사용자가 수 분을 기다렸다(NERV Task `CLE-T-9B8CDS`).
+
+- 사용자가 적은 host 를 부르는 테스트 하나는 기본 설정에서 길어야 약 31초다. 이런 테스트 4개를 다 채워도 약 62초면 빈다. Cafe24 · MakeShop 테스트는 토큰 갱신 대기와 401 뒤의 재시도, 같은 통합의 다른 호출을 기다리는 시간이 더해져 이 상한에 들지 않는다.
+- 사용자별 상한을 2개로 낮추지 않았다. 화면을 벗어나도 앞 테스트는 서버에서 끝까지 돌아 값을 고쳐 다시 누르면 막힌다.
+- 프로세스마다 센다. 지키려는 스레드풀이 프로세스마다 있다.
+- 기각: 이름 풀이를 c-ares(`dns.resolve`)로 바꾸는 안. 이 가드는 노드 실행과 함께 쓰고 `/etc/hosts` 와 TLS SNI 의 의미가 바뀐다.
+- 기각: 스레드를 놓아주려고 거는 `Promise.race` 타임아웃. 응답만 끊기고 스레드는 조회가 끝날 때까지 묶여 있다.
+- 재지 않음: glibc 의 조회 시간. 배포 이미지가 `node:24-alpine`(musl)이다.
+- MCP 연결 테스트를 한 번에 하나로 더 줄이지 않았다. 잠깐의 지연을 막으려고 다른 사용자를 길게는 31초 더 기다리게 하는 손해가 더 크다. 스레드풀의 절반이 늘 남는다고는 보장하지 않는다.
+- 새 에러 코드를 만들지 않았다. 사용자가 할 일이 분당 한도를 넘었을 때와 같다.
 
 ### 자격 증명 교체의 연결 테스트 실패는 400 이다
 
 결정일: 2026-11-12
 
-`INTEGRATION_TEST_FAILED` 의 HTTP 상태가 문서마다 달랐다. 2026-11-12 에 사용자가 세 가지를 정했다. 상태는 400 이다. 테스트 결과 코드는 `details.testCode` 에 싣는다. Cafe24 · MakeShop 이 노드와 같은 코드 이름을 쓰는 것은 예외로 적는다.
+`INTEGRATION_TEST_FAILED` 의 HTTP 상태가 문서마다 달랐다. 2026-11-12 에 사용자가 아래를 정했다.
 
-- 400 으로 둔다. 실패 원인은 대개 새 값이다(틀린 비밀번호 · 토큰). 외부 서버 장애로 실패해도 클라이언트가 할 일은 값을 확인하고 다시 보내는 것으로 같다. 같은 경로가 자격 증명 구조 검증 실패(`INTEGRATION_INVALID_CREDENTIALS`)와 `oauth2` 교체 요청(`INTEGRATION_ROTATE_UNSUPPORTED`)도 400 으로 거절한다. 화면은 이 경로의 거절을 모두 400 으로 받는다.
-- 422 는 뺐다. 422 는 2026-04-12 에 이 문서의 전신이 에러 카탈로그에 처음 적은 값이다. 같은 날 들어온 첫 구현은 400 이었고 그 뒤로 422 를 쓴 적이 없다. [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 은 422 를 비즈니스 로직 에러에 쓰지만 지금 백엔드에서 422 를 던지는 곳은 실행 API 한 곳(`executions.controller.ts`)뿐이다. 이 코드를 422 로 옮기면 클라이언트 계약이 바뀌는데 새로 얻는 구분이 없다.
-- 테스트 결과의 `code` 는 `details.testCode` 에 싣는다. 이 결정 전의 구현은 이 값을 버려서 화면이 `HTTP_AUTH_FAILED` 와 `HTTP_CONNECT_FAILED` 같은 갈래를 문구로만 알 수 있었다. 최상위 `code` 는 `INTEGRATION_TEST_FAILED` 로 둔다. 이름을 `details.code` 로 두지 않은 것은 값이 에러 코드 카탈로그가 아니라 연결 테스트 결과의 이름공간이기 때문이다. `details.code` 로 두면 에러 코드로 읽혀 «세부 사유는 한 자리에만 싣는다» 와 부딪힌다([에러 응답과 클라이언트 처리 2.3](../CLE-API/CLE-API-ERROR.md#23-도메인-세부-사유를-어디에-싣는가-top-level-code-교체와-detailscode)).
-- 교체 실패 토스트는 통합 화면의 다른 토스트와 같은 규칙으로 문구를 고른다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 규칙 5). `INTEGRATION_TEST_FAILED` 는 그 매핑에 넣지 않아 테스트 결과의 `message` 가 영문 그대로 보인다. `details.testCode` 로 사전 문구를 고를지는 정하지 않았다.
+- 400 으로 둔다. 실패 원인은 대개 새 값이다(틀린 비밀번호 · 토큰). 외부 서버 장애로 실패해도 클라이언트가 할 일은 값을 확인하고 다시 보내는 것으로 같다. 같은 경로의 다른 거절도 400 이다.
+- 422 는 기각했다. 문서에만 있던 값이고 옮기면 클라이언트 계약이 바뀌는데 새로 얻는 구분이 없다.
+- 테스트 결과의 `code` 는 `details.testCode` 에 싣는다. 전에는 이 값을 버려 화면이 갈래를 문구로만 알 수 있었다. 최상위 `code` 는 `INTEGRATION_TEST_FAILED` 로 둔다. 값은 연결 테스트 결과의 이름공간이다. 이름을 `details.code` 로 두면 에러 코드로 읽혀 «세부 사유는 한 자리에만 싣는다» 와 부딪힌다([에러 응답과 클라이언트 처리 2.3](../CLE-API/CLE-API-ERROR.md#23-도메인-세부-사유를-어디에-싣는가-top-level-code-교체와-detailscode)).
+- 교체 실패 토스트는 `details.testCode` 로 연결 테스트 결과와 같은 사전 문구를 고른다(2027-01-02, NERV Task `CLE-T-KJJ68T`). 전에는 테스트 결과의 `message` 가 영문 그대로 보였다. `INTEGRATION_TEST_FAILED` 에 문구 하나를 두는 안은 기각했다. 실패 이유를 나누지 못한다.
 - `:id/test` · `preview-test` 의 실패는 그대로 200 결과 객체다. 그 둘은 테스트가 요청의 목적이라 실패도 결과다([설치 대기 연결 테스트는 200 과 `success:false` 로 거절한다](#설치-대기-연결-테스트는-200-과-successfalse-로-거절한다)). 교체는 저장이 목적이고 테스트 실패는 저장을 거절한 이유다.
-- 연결 테스트 코드는 노드 코드와 다른 이름공간이라는 원칙은 그대로 두고 이름이 같은 두 무리를 예외로 적었다. Cafe24 · MakeShop 의 인증 · 전송 실패 코드는 연결 테스트와 노드가 같은 API 클라이언트를 써서 이름이 같아졌다. 이름을 연결 테스트 전용으로 가르면 같은 클라이언트가 호출 경로에 따라 다른 이름을 내야 한다. 그래서 이름은 두고 뜻이 다른 자리(MakeShop 403)를 [연결 테스트](#연결-테스트) 에 적었다.
+- 연결 테스트 코드는 노드 코드와 다른 이름공간이고 이름이 같은 두 무리만 예외다. Cafe24 · MakeShop 코드의 이름을 가르면 같은 API 클라이언트가 호출 경로에 따라 다른 이름을 내야 한다. 그래서 이름은 두고 뜻이 다른 자리(MakeShop 403)를 [연결 테스트](#연결-테스트) 에 적었다.
 
 ### 설치 대기 연결 테스트는 200 과 `success:false` 로 거절한다
 
-`:id/test` 는 `IntegrationsService.testConnection` 입구에서 설치 대기 행을 외부 호출 없이 거절한다. 토큰이 없어 외부 호출이 의미가 없고 화면의 버튼 비활성을 우회한 API 직접 호출에 대한 백엔드 방어가 필요했다.
+`:id/test` 는 설치 대기 행을 외부 호출 없이 거절한다. 토큰이 없어 외부 호출이 의미가 없고 화면의 버튼 비활성을 우회한 직접 호출도 막아야 했다.
 
 - 같은 엔드포인트의 다른 가드 둘(`INTEGRATION_CREDENTIALS_UNREADABLE` 복호화 실패, Cafe24 `pingConnection` 의 `INTEGRATION_INCOMPLETE`, `cafe24-api.client.ts` `mapPingError`)이 모두 200 과 `IntegrationTestResult` 모양이다.
-- `:id/test` 는 «검증» 이 아니라 «테스트를 하고 결과를 돌려주는» 엔드포인트라 가드 결과도 같은 `{ success, code, message }` 모양이 자연스럽다.
-- 사용자가 «Test Connection» 을 눌렀을 때 결과 카드를 그대로 보이는 흐름이 새 분기에도 그대로 동작해 프런트엔드 변경이 없다.
+- `:id/test` 는 테스트를 하고 결과를 돌려주는 엔드포인트다. 가드 결과도 같은 모양이면 화면이 그대로 보인다.
 
-검토한 다른 안: 422 는 HTTP 의미로 가장 정확하지만 프런트엔드가 결과 카드와 별도 에러 토스트 두 경로를 처리해야 하고 이 서비스의 다른 throw(교체, 권한 범위, `INVALID_CREDENTIALS`)가 모두 400 이라 상태 코드가 늘어나는 부담이 있다. 400 은 기존 throw 와 일관되지만 «입력 검증 실패» 로 읽혀 «자원 상태 거부» 와 맞지 않는다. 가드는 서비스 유형을 보지 않고 상태만 본다. 상태 enum 이 영속 상태의 단일 기준이고 설치 대기를 쓰는 새 서비스에도 자동으로 적용된다. 별도 «엔드포인트 보호 정책» 절을 새로 두는 안은 가드 하나로는 절을 둘 규모가 아니라서 쓰지 않았다. 인접 엔드포인트 비고(precheck 우선순위, begin 멱등 분기)와 같은 표현 방식이라 API 표 비고 한 줄과 이 항목이 가장 가벼운 배치다.
+검토한 다른 안: 422 는 HTTP 의미로 가장 정확하지만 프런트엔드가 결과 카드와 별도 에러 토스트 두 경로를 처리해야 하고 이 서비스의 다른 throw(교체, 권한 범위, `INVALID_CREDENTIALS`)가 모두 400 이라 상태 코드가 늘어나는 부담이 있다. 400 은 기존 throw 와 일관되지만 «입력 검증 실패» 로 읽혀 «자원 상태 거부» 와 맞지 않는다.
 
 ### 사용처 추적에 AI 에이전트 MCP 참조를 넣는다
 
-처음 사용처 추적은 노드 `config.integrationId` 최상위 필드만 훑었다. AI 에이전트 노드는 통합을 `config.mcpServers[].integrationId`(중첩 배열)에 저장하므로 빠졌다. 세 가지 이유로 합집합에 넣는다.
+처음 사용처 추적은 최상위 `config.integrationId` 만 훑어 AI 에이전트 노드의 `config.mcpServers[].integrationId` 가 빠졌다. 두 가지 이유로 합집합에 넣는다.
 
 - **스펙 정합**: 에디터 절과 Cafe24·MakeShop 절은 이미 통합이 `mcpServers` 에서 쓰인다고 적고 활동 로그는 MCP 호출을 이미 기록한다. 사용 탭만 빼면 «활동 탭에는 호출이 있는데 사용 탭에는 사용처가 없다» 는 모순이 생긴다.
 - **삭제 안전**: 삭제 차단이 같은 쿼리를 쓰므로 MCP 참조가 빠지면 쓰이는 통합이 경고 없이 지워져 AI 에이전트가 깨진다. 멤버가 나가거나 제거될 때의 개인 통합 삭제는 이 차단을 거치지 않는다([나간 멤버의 개인 통합은 나갈 때 지운다](CLE-INT-MANAGE-PERM.md#나간-멤버의-개인-통합은-나갈-때-지운다)).
-- **사용자 신뢰**: MCP 도 정당한 사용 형태라 추적되는 편이 기대와 맞다.
 
-`usageKind` 로 `direct`·`mcp` 를 나눠 배지로 보인다. 한 통합이 일반 노드와 MCP 양쪽에서 쓰일 때 사용자가 맥락을 구분하게 한다. 두 경로는 노드 유형상 실제로 겹치지 않지만 방어적으로 `direct` 우선 규칙을 둔다. 쿼리는 직접 참조는 `->>` 비교, MCP 참조는 JSONB containment(`@>`)로 배열 안 객체를 찾는다. `@>` 는 GIN 인덱스를 탈 수 있어 워크플로우가 늘어도 확장된다.
+`usageKind` 로 `direct`·`mcp` 를 나눠 배지로 보인다. 한 통합이 일반 노드와 MCP 양쪽에서 쓰일 때 사용자가 맥락을 구분하게 한다. MCP 참조를 찾는 `@>` 는 GIN 인덱스를 탈 수 있어 워크플로우가 늘어도 확장된다.
 
 ### 사용처 추적에 SOP 에이전트 연결 참조를 넣는다
 
@@ -200,5 +226,6 @@ SOP 에이전트 노드는 서비스 유형마다 고른 통합을 `config.conne
 `usageKind` 에는 새 값 `connection` 을 더한다. 화면은 이 값에 `SOP` 배지를 붙인다.
 
 - 기존 값 `direct` 에 넣는 안은 쓰지 않았다. `direct` 는 최상위 `integrationId` 라는 뜻으로 정해 두었다. 같은 값에 넣으면 응답만 보고는 노드의 어느 자리를 고쳐야 하는지 알 수 없다. 새 값은 응답 enum 이 늘어나는 변경이고 화면은 모르는 값을 배지 없이 보인다.
-- 넣지 않는 안도 기각했다. [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「출처 통합의 삭제는 막지 않는다」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#출처-통합의-삭제는-막지-않는다)는 트리거의 회원 ID 출처 참조를 사용처에서 뺐다. 그 결정의 이유는 사용처 응답에 트리거 설정을 실을 자리가 없다는 것과 출처가 사라져도 남의 데이터가 보이지 않는다는 것이었다. SOP 에이전트의 연결 참조는 노드 설정 안에 있어 응답의 노드 목록에 그대로 실린다. 그 통합을 지우면 연결을 쓰는 절차 도구가 모두 실패한다.
+- 넣지 않는 안도 기각했다. [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「출처 통합의 삭제는 막지 않는다」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#출처-통합의-삭제는-막지-않는다)는 트리거의 회원 ID 출처 참조를 사용처에서 뺐다. 응답에 트리거 설정을 실을 자리가 없고 출처가 사라져도 남의 데이터가 보이지 않기 때문이었다. SOP 에이전트의 연결 참조는 응답의 노드 목록에 그대로 실리고 그 통합을 지우면 연결을 쓰는 절차 도구가 모두 실패한다.
 - 절차집 자리는 넣지 않는다. 절차집은 통합이 아니고 절차집 삭제는 절차집 사용처가 따로 막는다([절차집 「삭제」](../CLE-SOP/CLE-SOP-BOOK.md#삭제)).
+

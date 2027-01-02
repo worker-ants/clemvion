@@ -29,6 +29,20 @@ export type TransportTestCode =
   (typeof CONNECTION_TEST_CODES)[keyof typeof CONNECTION_TEST_CODES];
 
 /**
+ * 연결 테스트가 성공(`success: true`)했지만 자격 증명을 확인하지 못한 이유. `IntegrationTestResult.unverifiedReason` 에만 싣는다.
+ * 실패 코드가 아니라서 {@link IntegrationTestResultCode} 에 넣지 않는다([서비스별 인증 방식과 자격 증명 「HTTP/REST」](CLE-INT-AUTH#httprest)).
+ */
+export const CONNECTION_TEST_UNVERIFIED_REASONS = {
+  /** `base_url` 이 비어 있어 요청을 보내지 않았다. */
+  HTTP_BASE_URL_MISSING: 'HTTP_BASE_URL_MISSING',
+  /** 서버에는 닿았지만 `base_url` 이 401 · 403 밖의 4xx 를 돌려줬다. */
+  HTTP_STATUS_NOT_VERIFIABLE: 'HTTP_STATUS_NOT_VERIFIABLE',
+} as const;
+
+export type UnverifiedReason =
+  (typeof CONNECTION_TEST_UNVERIFIED_REASONS)[keyof typeof CONNECTION_TEST_UNVERIFIED_REASONS];
+
+/**
  * 연결을 시도하기 **전에** 돌려주는 코드 — `IntegrationsService.testConnection` 이 자격증명을 복호화하지 못함 ·
  * `pending_install`(spec §9.1), 웹훅 테스터가 보낼 수 없는 값을 거름(`webhook-connection-tester.ts`). 상수로 빼지 않는다 —
  * 둘 다 통합 전반의 코드라 테스터 어휘가 아니다. 오타는 이 union 이 막는다.

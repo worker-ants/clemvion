@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-ERROR"
 title: "통합 노드 공통 — 에러 코드와 사설망 차단"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "6492a0e86fc960d51f2f7c6095f03da1dc4782d861c64590290f56f229d86542"
+content_hash: "f8a11b3225fa6c6b53f62a62a3f1dc2a147c2b7607a87b40ac883e2e7b43c7b8"
 read_as: "approved_fallback"
-task: "CLE-T-48MDW2"
+task: "CLE-T-9B8CDS"
 source_paths: []
-mirror_sha256: "99c752cd9fe6f94ac672858c5192c5121ad044bfd2a04da9bea5835ff9901cae"
-etag: "sha256-b02feb5d11986b2342c5d6f5ae7f4b7b9aebf72f93b3c8585bc5932de515c0d1"
+mirror_sha256: "9efb96ab406ce6098792283b04e826bd623d3c3ebdaf5c22abc272a5611a7aff"
+etag: "sha256-518f28809e7cb237223595f6a87270117fb1ceb8c5b6ec1e87fd1f2f8b9c45d2"
 ---
 ## 개요
 
@@ -85,7 +85,7 @@ etag: "sha256-b02feb5d11986b2342c5d6f5ae7f4b7b9aebf72f93b3c8585bc5932de515c0d1"
   - IP 리터럴 host 는 조회를 거치지 않으므로 연결 전 검사가 판정한다. 해석 실패는 판정하지 않고 전송 오류로 둔다. 연결 전 검사의 fail-open 과 같다.
   - nodemailer 의 `connectionTimeout` 은 넘겨받은 소켓의 TCP 연결을 기다리지 않는다. 그래서 가드가 같은 값(없으면 nodemailer 기본 2분)으로 연결 대기에 상한을 둔다.
 - 연결 시점 판정이 막으면 연결 전 검사와 같은 코드와 문구를 낸다. Database 는 노드와 연결 테스트 모두 `DB_HOST_BLOCKED` 와 `Database host resolves to a private/loopback address blocked by SSRF policy.` 를 낸다. Email 은 `EMAIL_HOST_BLOCKED` 와 `SMTP host points to a private/loopback address blocked by policy.` 를 낸다. 드라이버가 판정 오류를 감싸 올리면 `cause` 사슬에서 찾는다.
-- 기본은 차단이다(secure-by-default). 셀프 호스팅에서 내부 DB·on-prem API·내부 SMTP relay 같은 사설망 대상을 정당하게 불러야 할 때만 사설망 허용 플래그 `ALLOW_PRIVATE_HOST_TARGETS=true` 를 켠다. 외부 egress 방화벽이 있다는 전제다. 이 플래그는 연결 전 검사와 연결 시점 판정을 함께 끈다. 그러면 Database Query · Send Email 은 드라이버의 기본 연결을 그대로 쓴다.
+- 기본은 차단이다(secure-by-default). 셀프 호스팅에서 내부 DB·on-prem API·내부 SMTP relay 같은 사설망 대상을 정당하게 불러야 할 때만 사설망 허용 플래그 `ALLOW_PRIVATE_HOST_TARGETS=true` 를 켠다. 외부 egress 방화벽이 있다는 전제다. 이 플래그는 연결 전 검사와 연결 시점 판정을 함께 끈다. 그러면 Database Query · Send Email 은 드라이버의 기본 연결을 그대로 쓴다. 다만 [Email 연결 테스트](../CLE-INT/CLE-INT-AUTH.md#email-smtp)는 이때도 판정 없이 소켓을 직접 연다.
 - 세 노드는 이 플래그 하나를 함께 쓴다. 외부 MCP 서버는 별도 정책(`MCP_ALLOW_INSECURE_URL`)을 따른다. [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)에서 정한다.
 - MakeShop 노드는 호출 호스트가 `connect.makeshop.co.kr` 하나로 고정돼 사용자 입력이 호스트를 정하지 않는다. 그래서 이 가드를 쓰지 않고 `shop_uid` 형식 검증으로 경로 주입을 막는다([MakeShop 노드](CLE-NODE-MAKESHOP.md)).
 - 차단 코드는 차단 판정(`SsrfBlockedError`)에만 쓴다. 가드가 판정이 아닌 오류를 던지면(예: DNS 해석기가 낸 예기치 않은 예외) 가드의 고장으로 보고 분류되지 않은 실패 코드로 내보낸다. HTTP Request · Database Query 노드는 `INTEGRATION_CALL_FAILED`, HTTP · 웹훅 통합 연결 테스트는 `HTTP_CONNECT_FAILED`, Database 연결 테스트는 `DB_CONNECT_FAILED` 를 낸다. Send Email 노드는 `EMAIL_SEND_FAILED`, Email 연결 테스트는 `EMAIL_CONNECT_FAILED` 를 낸다. 메시지는 모두 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남긴다. Send Email 노드는 `IntegrationError` 가 아닌 실패를 모두 `EMAIL_SEND_FAILED` 로 내는 노드라 가드 고장도 그 코드로 내고 `INTEGRATION_CALL_FAILED` 를 출력하지 않는다.
@@ -121,7 +121,7 @@ HTTP Request 노드의 리다이렉트 한도 초과는 이 원칙의 예외다.
 
 > 2026-11-20 NERV Task `CLE-T-753725` 에서 네 가드의 대역표를 공용 표(`common/utils/ssrf/ip-classifier.ts`) 하나로 합쳤다. 우회 플래그는 지금도 경로마다 다르다. 같은 날 NERV Task `CLE-T-PT5YB5` 가 LLM 호출에도 같은 헬퍼로 연결 시점 판정을 넣었다. NERV Task `CLE-T-691T4G` · `CLE-T-PTCRM4` 는 Database Query · Send Email 에 넣었다. 아래는 결정 당시 기록이다.
 
-NERV Task `CLE-T-BS1WD1` · `CLE-T-GAQCF9` 에서 HTTP Request · 외부 MCP 서버 · 알림 웹훅의 연결에 연결 시점 주소 판정을 넣었다. NERV Task `CLE-T-NESSYD` 에서 HTTP 통합 연결 테스트도 HTTP Request 와 같은 판정 dispatcher 를 쓰게 했다. 세 경로는 공용 헬퍼(`createGuardedLookupDispatcher`)를 쓰고 판정 함수는 각 경로가 넘긴다. HTTP Request 는 이 문서의 대역표와 `ALLOW_PRIVATE_HOST_TARGETS` 를, MCP 는 MCP 의 대역표와 `MCP_ALLOW_INSECURE_URL` 을, 알림 웹훅은 알림의 대역표와 DNS 가드 플래그(`NOTIFICATION_ENFORCE_DNS_REBIND_GUARD`)를 그대로 쓴다([EIA 알림 웹훅 — SSRF 방지](../CLE-IX/CLE-EIA-NOTIFY-SSRF.md)). 대역표와 우회 플래그를 합치는 일은 이번 범위가 아니다. 합치면 각 경로의 Rationale 이 함께 바뀐다. 그 결정 뒤 2026-11-20 에 대역표는 공용 판정(`codebase/backend/src/common/utils/ssrf/ip-classifier.ts`)으로 합쳤다(NERV Task `CLE-T-753725` · `CLE-T-63RSH6`). 우회 플래그는 합치지 않았다. 근거는 [대역표를 SSRF 가드 넷이 함께 쓴다](../CLE-INT/CLE-INT-MCP-CONN.md#대역표를-ssrf-가드-넷이-함께-쓴다) 에 있다. HTTP Request 쪽 근거는 [HTTP Request 노드 — 실행 로직](CLE-NODE-HTTP-EXEC.md) Rationale 「연결할 때 푼 주소를 다시 판정한다」 에 있다.
+NERV Task `CLE-T-BS1WD1` · `CLE-T-GAQCF9` 에서 HTTP Request · 외부 MCP 서버 · 알림 웹훅의 연결에 연결 시점 주소 판정을 넣었다. NERV Task `CLE-T-NESSYD` 에서 HTTP 통합 연결 테스트도 HTTP Request 와 같은 판정 dispatcher 를 쓰게 했다. 세 경로는 공용 헬퍼(`createGuardedLookupDispatcher`)를 쓰고 판정 함수는 각 경로가 넘긴다. HTTP Request 는 이 문서의 대역표와 `ALLOW_PRIVATE_HOST_TARGETS` 를, MCP 는 MCP 의 대역표와 `MCP_ALLOW_INSECURE_URL` 을, 알림 웹훅은 알림의 대역표와 DNS 가드 플래그(`NOTIFICATION_ENFORCE_DNS_REBIND_GUARD`)를 그대로 쓴다([EIA 알림 웹훅 — SSRF 방지](../CLE-IX/CLE-EIA-NOTIFY-SSRF.md)). 대역표와 우회 플래그를 합치는 일은 이번 범위가 아니다. 합치면 각 경로의 Rationale 이 함께 바뀐다. 그 결정 뒤 2026-11-20 에 대역표는 공용 판정으로 합쳤다(NERV Task `CLE-T-753725` · `CLE-T-63RSH6`). 우회 플래그는 합치지 않았다. 근거는 [대역표를 SSRF 가드 넷이 함께 쓴다](../CLE-INT/CLE-INT-MCP-CONN.md#대역표를-ssrf-가드-넷이-함께-쓴다) 에 있다. HTTP Request 쪽 근거는 [HTTP Request 노드 — 실행 로직](CLE-NODE-HTTP-EXEC.md) Rationale 「연결할 때 푼 주소를 다시 판정한다」 에 있다.
 
 ### Database Query · Send Email 에는 연결 시점 판정을 아직 넣지 않는다
 

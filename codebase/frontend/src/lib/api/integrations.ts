@@ -275,8 +275,15 @@ function unwrap<T>(raw: { data?: T } | T): T {
 /** 연결 테스트 결과. */
 export interface ConnectionTestResult {
   success: boolean;
+  /** 서버의 영문 문구. 화면은 `code` · `unverifiedReason` 으로 문구를 먼저 고른다(`lib/api/integration-error-codes.ts`). */
   message: string;
-  /** 웹훅 테스트가 받은 HTTP 상태 코드. 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다. */
+  /** 실패 분류 코드. 성공이면 없다. */
+  code?: string;
+  /** 성공했지만 자격 증명을 확인하지 못했을 때만 `false` 다. 필드가 없으면(옛 서버 포함) 보통의 성공이다. */
+  verified?: boolean;
+  /** 자격 증명을 확인하지 못한 이유 코드. `verified: false` 와 함께 온다. */
+  unverifiedReason?: string;
+  /** 웹훅 테스트나 자격 증명을 확인하지 못한 HTTP 테스트가 받은 상태 코드. 웹훅의 성공은 4xx · 5xx 일 수 있다. */
   statusCode?: number;
 }
 
