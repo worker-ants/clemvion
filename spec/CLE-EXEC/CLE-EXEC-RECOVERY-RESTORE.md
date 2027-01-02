@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-RESTORE"
 title: "끝난 노드의 복원과 이어 갈 지점"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "8a843c97a876e106fe1aac3d106c447a29c8226f57e68752ba29a03340a4c5ce"
+content_hash: "b262cf27eb0f9f9e82135c6be9aaeea78958cbcda1417825442e09f3a168d800"
 read_as: "approved_fallback"
 task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "725e57227e3b518eea8d962773705902f82623a11cb6425608817be0759a666d"
-etag: "sha256-4a3b8e13a81f87c5850edf36c98d04549fa009341c2a39802c9d77942b7068f9"
+mirror_sha256: "ac4bd532923ba21233b109203470087474b1fc9d5e836eb839d211024238d4ed"
+etag: "sha256-ff728300dc29cf53d40597d4f252bfda27f7254e6f992afb0048078f5ebfe832"
 ---
 ## 개요
 
@@ -51,7 +51,7 @@ etag: "sha256-4a3b8e13a81f87c5850edf36c98d04549fa009341c2a39802c9d77942b7068f9"
 - 정책 「기본 출력 사용」으로 끝난 행의 출력은 사용자가 정한 값이다. 어떤 모양이어도 포트를 고르거나 입력을 기다리는 출력으로 읽지 않는다([노드 핸들러 계약](CLE-EXEC-HANDLER.md#포트-선택)).
 - 서버가 멈춰 `failed` 로 닫은 행에는 `error` 포트 출력이 없다. 그래서 그 노드는 다시 실행한다.
 
-노드 출력 캐시에는 실행 전체에서 노드마다 출력이 남은 행 가운데 가장 늦게 시작한 행의 출력을 넣는다. `$node["…"]` 가 다른 호출의 노드도 읽기 때문이다. 그 행보다 늦게 시작한 `skipped` 행이 있으면 그 노드의 출력은 넣지 않는다. 서버를 다시 시작하지 않은 실행에서도 [건너뛴 노드는 앞서 남긴 출력을 지우기](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지) 때문이다. 크래시 재구동이 맨 바깥 호출에서 이어 갈 때는 맨 바깥 호출의 출력을 먼저 쓴다.
+노드 출력 캐시에는 실행 전체에서 노드마다 출력이 남은 행 가운데 가장 늦게 시작한 행의 출력을 넣는다. `$node["…"]` 가 다른 호출의 노드도 읽기 때문이다. 그 행보다 늦게 시작해 에러 처리 정책으로 건너뛴 행(`skipped` 이고 `error` 가 있다)이 있으면 그 노드의 출력은 넣지 않는다. 서버를 다시 시작하지 않은 실행에서도 [건너뛴 노드는 앞서 남긴 출력을 지우기](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지) 때문이다. 크래시 재구동이 맨 바깥 호출에서 이어 갈 때는 맨 바깥 호출의 출력을 먼저 쓴다.
 
 ## 끝난 노드를 호출별로 나눈다
 

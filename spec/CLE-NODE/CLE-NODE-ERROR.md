@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 27
+version: 28
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "e9b17f20824cb7e9d729c21e3b06e7257d167141ba301f29dce8e51714f78ab0"
+content_hash: "30fc92e04c7f6eb2f6badf9b42150005b442d43223effd873df7d8737a9b0d5a"
 read_as: "approved_fallback"
 task: "CLE-T-4EGBWV"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "7524965b3344cc32d4e466132da71519150756610e9410b2712489691faad990"
-etag: "sha256-1656f93fd08f40eb0c2505d874725aef6c37202dc80e4545b79cc84cbd84936a"
+mirror_sha256: "5d7b39c17fe61113497750bdfe13dc8a9f4071ee87892a54c4c7c2760cd99f20"
+etag: "sha256-cd2493468dfcc1e80c98421f464200508bf43ebad6110623c69bd6c09dfce171"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -217,7 +217,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 - 기각한 대안은 앞 출력을 그대로 두는 안이다. 마지막으로 성공한 값을 이어 쓰고 싶으면 그 값을 변수에 담으면 된다. 반대로 지난 회차의 값인지는 다음 노드에서 알아낼 방법이 없다.
 - 지우는 것은 노드 건너뛰기뿐이다. 비활성 노드는 실행한 적이 없어 앞 출력도 없다. 이번 회차에 타지 않은 갈래의 노드는 지우지 않는다. 실행하지 않은 노드라서 `$node["…"]` 로 읽으면 마지막으로 실행한 결과가 나오는 것이 맞다.
 
-**기존 워크플로우 영향**: 반복 안에서 노드를 건너뛸 때 지난 회차의 출력을 받던 워크플로우는 이제 빈 값을 받는다.
+**기존 워크플로우 영향**: 반복이나 되돌아가는 연결선으로 다시 실행한 노드를 건너뛸 때 지난 실행의 출력을 받던 워크플로우는 이제 빈 값을 받는다. `$node["…"]` 로 그 노드를 읽던 표현식과 그 노드가 마지막 노드인 서브 워크플로우의 반환값도 마찬가지다.
 
 ### throw 한 실패의 `error.code` 를 반복 결과와 같은 규칙으로 고른다
 

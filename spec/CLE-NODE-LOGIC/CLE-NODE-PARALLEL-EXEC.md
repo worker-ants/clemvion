@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-EXEC"
 title: "Parallel 노드 — 실행 로직"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "b4d1e679dd2235d1a0518cc1b9ad975c9c050a8f06f61e398b4589ad2023e6da"
+content_hash: "60d02a85a535a11ceabff96f2b0e840bc3e42adabe7086f65bfd2fc06a5da0b3"
 read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "160f747ff37eeef1b6bb6a3a44f686b52c28d0fb206c1388421a7ac6ebed2055"
-etag: "sha256-ea181b97748a97743f525a7045580dd2b6b8277c6db43c6972aa1016856d396c"
+mirror_sha256: "424be6f92cc7aeaa5f9c167cfbd9f2de0f511344c7aa1d586f763100f18ba5e3"
+etag: "sha256-f877409ac504aaa95cefe8b9b36ccff033106ff91101f89cd78c4f573dde48ab"
 ---
 ## 개요
 
@@ -108,7 +108,7 @@ flowchart LR
 
 병렬 분기 컨텍스트는 캐시의 얕은 복사본을 들고 있고 엔진의 노드 출력 쓰기는 등록된 루트 컨텍스트로 간다. 이 어긋남 때문에 이 변경 전에는 병렬 분기 안 둘째 노드부터 입력이 `undefined` 였다. 병렬 분기 안 If · Switch 도 고른 포트를 사본에서 읽지 못해 연결된 경로를 모두 실행했다. 동기화를 끈 뮤턴트로 두 동작을 확인했다.
 
-그래서 엔진이 노드 출력을 쓰는 지점을 `commitNodeOutput` 하나로 모았다. 이 메서드는 병렬 분기 전용이 아니고 엔진 공통 쓰기 지점이다(정상 완료, 기본 출력 사용, 에러 포트로 라우팅, 컨테이너 완료). 루트 컨텍스트에 쓴 뒤 `syncParallelBranchCacheEntry` 가 같은 항목을 병렬 분기 사본에 옮긴다. 병렬 분기 밖에서는 루트와 사본이 같은 객체라 옮길 것이 없다. 사본에 옮길 때 출력을 쓴 노드 ID 도 기록하고 결과 노드 판정이 이 기록을 쓴다.
+그래서 엔진이 노드 출력을 쓰는 지점을 `commitNodeOutput` 하나로 모았다. 이 메서드는 병렬 분기 전용이 아니고 엔진 공통 쓰기 지점이다(정상 완료, 기본 출력 사용, 에러 포트로 라우팅, 컨테이너 완료). 루트 컨텍스트에 쓴 뒤 `syncParallelBranchCacheEntry` 가 같은 항목을 병렬 분기 사본에 옮긴다. 병렬 분기 밖에서는 루트와 사본이 같은 객체라 옮길 것이 없다. 사본에 옮길 때 출력을 쓴 노드 ID 도 기록하고 결과 노드 판정이 이 기록을 쓴다. 에러 처리 정책으로 건너뛴 노드가 [앞서 남긴 출력](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)은 `clearNodeOutput` 이 루트와 사본에서 함께 지우고 이 기록에서도 뺀다.
 
 출력은 루트에도 남긴다. 합류 노드와 `done` 뒤 노드가 루트 컨텍스트에서 병렬 분기 노드의 출력을 읽기 때문이다.
 
