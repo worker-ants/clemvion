@@ -115,7 +115,7 @@ export class ExpressionResolverService {
       $thread: this.buildThreadView(executionContext.conversationThread),
       // Trigger transport (webhook) + self-hosting env allowlist
       // (spec/5-system/5-expression-language §4.5). Empty objects (not undefined)
-      // so `$trigger.body` / `$env.KEY` resolve to undefined instead of throwing
+      // so `$trigger.body` / `$env.KEY` resolve to null instead of throwing
       // EXPR_REFERENCE_ERROR (§6.2).
       // 서브 워크플로우 안의 노드에는 `identity` 를 보이지 않는다(`triggerDataOf`).
       $trigger: this.buildTriggerView(triggerDataOf(executionContext)),
@@ -127,7 +127,7 @@ export class ExpressionResolverService {
    * `$trigger` — webhook transport flat view (spec §4.5). 민감 헤더 값은
    * `sanitizeResponseHeaders`(통합 노드 blacklist 재사용)로 마스킹한다. transport 가
    * 없는 실행(manual/schedule/background)은 빈 객체를 반환해 `$trigger.body` 가
-   * `EXPR_REFERENCE_ERROR` 대신 `undefined` 로 graceful 하게 떨어지게 한다.
+   * `EXPR_REFERENCE_ERROR` 대신 `null` 로 계산되게 한다.
    */
   private buildTriggerView(
     trigger: TriggerExpressionData | undefined,

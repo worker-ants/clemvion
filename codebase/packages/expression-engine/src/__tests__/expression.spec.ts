@@ -66,6 +66,16 @@ describe('Expression Engine', () => {
     it('should access $trigger nested properties', () => {
       expect(evaluate('{{ $trigger.body.event }}', defaultContext)).toBe('push');
     });
+
+    // 웹훅이 아닌 방법으로 시작한 실행에서 `$trigger` 는 빈 객체다.
+    it('should read a missing $trigger field as null and fail one level deeper', () => {
+      const context = { ...defaultContext, $trigger: {} };
+      expect(evaluate('{{ $trigger.body }}', context)).toBeNull();
+      expect(evaluate('{{ $trigger.body?.event }}', context)).toBeNull();
+      expect(() => evaluate('{{ $trigger.body.event }}', context)).toThrow(
+        "Cannot read property 'event' of null",
+      );
+    });
   });
 
   // 2. String interpolation

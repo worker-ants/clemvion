@@ -10097,8 +10097,8 @@ export class ExecutionEngineService
    * 컬럼" 이라 서술했으나 `select` 는 `id`/`status` 2개를 명시한다). 같은 경계에서
    * 이미 NodeExecution INSERT +
    * Execution UPDATE + 이벤트 emit 이 일어나므로 상대 비용은 무시할 만하다.
-   * `context.abortSignal` 로 대체할 수 없다. 그 신호는 서버 쪽 생산자(시간 한도 · 안전 종료)와
-   * Parallel 분기만 abort 하고, 외부 cancel 은 신호를 보내지 않는다.
+   * `context.abortSignal` 로 대체할 수 없다. 그 신호를 abort 하는 곳은 NERV CLE-EXEC-CANCEL 규칙 9 에
+   * 있고, 외부 cancel 은 신호를 보내지 않는다.
    *
    * CANCELLED 를 관측하면 `ExecutionCancelledError` 를 throw 해 기존 취소 전파 경로
    * (loop catch → 상위 catch 의 cancelled 마감)에 합류한다. 이미 terminal 인 행을

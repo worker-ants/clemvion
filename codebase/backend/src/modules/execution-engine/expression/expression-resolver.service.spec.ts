@@ -538,7 +538,7 @@ describe('ExpressionResolverService', () => {
         baseExec(),
         new Map<string, Node>(),
       );
-      // {} so `$trigger.body` → undefined instead of EXPR_REFERENCE_ERROR.
+      // {} so `{{ $trigger.body }}` → null instead of EXPR_REFERENCE_ERROR.
       expect(ctx.$trigger).toEqual({});
       expect((ctx.$trigger as any).body).toBeUndefined();
     });
