@@ -195,7 +195,7 @@ Cafe24 · MakeShop 의 `Test connection` 은 401 을 받으면 토큰을 갱신�
 
 사설망·loopback·CGNAT(`100.64.0.0/10`) 같은 내부 주소로 향하는 Database · HTTP · Webhook · Email(SMTP) 연동은 보안을 위해 테스트가 차단되고 실패로 표시돼요(운영자가 내부 주소를 허용한 설치는 예외). 그 연동을 쓰는 워크플로 노드와 SOP 에이전트의 도구 호출도 같은 규칙으로 막혀요. 차단된 주소는 오류 메시지에 나오지 않아요.
 
-연동을 추가하는 중(Step 3)이나 `Test connection` 에서 Email · Database · HTTP/REST · MCP 서버의 연결 테스트가 실패하면 이유가 화면 언어로 표시되고, 서버가 보낸 원문은 괄호 안에 함께 보여요.
+연동을 추가하는 중(Step 3)이나 `Test connection`, `Rotate credentials` 에서 Email · Database · HTTP/REST · MCP 서버의 연결 테스트가 실패하면 이유가 화면 언어로 표시되고, 서버가 보낸 원문은 괄호 안에 함께 보여요.
 
 한 사람이 한꺼번에 걸어 둘 수 있는 연결 테스트는 4개까지예요. `Rotate credentials` 의 테스트와 MCP 서버의 도구 목록 가져오기도 여기에 들어가요. 넘으면 기다리지 않고 바로 「요청이 너무 많아요」 안내가 나오고, 앞 테스트가 끝나면 다시 할 수 있어요. 분당 20회 요청 한도도 따로 적용돼요.
 </Callout>

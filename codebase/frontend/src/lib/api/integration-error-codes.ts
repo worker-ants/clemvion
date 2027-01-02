@@ -116,6 +116,17 @@ function pendingInstallExpiresAt(details: unknown): string | null {
   return typeof value === "string" && value ? value : null;
 }
 
+/** 연결 테스트 실패로 거절된 요청의 `details.testCode`. 다른 코드의 오류거나 문자열이 아니면 `undefined`. */
+function connectionTestCode(
+  code: string | undefined,
+  details: unknown,
+): string | undefined {
+  if (code !== "INTEGRATION_TEST_FAILED") return undefined;
+  if (!details || typeof details !== "object") return undefined;
+  const value = (details as { testCode?: unknown }).testCode;
+  return typeof value === "string" ? value : undefined;
+}
+
 /**
  * 통합 API 오류를 토스트 문구로 바꾼다. 코드는 공용 해석 함수 `resolveServerError` 에 이 모듈의 표
  * (`INTEGRATION_ERROR_CODE_TO_I18N`)를 `overrides` 로 넘겨 고른다(NERV CLE-UI-I18N-BACKEND 규칙 5, Task CLE-T-7QQPK7).
@@ -123,6 +134,9 @@ function pendingInstallExpiresAt(details: unknown): string | null {
  * 붙인다. 통합 표에 없으면 공용 표의 사전 문구, 서버 문구, 오류 객체의 문구, `fallbackKey` 순으로 고른다.
  * 공용 표를 보는 것은 가드 거부(`NOT_A_MEMBER` 등)처럼 영문 서버 문구가 한국어 화면에 그대로 보이지 않게 하려는
  * 것이다(Task CLE-T-CHP94Z).
+ *
+ * 자격 증명 교체의 `INTEGRATION_TEST_FAILED` 는 코드 하나가 모든 실패를 뜻해서 `details.testCode` 로 고른다. 문구는 연결
+ * 테스트 결과와 같다(`connectionTestFailureMessage`, Task CLE-T-KJJ68T).
  */
 export function formatIntegrationErrorToast(
   err: unknown,
@@ -133,7 +147,15 @@ export function formatIntegrationErrorToast(
     err,
     INTEGRATION_ERROR_CODE_TO_I18N,
   );
-  const { serverMessage, errorMessage, details } = readIntegrationError(err);
+  const { code, serverMessage, errorMessage, details } =
+    readIntegrationError(err);
+  const testCode = connectionTestCode(code, details);
+  if (testCode && Object.hasOwn(CONNECTION_TEST_CODE_TO_I18N, testCode)) {
+    return connectionTestFailureMessage(
+      { code: testCode, message: serverMessage ?? "" },
+      t,
+    );
+  }
   if (!key) return serverMessage ?? errorMessage ?? t(fallbackKey);
   if (source === "shared") return t(key);
   const expiresAt = pendingInstallExpiresAt(details);
@@ -188,7 +210,8 @@ export function formatOAuthCallbackError(
 }
 
 /**
- * 연결 테스트 실패 결과의 `code` → 화면 문구 키. 에러 봉투의 코드가 아니라 200 응답 본문의 분류 코드라 위 표와 나눈다.
+ * 연결 테스트 실패 결과의 `code` → 화면 문구 키. 에러 봉투의 최상위 코드가 아니라 200 응답 본문과
+ * 교체 실패의 `details.testCode` 에 오는 분류 코드라 위 표와 나눈다.
  * 백엔드의 `CONNECTION_TEST_CODES` · `McpFailureCode` 와 짝이 맞는지는 `connection-test-codes.contract.test.ts` 가 본다.
  * 여기 없는 코드(`INTEGRATION_*` · `CAFE24_*` · `MAKESHOP_*`)는 서버 문구를 그대로 보인다.
  * 코드 정의: NERV CLE-INT-AUTH, Task CLE-T-KJJ68T.

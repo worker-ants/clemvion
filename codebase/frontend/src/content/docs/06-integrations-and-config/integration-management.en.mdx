@@ -184,7 +184,7 @@ For Cafe24 and MakeShop, `Test connection` renews the token and checks once more
 
 Database, HTTP, Webhook and Email (SMTP) connections aimed at private, loopback or CGNAT (`100.64.0.0/10`) addresses are blocked for security, and the test fails (unless the operator has allowed internal addresses for the installation). Workflow nodes and SOP agent tool calls that use the integration are blocked by the same rule. The blocked address is not shown in the error message.
 
-When an Email, Database, HTTP/REST, or MCP server connection test fails while adding the integration (Step 3) or on `Test connection`, the reason is shown in your display language, with the original message from the server in parentheses.
+When an Email, Database, HTTP/REST, or MCP server connection test fails while adding the integration (Step 3), on `Test connection`, or on `Rotate credentials`, the reason is shown in your display language, with the original message from the server in parentheses.
 
 Each person can have up to 4 connection tests in progress at once. The test run by `Rotate credentials` and fetching an MCP server's tool list count too. Beyond that, you get a "Too many requests" notice right away instead of waiting, and you can try again once an earlier test finishes. The limit of 20 requests per minute also applies.
 </Callout>
