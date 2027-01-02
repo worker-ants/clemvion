@@ -153,8 +153,8 @@ To add a second-pass precision step after vector search, open the **Reranking** 
 
 ## Tips & notes
 
-- When multiple collections are selected, KBs sharing the same embedding configuration share a single query; others are queried independently and the results merged.
-- Injected context is auto-truncated to fit within 50% of the model's context window, dropping the lowest-scoring chunks first — top results are always kept.
+- When you connect several collections to an agent, the model picks the ones that fit the question and searches them one at a time. They can use different embedding settings.
+- Each search passes up to about 8,000 tokens of chunks to the model. Chunks are added from the highest score down, so the best match is always included.
 - Document preview shows every generated chunk. If a chunk looks off, edit the source and hit `Re-embed`.
 - To switch embedding configuration, create a new collection and move documents over. Swapping the embedding configuration on an existing collection triggers a full re-embed of every chunk.
 - Expressions and node-result basics: [Variables and context](/docs/04-expression-language/variables-and-context).
