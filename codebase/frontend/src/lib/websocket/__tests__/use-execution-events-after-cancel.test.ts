@@ -61,7 +61,8 @@ const messages = [
 const sendCancelled = {
   node: () =>
     emitToAll("execution.node.cancelled", { ...AI_ROW, status: "cancelled" }),
-  execution: () => emitToAll("execution.cancelled", { executionId: "exec-1" }),
+  execution: () =>
+    emitToAll("execution.cancelled", { executionId: "exec-1" }),
 };
 
 const sendWaiting = (interactionType: string) =>

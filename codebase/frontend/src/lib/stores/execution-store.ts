@@ -330,10 +330,7 @@ export interface ConversationWait {
 }
 
 /** `setConversationMessages` 에 넘기는 반영 위치. `itemCount` 가 없으면 넘긴 목록 전체다. */
-export type ConversationCoverageInput = Omit<
-  ConversationCoverage,
-  "itemCount"
-> &
+export type ConversationCoverageInput = Omit<ConversationCoverage, "itemCount"> &
   Partial<Pick<ConversationCoverage, "itemCount">>;
 
 interface ExecutionState {
@@ -586,10 +583,7 @@ interface ExecutionState {
    * Patch the tool ConversationItem matching `toolCallId`. No-op if no
    * matching item is found (the snapshot path will recreate it later).
    */
-  updateToolItem: (
-    toolCallId: string,
-    patch: Partial<ConversationItem>,
-  ) => void;
+  updateToolItem: (toolCallId: string, patch: Partial<ConversationItem>) => void;
   updateConversationConfig: (config: unknown) => void;
   setWaitingAiResponse: (value: boolean) => void;
   /**
@@ -629,7 +623,10 @@ interface ExecutionState {
  * this, highlight + preview go out of sync whenever the body chain has more
  * than one iteration.
  */
-function latestResultIdForNode(results: NodeResult[], nodeId: string): string {
+function latestResultIdForNode(
+  results: NodeResult[],
+  nodeId: string,
+): string {
   return latestResultForNode(results, nodeId)?.nodeExecutionId ?? nodeId;
 }
 
@@ -747,10 +744,7 @@ const CLEAR_INPUT_AFFORDANCE = {
 function replaceConversationMessages(
   state: Pick<ExecutionState, "selectedConversationItemIndex">,
   items: ConversationItem[],
-): Pick<
-  ExecutionState,
-  "conversationMessages" | "selectedConversationItemIndex"
-> {
+): Pick<ExecutionState, "conversationMessages" | "selectedConversationItemIndex"> {
   const idx = state.selectedConversationItemIndex;
   // Preserve the user's selection when the new array is at least as long;
   // otherwise drop it so the inspector falls back to the node-level view.
@@ -768,9 +762,7 @@ function replaceConversationMessages(
 function removeConversationItemAt(
   state: Pick<
     ExecutionState,
-    | "conversationMessages"
-    | "conversationCoverage"
-    | "selectedConversationItemIndex"
+    "conversationMessages" | "conversationCoverage" | "selectedConversationItemIndex"
   >,
   index: number,
 ): Partial<ExecutionState> {
@@ -829,9 +821,7 @@ function isFormShownFor(
   state: Pick<ExecutionState, "waitingNodeId" | "waitingInteractionType">,
   nodeId: string,
 ): boolean {
-  return (
-    state.waitingNodeId === nodeId && state.waitingInteractionType === "form"
-  );
+  return state.waitingNodeId === nodeId && state.waitingInteractionType === "form";
 }
 
 /** 노드 실행 행이 끝났는지. 끝난 Form 노드의 폼은 다시 띄우지 않는다. */
@@ -908,7 +898,8 @@ function isLastTurnRetryClosedBy(
   const idx = rows.nodeResultIndexByExecId.get(retriedId);
   const retried = idx === undefined ? undefined : rows.nodeResults[idx];
   return (
-    retried?.nodeExecutionId === retriedId && retried.nodeId === result.nodeId
+    retried?.nodeExecutionId === retriedId &&
+    retried.nodeId === result.nodeId
   );
 }
 
@@ -1079,8 +1070,8 @@ export function shouldUpdateStatus(
 /**
  * 화면을 대기 · 실행 중으로 바꾸는 액션의 상태 갱신을 감싼다. 취소는 되돌릴 수 없는 종결이라 store 가 담은 실행이
  * 취소됐으면 아무것도 바꾸지 않는다({@link selectStoreExecutionCancelled}). 이런 액션을 더할 때도 이 함수로 감싼다.
- * `settleFailedGraphForm` 은 되살릴지를 호출한 쪽에 돌려줘야 해서 감싸지 않는다. 취소하면 기다리던 행이 닫히므로
- * 끝난 행을 거르는 조건에서 걸린다.
+ * `settleFailedGraphForm` 은 되살릴지를 호출한 쪽에 돌려줘야 해서 감싸지 않는다. 취소하면 `status` 가 `failed` 가 되고
+ * `waitingNodeId` 가 비므로 폼이 떠 있거나 제출로 내려간 상태인지 보는 첫 조건에서 걸린다.
  */
 function unlessCancelled(
   patch: (state: ExecutionState) => Partial<ExecutionState>,
@@ -1308,8 +1299,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
         }
         const prev = draft.nodeResults[index];
         const merged = mergeRow(prev, row);
-        if (!isSameRow(prev, merged))
-          replaceRow(writableDraft(), index, merged);
+        if (!isSameRow(prev, merged)) replaceRow(writableDraft(), index, merged);
       }
 
       const statusesChanged =
@@ -1534,7 +1524,8 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       })),
     ),
 
-  resumeFromButtons: () => set(resumeRunning),
+  resumeFromButtons: () =>
+    set(resumeRunning),
 
   pauseForConversation: (nodeId: string, config: unknown) =>
     set(
@@ -1553,7 +1544,8 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       })),
     ),
 
-  resumeFromConversation: () => set(resumeRunning),
+  resumeFromConversation: () =>
+    set(resumeRunning),
 
   addConversationMessage: (item: ConversationItem) =>
     set((state) => ({
@@ -1654,21 +1646,18 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   updateConversationConfig: (config: unknown) =>
     set((state) => {
       // Merge with existing config to preserve maxTurns etc.
-      const existing = state.waitingConversationConfig as Record<
-        string,
-        unknown
-      > | null;
+      const existing = state.waitingConversationConfig as Record<string, unknown> | null;
       const incoming = config as Record<string, unknown> | null;
       return {
-        waitingConversationConfig:
-          existing && incoming
-            ? { ...existing, ...incoming }
-            : (incoming ?? existing),
+        waitingConversationConfig: existing && incoming
+          ? { ...existing, ...incoming }
+          : incoming ?? existing,
         isWaitingAiResponse: false,
       };
     }),
 
-  setWaitingAiResponse: (value: boolean) => set({ isWaitingAiResponse: value }),
+  setWaitingAiResponse: (value: boolean) =>
+    set({ isWaitingAiResponse: value }),
 
   markLastTurnRetryPending: (nodeExecutionId: string) =>
     set((state) =>
@@ -1691,7 +1680,8 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   setPollingStoppedFor: (executionId: string | null) =>
     set({ pollingStoppedFor: executionId }),
 
-  resumeFromLastTurnRetry: () => set(resumeRunning),
+  resumeFromLastTurnRetry: () =>
+    set(resumeRunning),
 
   selectResultNode: (nodeId: string | null) =>
     set({ selectedResultNodeId: nodeId, selectedConversationItemIndex: null }),
@@ -1724,10 +1714,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 }));
 
 /** 실패하면 되살릴 카드 · 폼이 `waitingConversationConfig` 에 실리는 키(SOP 확인 카드 · `render_form` 폼) */
-const RESTORABLE_PROMPT_KEYS = [
-  "pendingConfirmations",
-  "pendingFormToolCall",
-] as const;
+const RESTORABLE_PROMPT_KEYS = ["pendingConfirmations", "pendingFormToolCall"] as const;
 
 /**
  * 지금 떠 있는 카드 · 폼에 보내는 응답을 {@link SentPromptReply} 로 담는다. 카드 · 폼을 내리기 전에 부른다.
@@ -1858,9 +1845,9 @@ export function selectPendingFormToolCallId(
   if (state.waitingInteractionType !== "ai_form_render") return null;
   return (
     (
-      state.waitingConversationConfig as {
-        pendingFormToolCall?: { toolCallId?: string } | null;
-      } | null
+      state.waitingConversationConfig as
+        | { pendingFormToolCall?: { toolCallId?: string } | null }
+        | null
     )?.pendingFormToolCall?.toolCallId ?? null
   );
 }
