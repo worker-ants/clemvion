@@ -17,7 +17,7 @@ pnpm-workspace.yaml 을 대조해 아래를 PR 단계에서 fail-fast 로 잡는
   3. auditConfig.ignoreCves — 수용(accept)한 CVE 목록 대조. audit 실패를 무력화하는 가장
                        강력한 레버라, 이것도 무단 변경을 잡아야 거버넌스가 완결된다.
   4. minimumReleaseAge(Exclude) — 갓 나온 버전을 받지 않는 기간과 그 예외 목록 대조. 기간이 줄거나
-                       예외가 남아 있으면 그 보호가 조용히 없어진다.
+                       예외가 남아 있으면 그 보호가 조용히 없어진다. 늘린 값도 불일치로 본다.
 
 핀/허용목록/수용 CVE 를 **의도적으로** 바꿀 때는 이 파일의 EXPECTED_* 도 함께 갱신한다 —
 이 2-place 편집(설정 + baseline) 자체가 리뷰 게이트다. 근거: review/code/2026/07/14/08_25_10
