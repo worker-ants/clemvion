@@ -8,6 +8,7 @@ import {
 import * as smtpHostGuard from '../../nodes/integration/send-email/smtp-host-guard';
 import { restoreEnvAfterEach } from '../../shared/testing/env';
 import {
+  SMTP_TEST_TOTAL_TIMEOUT_MS,
   verifySmtpConnection,
   type SmtpTestTarget,
 } from './smtp-connection-test';
@@ -132,5 +133,9 @@ describe('verifySmtpConnection (실제 nodemailer)', () => {
     } finally {
       guarded.mockRestore();
     }
+  });
+
+  it('전체 시간 상한은 20초다', () => {
+    expect(SMTP_TEST_TOTAL_TIMEOUT_MS).toBe(20_000);
   });
 });

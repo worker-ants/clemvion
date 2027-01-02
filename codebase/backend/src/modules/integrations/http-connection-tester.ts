@@ -69,7 +69,8 @@ function classify(status: number): IntegrationTestResult {
  * - SSRF 차단(첫 요청 · 리다이렉트 대상 · 연결할 때 푼 주소) · 5홉 초과 → `HTTP_BLOCKED`(차단된 host 는 메시지에 싣지 않는다)
  * - 네트워크 · 타임아웃 · TLS → `HTTP_CONNECT_FAILED`
  *
- * `base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 호출하지 않고 성공에 `verified: false` ·
+ * `base_url` 이 URL 이 아니거나 사용자 이름 · 비밀번호가 들어 있으면 호출하지 않고 고정 문구의 `HTTP_CONNECT_FAILED` 로
+ * 끝낸다. `base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 호출하지 않고 성공에 `verified: false` ·
  * `HTTP_BASE_URL_MISSING` 을 싣는다. 던지지 않는다.
  */
 export async function testHttpConnection(

@@ -114,9 +114,10 @@ export type SmtpGetSocket = (
 ) => void;
 
 /**
- * 주어진 `lookup` 으로 TCP 소켓을 여는 nodemailer `getSocket` 훅. 연결할 때 푼 주소를 공용 대역표로 다시 판정하고, 통과한
- * 주소로만 연결한 뒤 그 소켓을 nodemailer 에 넘긴다. 막히면 콜백이 `SsrfBlockedError` 를 받고, 발송 · `verify()` 가 그
- * 오류로 실패한다.
+ * 주어진 `lookup` 으로 TCP 소켓을 열어 nodemailer 에 넘기는 `getSocket` 훅. 이 함수는 주소를 판정하지 않는다. 판정은
+ * 넘겨받은 `lookup` 이 한다. 가드의 `lookup` 을 넘기면 연결할 때 푼 주소를 공용 대역표로 다시 판정하고, 막히면 콜백이
+ * `SsrfBlockedError` 를 받아 발송 · `verify()` 가 그 오류로 실패한다. 사설망을 허용한 설치의 연결 테스트는 `node:dns` 의
+ * `lookup` 을 넘기므로 판정 없이 연다(`smtp-connection-test.ts`).
  *
  * - nodemailer 는 자체 해석(`dns.resolve4` → `resolve6` → `dns.lookup`)을 하고 `lookup` 옵션을 받지 않는다. 그래서
  *   소켓을 직접 연다. 이 경로에서는 nodemailer 의 해석 · 대체 주소 재시도를 거치지 않고, 대체 주소 선택은 Node

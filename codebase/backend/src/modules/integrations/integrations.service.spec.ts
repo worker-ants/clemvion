@@ -807,6 +807,34 @@ describe('IntegrationsService', () => {
       expect(entityProbe).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['login failed: token=fake-value', 'login failed: ***'],
+      ['access_token is missing', 'access_token is missing'],
+    ])(
+      'entity tester 의 실패 문구에서 자격 증명을 가린다 (%#)',
+      async (message, expected) => {
+        integrationRepo.findOne.mockResolvedValue(
+          makeIntegration({ serviceType: 'cafe24' }),
+        );
+        service.registerEntityTester(
+          'cafe24',
+          jest.fn().mockResolvedValue({
+            success: false,
+            message,
+            code: 'CAFE24_API_ERROR',
+          }),
+        );
+
+        await expect(
+          service.testConnection('int-1', 'ws-1', 'user-1'),
+        ).resolves.toEqual({
+          success: false,
+          message: expected,
+          code: 'CAFE24_API_ERROR',
+        });
+      },
+    );
+
     it('uses registered entity-aware tester for matching service_type — wins over dispatchTest', async () => {
       const cafe24Integration = makeIntegration({
         serviceType: 'cafe24',

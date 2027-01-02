@@ -52,3 +52,30 @@ export async function baselineThreadCpuMs(run: () => unknown): Promise<number> {
   }
   return smallest;
 }
+
+/** {@link doubledInputCpu} 가 기준을 재는 입력의 길이(글자). */
+const DOUBLED_INPUT_BASE_LEN = 64_000;
+/** 기준이 이보다 짧으면 이 값으로 본다(ms). 너무 짧은 기준은 측정 오차에 묻힌다. */
+const DOUBLED_INPUT_MIN_BASELINE_MS = 5;
+/** 길이를 두 배로 늘렸을 때의 한도. 선형이면 약 2배, 이차면 약 4배라서 그 사이 값이다. */
+const DOUBLED_INPUT_LIMIT_RATIO = 3;
+
+/**
+ * 문자열을 처리하는 시간이 길이에 비례하는지 본다. `unit` 을 이어 붙인 입력으로 기준을 재고 길이를 두 배로 늘려 다시 잰다.
+ * 부른 쪽은 `cpuMs` 가 `limitMs` 보다 작은지 단언한다.
+ */
+export async function doubledInputCpu(
+  run: (input: string) => unknown,
+  unit: string,
+): Promise<{ cpuMs: number; limitMs: number }> {
+  const base = unit.repeat(Math.ceil(DOUBLED_INPUT_BASE_LEN / unit.length));
+  const baseline = await baselineThreadCpuMs(() => run(base));
+  const limitMs =
+    Math.max(baseline, DOUBLED_INPUT_MIN_BASELINE_MS) *
+    DOUBLED_INPUT_LIMIT_RATIO;
+  const doubled = base.repeat(2);
+  return {
+    cpuMs: await smallestThreadCpuMs(() => run(doubled), limitMs),
+    limitMs,
+  };
+}

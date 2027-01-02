@@ -247,7 +247,7 @@ describe('testHttpConnection', () => {
   });
 
   it('base_url 에 사용자 이름이나 비밀번호가 있으면 요청하지 않고 URL 을 싣지 않은 문구로 실패한다', async () => {
-    for (const userinfo of ['fake-user:fake-pw', 'fake-user']) {
+    for (const userinfo of ['fake-user:fake-pw', 'fake-user', ':fake-pw']) {
       const result = await testHttpConnection('api_key', {
         base_url: `https://${userinfo}@api.example.com/v1`,
         location: 'query',

@@ -19,7 +19,7 @@ import pLimit from 'p-limit';
  * - MCP 연결 테스트: 가드 lookup(5) + 연결(10) + 도구 목록(10) + 닫기(1) = 약 26초. 연결 수 한도에 걸리면 그 대기가 더해진다
  * - MCP 도구 목록: `MCP_CALL_TIMEOUT_MS`(기본 30) + 닫기(1) = 약 31초. 환경 변수로 늘리면 그만큼 길어진다
  *
- * Cafe24 · MakeShop 의 entity tester 는 이 상한에 들지 않는다. 토큰 갱신 대기와 401 뒤의 재시도가 차례로 더해지고, 같은
+ * Cafe24 · MakeShop 의 entity tester 에는 이런 시간 상한이 없다. 토큰 갱신 대기와 401 뒤의 재시도가 차례로 더해지고, 같은
  * 통합의 다른 호출이 끝나기를 기다리기도 한다.
  *
  * 지금의 entity tester 둘은 호스트가 `*.cafe24api.com` · `connect.makeshop.co.kr` 로 고정이라 이 위험이 없다. 확장점으로
@@ -30,7 +30,7 @@ export const CONNECTION_TEST_MAX_CONCURRENCY = 2;
 /**
  * 사용자 한 명이 한꺼번에 걸어 둘 수 있는 연결 테스트 수(도는 것 + 줄 선 것). 넘는 요청은 줄을 세우지 않고 바로 거절한다.
  *
- * 슬롯 둘이 도는 동안 둘이 더 기다릴 수 있는 4다. 사용자 host 를 부르는 테스트는 길어야 약 31초라서
+ * 슬롯 둘이 도는 동안 둘이 더 기다릴 수 있는 4다. 사용자 host 를 부르는 테스트는 기본 설정에서 길어야 약 31초라서
  * ({@link CONNECTION_TEST_MAX_CONCURRENCY}) 한 명이 몫을 다 채워도 4 ÷ 2 × 31초 = 약 62초면 비고, 다른 사용자가 그 사람
  * 때문에 더 기다리는 시간도 거기까지다. Cafe24 · MakeShop 테스트는 더 걸릴 수 있다. 상한이 없으면 분당 20회까지 계속 쌓인다.
  *

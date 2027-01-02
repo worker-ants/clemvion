@@ -679,7 +679,9 @@ export class IntegrationsService {
    * module's `onModuleInit`. Re-registration is allowed (test resets) but
    * emits a warning so production wiring drift surfaces in logs. The tester
    * itself MUST not throw — return a failure result instead, since
-   * {@link testConnection} surfaces the result as-is to the HTTP response.
+   * {@link testConnection} surfaces the result to the HTTP response. Only a
+   * failure `message` is changed there: credential-like values are masked and
+   * the length is clamped ({@link testFailureMessage}).
    * It runs inside the connection-test concurrency limit
    * ({@link ConnectionTestQueue}), so it MUST NOT call back into
    * `testConnection` / `previewTest` / `rotate` / `listMcpTools` — a nested
@@ -1416,7 +1418,12 @@ export class IntegrationsService {
     const entityTester = this.entityTesters.get(entity.serviceType);
     if (entityTester) {
       // 확장점으로 들어오는 테스터도 같은 줄에 세운다({@link ConnectionTestQueue}).
-      return this.connectionTests.run(userId, () => entityTester(entity));
+      const result = await this.connectionTests.run(userId, () =>
+        entityTester(entity),
+      );
+      return result.success
+        ? result
+        : { ...result, message: testFailureMessage(result.message) };
     }
     return this.dispatchTest(
       userId,
