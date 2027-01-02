@@ -8,7 +8,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, Repository } from 'typeorm';
 import { createTransport } from 'nodemailer';
-import pLimit from 'p-limit';
 import {
   EMAIL_HOST_BLOCKED_MESSAGE,
   checkSmtpHost,
@@ -127,6 +126,7 @@ import {
   type IntegrationTestResultCode,
   type UnverifiedReason,
 } from './connection-test-codes';
+import { ConnectionTestQueue } from './connection-test-queue';
 
 /**
  * Public shape returned to the integrations UI for both `previewTest` and
@@ -214,30 +214,6 @@ const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
   last_used_at: 'i.last_used_at',
   token_expires_at: 'i.token_expires_at',
 };
-
-/**
- * 프로세스 안에서 동시에 도는 연결 테스트의 상한 — transport 테스터(mcp · email · database · http · webhook)와 entity tester
- * (`registerEntityTester`, 지금은 Cafe24 · MakeShop)가 **한 줄을 공유**한다. 넘는 요청은 줄을 선다.
- *
- * 연결 테스트는 사용자가 준 host 를 `dns.lookup` 으로 푼다(SSRF 가드 · 드라이버 · `fetch`). `dns.lookup` 은 libuv
- * 스레드풀(기본 4)을 쓰고 Node 쪽 타임아웃 옵션이 없다 — 스레드는 libc resolver 가 포기할 때까지 잡힌다(backend 이미지
- * `node:24-alpine`(musl)에서 응답 없는 네임서버로 실측 5.0초 뒤 `EAI_AGAIN`, 2026-09-19). 그런 테스트가 겹치면 풀이 차서
- * 같은 풀을 쓰는 무관한 작업(`fs` · `crypto` · `zlib`)까지 멈춘다 — `@Throttle` 은 요청 **속도**만 묶고 동시 **개수**는
- * 묶지 않는다. 슬롯은 영구히 잡히지 않는다: Database 는 가드 lookup(5) · 연결(10) · 쿼리(10) · 닫기(1) 상한의 합(약 26초),
- * HTTP 는 가드 lookup(5)과 리다이렉트 체인 전체에 걸린 10초 신호, 그리고 신호가 끝나기 직전에 시작한 홉 가드 lookup 하나(5)
- * 까지(약 20초)다. 웹훅은 리다이렉트를 따라가지 않아 가드 lookup(5)과 10초 신호(약 15초)다.
- * Database · HTTP · 웹훅 테스트는 lookup 을 한 번에 하나씩 한다(가드 → 연결, 리다이렉트 홉마다 순차) — 그 셋만 보면 이 상한이
- * 테스트가 쥘 수 있는 스레드 수이고, 풀의 절반으로 둬 나머지를 남긴다. MCP 는 SDK 가 연결 중 요청을 겹치는지 재지
- * 않았으므로 테스트 하나가 스레드를 둘 이상 쥘 수 있다(그래도 테스트 수에 비례해 묶인다). 타임아웃을 거는 것으로는
- * 안 된다 — 응답만 끊을 뿐 스레드는 lookup 이 끝날 때까지 잡혀 있다.
- *
- * MCP 도구 목록 조회(`listMcpTools`)도 이 줄을 함께 쓴다. 슬롯을 얻은 뒤의 전체 한도는 `MCP_CALL_TIMEOUT_MS`(기본
- * 30초)이고 닫기에 최대 1초가 더 든다. 데이터베이스 연결 테스트가 잡는 시간과 비슷하다.
- *
- * 지금의 entity tester 둘은 호스트가 `*.cafe24api.com` · `connect.makeshop.co.kr` 로 고정이라 이 위험이 없지만, 확장점으로
- * 들어오는 테스터가 사용자 host 를 받을 수 있으므로 기본적으로 같은 상한에 묶는다.
- */
-export const CONNECTION_TEST_MAX_CONCURRENCY = 2;
 
 const UNREADABLE_CREDENTIALS_MESSAGE =
   'Credentials cannot be decrypted with the current key. Reconnect to rebuild this integration.';
@@ -650,10 +626,8 @@ export class IntegrationsService {
    */
   private readonly entityTesters = new Map<string, EntityAwareTester>();
 
-  /** 연결 테스트(transport · entity)의 동시 실행 상한 — {@link CONNECTION_TEST_MAX_CONCURRENCY}. */
-  private readonly connectionTestLimit = pLimit(
-    CONNECTION_TEST_MAX_CONCURRENCY,
-  );
+  /** 연결 테스트(transport · entity)와 MCP 도구 목록 조회가 함께 서는 줄. */
+  private readonly connectionTests = new ConnectionTestQueue();
 
   constructor(
     @InjectRepository(Integration)
@@ -1445,10 +1419,11 @@ export class IntegrationsService {
     // needs the row for proactive refresh + 401 retry against the real API).
     const entityTester = this.entityTesters.get(entity.serviceType);
     if (entityTester) {
-      // 같은 동시 상한 안에서 — 확장점으로 들어오는 테스터도 기본적으로 묶는다(CONNECTION_TEST_MAX_CONCURRENCY).
-      return this.connectionTestLimit(() => entityTester(entity));
+      // 확장점으로 들어오는 테스터도 같은 줄에 세운다(CONNECTION_TEST_MAX_CONCURRENCY).
+      return this.connectionTests.run(userId, () => entityTester(entity));
     }
     return this.dispatchTest(
+      userId,
       entity.serviceType,
       entity.authType,
       entity.credentials,
@@ -1485,7 +1460,7 @@ export class IntegrationsService {
       });
     }
     const { authType, credentials } = entity;
-    const result = await this.connectionTestLimit(() =>
+    const result = await this.connectionTests.run(userId, () =>
       this.mcpToolList.list(authType, credentials),
     );
     if (result.ok) {
@@ -1497,7 +1472,10 @@ export class IntegrationsService {
       : new BadRequestException({ code, message });
   }
 
-  async previewTest(body: PreviewTestDto): Promise<IntegrationTestResult> {
+  async previewTest(
+    userId: string,
+    body: PreviewTestDto,
+  ): Promise<IntegrationTestResult> {
     this.validateServiceAuthType(body.serviceType, body.authType);
     // 테스트에 성공한 값이 저장에서 거부되지 않도록 생성과 같은 검사를 먼저 한다.
     const errors = credentialInputErrors(
@@ -1507,7 +1485,12 @@ export class IntegrationsService {
       body.credentials,
     );
     if (errors.length) return { success: false, message: errors.join('; ') };
-    return this.dispatchTest(body.serviceType, body.authType, body.credentials);
+    return this.dispatchTest(
+      userId,
+      body.serviceType,
+      body.authType,
+      body.credentials,
+    );
   }
 
   /**
@@ -1689,6 +1672,7 @@ export class IntegrationsService {
     const merged = this.mergeAndValidateCredentials(entity, body.credentials);
 
     const test = await this.dispatchTest(
+      userId,
       entity.serviceType,
       entity.authType,
       merged,
@@ -2260,6 +2244,7 @@ export class IntegrationsService {
   }
 
   private async dispatchTest(
+    userId: string,
     serviceType: string,
     authType: string,
     credentials: Record<string, unknown>,
@@ -2276,7 +2261,9 @@ export class IntegrationsService {
     // transport tester is added for them.
     const tester = this.transportTesters.get(serviceType);
     if (tester) {
-      return this.connectionTestLimit(() => tester(authType, credentials));
+      return this.connectionTests.run(userId, () =>
+        tester(authType, credentials),
+      );
     }
     return {
       success: true,

@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import type { Brackets } from 'typeorm';
 import {
-  CONNECTION_TEST_MAX_CONCURRENCY,
   IntegrationsService,
   IntegrationCredentialsUnreadableError,
   buildIntegrationMeta,
@@ -46,6 +45,10 @@ import {
   SSRF_GUARD_FAILED_CLIENT_MESSAGE,
   SsrfBlockedError,
 } from '../../common/utils/ssrf/outbound-guard';
+import {
+  CONNECTION_TEST_MAX_CONCURRENCY,
+  CONNECTION_TEST_MAX_PER_USER,
+} from './connection-test-queue';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
 import {
@@ -1234,7 +1237,7 @@ describe('IntegrationsService', () => {
       const close = jest.fn();
       mockedCreateTransport.mockReturnValue({ verify, close });
 
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'email',
         authType: 'smtp',
         credentials: {
@@ -3915,7 +3918,7 @@ describe('IntegrationsService', () => {
     const credentialsOf = (url: string) => ({ url, method: 'POST' });
 
     const preview = (url: string) =>
-      service.previewTest({
+      service.previewTest('user-1', {
         serviceType: 'webhook',
         authType: 'webhook_outbound',
         credentials: credentialsOf(url),
@@ -4014,7 +4017,7 @@ describe('IntegrationsService', () => {
     it('헤더로 보낼 수 없는 HTTP 기본 헤더는 접속하지 않고 실패로 돌려준다', async () => {
       (testHttpConnection as Mock).mockClear();
       await expect(
-        service.previewTest({
+        service.previewTest('user-1', {
           serviceType: 'http',
           authType: 'none',
           credentials: { default_headers: { 'X-Version': 2 } },
@@ -4028,7 +4031,7 @@ describe('IntegrationsService', () => {
     });
 
     it('returns success for valid credentials', async () => {
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'http',
         authType: 'api_key',
         credentials: {
@@ -4045,7 +4048,7 @@ describe('IntegrationsService', () => {
     // INTEGRATION_INVALID_SERVICE 400 (code·message 불변).
     it('rejects an unknown serviceType with INTEGRATION_INVALID_SERVICE (400)', async () => {
       await expect(
-        service.previewTest({
+        service.previewTest('user-1', {
           serviceType: 'nonexistent_service',
           authType: 'api_key',
           credentials: {},
@@ -4061,7 +4064,7 @@ describe('IntegrationsService', () => {
 
     it('rejects a valid serviceType with an unsupported authType (boundary)', async () => {
       await expect(
-        service.previewTest({
+        service.previewTest('user-1', {
           serviceType: 'http',
           authType: 'no_such_auth',
           credentials: {},
@@ -4072,7 +4075,7 @@ describe('IntegrationsService', () => {
     });
 
     it('returns failure for invalid credentials', async () => {
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'http',
         authType: 'api_key',
         credentials: { location: 'header' },
@@ -4093,7 +4096,7 @@ describe('IntegrationsService', () => {
           promptSupported: false,
         },
       });
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'mcp',
         authType: 'bearer_token',
         credentials: {
@@ -4127,7 +4130,7 @@ describe('IntegrationsService', () => {
         code: 'MCP_AUTH_FAILED',
         message: 'invalid credentials',
       });
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'mcp',
         authType: 'bearer_token',
         credentials: { url: 'https://mcp.example.com', token: 't' },
@@ -4147,7 +4150,7 @@ describe('IntegrationsService', () => {
         success: false,
         message: 'unspecified failure',
       });
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'mcp',
         authType: 'none',
         credentials: { url: 'https://mcp.example.com' },
@@ -4181,7 +4184,7 @@ describe('IntegrationsService', () => {
           message: 'password authentication failed for user "reader"',
         });
 
-        const result = await service.previewTest({
+        const result = await service.previewTest('user-1', {
           serviceType: 'database',
           authType: 'connection_string',
           credentials: dbCredentials,
@@ -4211,7 +4214,7 @@ describe('IntegrationsService', () => {
           token: 'tok',
         };
 
-        const result = await service.previewTest({
+        const result = await service.previewTest('user-1', {
           serviceType: 'http',
           authType: 'bearer_token',
           credentials,
@@ -4230,7 +4233,7 @@ describe('IntegrationsService', () => {
 
       it('구조 검증이 먼저다 — 필수 필드가 없으면 테스터를 부르지 않는다', async () => {
         const { host: _omit, ...noHost } = dbCredentials;
-        const result = await service.previewTest({
+        const result = await service.previewTest('user-1', {
           serviceType: 'database',
           authType: 'connection_string',
           credentials: noHost,
@@ -4279,8 +4282,8 @@ describe('IntegrationsService', () => {
             }),
         );
         try {
-          const all = Array.from({ length: 5 }, () =>
-            service.previewTest({
+          const all = Array.from({ length: 5 }, (_, i) =>
+            service.previewTest(`user-${i}`, {
               serviceType: 'database',
               authType: 'connection_string',
               credentials: dbCredentials,
@@ -4308,6 +4311,90 @@ describe('IntegrationsService', () => {
             success: true,
             message: 'Connection successful',
           });
+        }
+      });
+
+      it('한 사용자의 몫이 차면 연결 테스트를 부르는 경로가 모두 429 로 거절한다', async () => {
+        const releases: Array<() => void> = [];
+        mockedDbTester.mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              releases.push(() =>
+                resolve({ success: true, message: 'Connection successful' }),
+              );
+            }),
+        );
+        const preview = (userId: string) =>
+          service.previewTest(userId, {
+            serviceType: 'database',
+            authType: 'connection_string',
+            credentials: dbCredentials,
+          });
+        const saved = (overrides: Partial<Integration>) =>
+          integrationRepo.findOne.mockResolvedValue(
+            makeIntegration({ status: 'connected', ...overrides }),
+          );
+        const database = {
+          serviceType: 'database',
+          authType: 'connection_string',
+          credentials: dbCredentials,
+        };
+        const entityProbe = jest.fn();
+        service.registerEntityTester('cafe24', entityProbe);
+        const paths: Array<() => Promise<unknown>> = [
+          () => preview('user-1'),
+          () => {
+            saved(database);
+            return service.testConnection('int-1', 'ws-1', 'user-1');
+          },
+          () => {
+            saved({ serviceType: 'cafe24', authType: 'oauth2' });
+            return service.testConnection('int-1', 'ws-1', 'user-1');
+          },
+          () => {
+            saved(database);
+            return service.rotate('int-1', 'ws-1', 'user-1', 'admin', {
+              credentials: dbCredentials,
+            });
+          },
+          () => {
+            saved({
+              serviceType: 'mcp',
+              authType: 'none',
+              credentials: { url: 'https://mcp.example.com' },
+            });
+            return service.listMcpTools('int-1', 'ws-1', 'user-1');
+          },
+        ];
+        const held = Array.from({ length: CONNECTION_TEST_MAX_PER_USER }, () =>
+          preview('user-1'),
+        );
+        try {
+          for (const path of paths) {
+            await expect(path()).rejects.toMatchObject({
+              status: 429,
+              response: { code: 'RATE_LIMITED' },
+            });
+          }
+          expect(entityProbe).not.toHaveBeenCalled();
+          expect(integrationRepo.update).not.toHaveBeenCalled();
+          // 다른 사용자는 거절하지 않고 줄에 세운다.
+          held.push(preview('user-2'));
+        } finally {
+          const settle = () => new Promise((r) => setImmediate(r));
+          for (let i = 0; i < held.length; i++) {
+            await settle();
+            releases.shift()?.();
+          }
+          const outcomes = await Promise.allSettled(held);
+          mockedDbTester.mockReset();
+          mockedDbTester.mockResolvedValue({
+            success: true,
+            message: 'Connection successful',
+          });
+          expect(outcomes.every(({ status }) => status === 'fulfilled')).toBe(
+            true,
+          );
         }
       });
 
@@ -4401,12 +4488,12 @@ describe('IntegrationsService', () => {
         );
         try {
           const all = [
-            service.previewTest({
+            service.previewTest('user-1', {
               serviceType: 'database',
               authType: 'connection_string',
               credentials: dbCredentials,
             }),
-            service.previewTest({
+            service.previewTest('user-1', {
               serviceType: 'http',
               authType: 'bearer_token',
               credentials: { token: 't' },
@@ -4504,7 +4591,7 @@ describe('IntegrationsService', () => {
     });
 
     it('mcp structural validation runs before transport probe', async () => {
-      const result = await service.previewTest({
+      const result = await service.previewTest('user-1', {
         serviceType: 'mcp',
         authType: 'bearer_token',
         credentials: { token: 't' }, // missing url
