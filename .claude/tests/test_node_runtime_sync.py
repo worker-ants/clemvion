@@ -457,13 +457,18 @@ class NodeMajorAgreesTest(unittest.TestCase):
 
 
 class RunnerStageHasNoPackageManagerTest(unittest.TestCase):
-    """두 앱 이미지의 실행 단계가 npm 을 지우고 다른 패키지 매니저가 없는지 빌드에서 확인한다.
+    """두 앱 Dockerfile 의 실행 단계에 npm 을 지우고 다른 패키지 매니저가 없는지 보는 RUN 이 그대로 있는지 본다.
 
     frontend 이미지는 PR CI 가 빌드하지 않아서 이 줄이 빠지거나 한쪽만 바뀌어도 드러나지 않는다
     (NERV Task `CLE-T-TQA0TX`).
     """
 
-    MANAGERS = ("npm", "npx", "corepack", "yarn", "pnpm")
+    # 줄 전체를 견준다. 일부만 찾으면 끝에 `|| true` 를 붙여 확인 실패를 무시해도 통과한다.
+    EXPECTED = (
+        "RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx"
+        " && ! command -v npm && ! command -v npx && ! command -v corepack"
+        " && ! command -v yarn && ! command -v pnpm"
+    )
 
     @staticmethod
     def _removal(path) -> str:
@@ -475,13 +480,9 @@ class RunnerStageHasNoPackageManagerTest(unittest.TestCase):
         return runs[0]
 
     def test_both_runner_stages_remove_and_check_the_same_way(self):
-        backend, frontend = (self._removal(path) for path, _ in APP_DOCKERFILES)
-        self.assertEqual(backend, frontend)
-        words = backend.split()
-        for path in ("/usr/local/bin/npm", "/usr/local/bin/npx"):
-            self.assertIn(path, words)
-        for name in self.MANAGERS:
-            self.assertRegex(backend, rf"&& ! command -v {name}(?: |$)")
+        for path, _ in APP_DOCKERFILES:
+            with self.subTest(file=_rel(path)):
+                self.assertEqual(" ".join(self._removal(path).split()), self.EXPECTED)
 
 
 class CorepackPinAgreesTest(unittest.TestCase):
