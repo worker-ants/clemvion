@@ -1615,6 +1615,17 @@ describe("applyNodeRows (노드 실행 행 일괄 반영)", () => {
         makeResult({ nodeId: "ai", nodeExecutionId: "ne-2", status: "failed" }),
       ],
     ],
+    [
+      "재시도한 행과 실패한 새 행이 같은 응답에 처음 온다",
+      () => {
+        store().failExecution("boom");
+        store().markLastTurnRetryPending("ne-1");
+      },
+      [
+        makeResult({ nodeId: "ai", nodeExecutionId: "ne-1", status: "failed" }),
+        makeResult({ nodeId: "ai", nodeExecutionId: "ne-2", status: "failed" }),
+      ],
+    ],
   ];
   it.each(scenarios)(
     "행마다 노드 상태와 결과를 쓴 것과 같다 — %s",
@@ -1651,6 +1662,38 @@ describe("applyNodeRows (노드 실행 행 일괄 반영)", () => {
     store().applyNodeRows(loopRows(3, "running"));
 
     expect(store()).toBe(before);
+  });
+
+  it("행이 그대로여도 재시도의 새 행이 실패해 있으면 재시도 대기를 끝낸다", () => {
+    const rows = ["ne-1", "ne-2"].map((nodeExecutionId) =>
+      makeResult({ nodeId: "ai", nodeExecutionId, status: "failed" }),
+    );
+    store().applyNodeRows(rows);
+    store().failExecution("boom");
+    store().markLastTurnRetryPending("ne-1");
+
+    store().applyNodeRows(rows);
+
+    expect(store().pendingLastTurnRetry).toBeNull();
+  });
+
+  it.each([
+    ["에러 문구", { error: "LLM 500" }],
+    ["에러 코드", { errorCode: "LLM_CALL_FAILED" }],
+  ])("상태가 같아도 %s가 채워지면 노드 상태를 바꾼다", (_name, filled) => {
+    const failed = makeResult({
+      nodeId: "ai",
+      nodeExecutionId: "ne-1",
+      status: "failed",
+    });
+    store().applyNodeRows([failed]);
+
+    store().applyNodeRows([{ ...failed, ...filled }]);
+
+    expect(store().nodeStatuses.get("ai")).toMatchObject({
+      status: "failed",
+      ...filled,
+    });
   });
 
   it("바뀐 행만 새로 만든다", () => {

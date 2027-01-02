@@ -11,6 +11,8 @@ vi.mock("../../node-definitions", async () => {
   return { getNodeDefinition: (type: string) => NODE_CAPABILITIES[type] };
 });
 
+import type { RawMessage } from "../../conversation/conversation-utils";
+import { messagesToConversationItems } from "../../conversation/conversation-utils";
 import { useExecutionStore } from "../../stores/execution-store";
 import { restoreWaitAfterFailedCommand } from "../restore-wait-after-failed-command";
 
@@ -87,6 +89,49 @@ describe("restoreWaitAfterFailedCommand", () => {
 
     expect(state().status).toBe("completed");
     expect(state().waitingNodeId).toBeNull();
+  });
+
+  it("대화 종료가 실패하면 대화 대기를 되살리고 대화를 그대로 둔다", async () => {
+    const messages: RawMessage[] = [
+      { role: "user", content: "질문" },
+      { role: "assistant", content: "답" },
+    ];
+    state().reset();
+    state().startExecution(EXECUTION_ID);
+    state().pauseForConversation("ai", { messages });
+    state().setConversationMessages(messagesToConversationItems(messages), {
+      messages,
+    });
+    const shown = state().conversationMessages;
+    state().resumeFromConversation();
+
+    await startRestore()(
+      waitingExecution({
+        nodeExecutions: [
+          {
+            id: "ne-ai",
+            executionId: EXECUTION_ID,
+            nodeId: "ai",
+            status: "waiting_for_input",
+            startedAt: "2027-01-02T00:00:01.000Z",
+            outputData: {
+              config: { mode: "multi_turn" },
+              output: { result: { messages } },
+              meta: { interactionType: "ai_conversation" },
+              status: "waiting_for_input",
+            },
+            node: { id: "ai", type: "ai_agent", label: "AI" },
+          },
+        ] as unknown as ExecutionData["nodeExecutions"],
+      }),
+    );
+
+    expect(state().status).toBe("waiting_for_input");
+    expect(state().waitingNodeId).toBe("ai");
+    expect(state().waitingInteractionType).toBe("ai_conversation");
+    expect(state().conversationMessages.map((item) => item.content)).toEqual(
+      shown.map((item) => item.content),
+    );
   });
 
   const moves: [string, () => void][] = [
