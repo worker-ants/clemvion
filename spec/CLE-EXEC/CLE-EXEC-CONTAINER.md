@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER"
 title: "컨테이너 실행"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "58b975686c64ba4de71ae469b932f87229382ef630164123d046b1922fbd0da8"
-read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+content_hash: "e1e0c487807914cc4cb47f632ddde22ddb6892a21f591245cf865124915ff9ea"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/5-system/4-execution-engine.md", "spec/conventions/node-output.md"]
-mirror_sha256: "66d24b97d0014392d65e9ca68c40539eb1e7b16d3c06c570fe188687482dd2e3"
-etag: "sha256-fd92cc135c000b7b694a5813c27430b40a2c3dd0a4f6f8e5b07d757c9c1cacd9"
+mirror_sha256: "9c5a4b74c8f8f28e4255236374629e04ae494949a999e585c8ca9f4f575cb119"
+etag: "sha256-8f8f9f23767254428103c725e6da237867c9e27d2b6b94cd50289e5ea8c89df5"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4), 엔진 덮어쓰기 대조: `spec/conventions/node-output.md` (Principle 9), `spec/4-nodes/1-logic/0-common.md` (§4, §9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -236,7 +236,7 @@ ForEach·Map 핸들러는 본문에 나눌 배열을 `output` 으로 돌려준�
 
 ### Background 본문은 컨테이너 소속 모델을 쓰지 않는다
 
-Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 돌아오지 않아 `background` 포트 연결선으로 본문을 찾는 평면 구조를 택했다(PRD ND-BG-05). 근거 전문은 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#background-본문은-컨테이너-소속-모델을-쓰지-않는다) 에 있다.
+Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 돌아오지 않아 `background` 포트 연결선으로 본문을 찾는 평면 구조를 택했다. 근거 전문은 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#background-본문은-컨테이너-소속-모델을-쓰지-않는다) 에 있다.
 
 ### 컨테이너 본문의 Parallel 도 덮어쓰기를 받는다
 
@@ -289,3 +289,4 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
   - 실행 내역 · 통계 · 메트릭에 보이는 이 노드들의 실행 시간이 노드 전체 기준으로 길어진다.
   - 병렬 분기가 실패해 Parallel 이 멈추면(`errorPolicy` 가 `stop` · `cancel-others-on-fail`) Parallel 행이 `failed` 로 남는다. 개정 전에는 `completed` 로 남았다.
   - 병렬 분기가 시작되기 전에 설정 해석이나 사전 검사(`PARALLEL_NESTED_DEPTH_EXCEEDED` 등)가 실패해도 노드 실행 행을 `failed` 나 `cancelled` 로 한 번만 마감한다. 행이 `running` 으로 남지 않는다(NERV Task CLE-T-JQHZ99).
+

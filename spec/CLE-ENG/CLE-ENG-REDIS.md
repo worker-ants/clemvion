@@ -2,19 +2,19 @@
 id: "CLE-ENG-REDIS"
 title: "Redis 키 명명 규약"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "f7819549f1110638e7058126a76a31cbb39194c44d48bc141544b228b454d34e"
-read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+content_hash: "166cfc3e0422f0f3c65b1e3a7d90c4315b4996505b4afacf7b09b7794dcf27d2"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/redis-keys.md"]
-mirror_sha256: "9bda45a0919ae6947b2bd7fe7ef0bd264712d59c6f95c0151e7c7c9473416572"
-etag: "sha256-4c5c531e816e5a413aff6988d4c01974be2b959d7e616e90f8c6bee0ced3f8dc"
+mirror_sha256: "14e6d86a402d64c46b1b167aa794b49734ccebf5beb0488be3d02bf16142906a"
+etag: "sha256-86a94f56a2a49039a87890b2db35ca471d63275d173ff8ae6e2de3a2cf8484b2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/redis-keys.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -78,9 +78,11 @@ Redis 키 이름의 형태(Redis 키 형식, `{도메인}:{용도}[:{식별자}.
 
 `ws:sio` 는 `websocket` 모듈이 접두를 하나 더 쓴 것이라 규칙 6 의 예외다. adapter 채널은 실행 이벤트 말고도 지식 저장소 · 인앱 알림 · Background 채널의 패킷을 싣기 때문에 `exec:` 아래에 두면 뜻이 틀린다. 이 예외는 라이브러리가 형식을 정하는 채널의 접두에만 둔다. 우리가 이름을 정하는 키에 새 접두를 더하는 근거로 쓰지 않는다.
 
-### 소유 모듈과 도메인이 다른 채널
+### 소유 모듈과 도메인이 다른 이름
 
-pub/sub 채널 `integration:cache:invalidate` 는 `common/redis` 의 캐시 무효화 버스가 소유하지만 도메인은 `integration` 이다. 무효화 대상이 통합 자격 증명이라 그 뜻을 이름에 담았다. 이름을 바꾸면 배포 전환기에 옛 인스턴스가 무효화를 받지 못하므로 그대로 둔다. 규칙 2 의 예외는 이 채널 하나다.
+pub/sub 채널 `integration:cache:invalidate` 는 `common/redis` 의 캐시 무효화 버스가 소유하지만 도메인은 `integration` 이다. 무효화 대상이 통합 자격 증명이라 그 뜻을 이름에 담았다. 이름을 바꾸면 배포 전환기에 옛 인스턴스가 무효화를 받지 못하므로 그대로 둔다. 규칙 2 의 예외로 적어 둔 이름은 이 채널과 아래의 Redis 키 `exec:seq` 다.
+
+`exec:seq` 는 `websocket` 모듈이 소유하지만 실행마다 매기는 이벤트 순번이라 도메인이 `exec` 이다. 같은 접두의 `exec:recover:lock` · `exec:cont:seq` 는 `execution-engine` 이 소유한다. 키 이름을 바꾸면 배포 전환기에 기존 순번이 고아가 되므로 그대로 둔다.
 
 ### 형태 규칙의 예외 두 계열
 
@@ -110,7 +112,7 @@ pub/sub 채널 `integration:cache:invalidate` 는 `common/redis` 의 캐시 무�
 | --- | --- | --- |
 | `background:run:<id>` · `execution:<id>` · `workflow:<id>` | **Socket.IO 채널**. Redis 키가 아니다. 서버는 `background:run:<id>` · `execution:<id>` 로 `server.to(channel).emit()` 을 보내고 `workflow:<id>` 에는 구독 인가만 있다. 서버 인스턴스가 여럿이면 발행 채널 이름이 adapter 채널 이름 `ws:sio#/ws#<채널>#` 안에 실려 Redis 를 지난다([라이브러리가 이름을 정하는 것](#라이브러리가-이름을-정하는-것)) | [WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러](../CLE-API/CLE-API-WS-MSG.md) §4.2 · §4.6 |
 | `bg:<executionId>:<backgroundRunId>` | **메모리 Map 라우팅 키** (`_contextKey`) | [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md) |
-| `trigger-config:<triggerId>` · `exec-cap:<workspaceId>` (`workspaceId` 가 없으면 `<workflowId>`) | **PostgreSQL advisory lock 키**. `pg_advisory_xact_lock(hashtext(<키>))` 에 넣는 문자열. 해시는 32비트 `hashtext()` 다 | [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md) · [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
+| `trigger-config:<triggerId>` · `exec-cap:<workspaceId>` (`workspaceId` 가 없으면 `<workflowId>`) | **PostgreSQL advisory lock 키**. `pg_advisory_xact_lock(hashtext(<키>))` 에 넣는 문자열. 해시는 32비트 `hashtext()` 다 | [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md) · [큐 워커 — 동시 실행 제한과 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md#동시-실행-제한) |
 | `makeshop-pending:<workspaceId>:<client_id 의 SHA-256 hex>` | **PostgreSQL advisory lock 키**. `pg_advisory_xact_lock(hashtextextended(<키>, 0))` 에 넣는 문자열. 해시는 64비트 `hashtextextended(<키>, 0)` 다. MakeShop `oauth/begin` 이 같은 `(workspace_id, client_id)` 의 설치 대기 행 재사용을 줄 세운다 | [OAuth 연결과 토큰 갱신](../CLE-INT/CLE-INT-OAUTH.md#설치-대기-행-재사용의-권한) |
 
 `makeshop-pending` 키의 마지막 세그먼트는 `client_id` 원문이 아니라 그 SHA-256 hex 다. `client_id` 는 암호화해 저장하는 자격 증명의 값이라 키 문자열에 원문을 넣지 않는다.
@@ -147,7 +149,7 @@ advisory lock 키는 계열이 달라도 한 공간을 쓴다. 모든 계열은 
 - 실재 키 중 워크스페이스에 묶이는 것이 자연스러운 키가 없다. `executionId` 는 이미 전역 유일 UUID 라 워크스페이스 세그먼트가 정보를 더하지 않는다.
 - 키 형식을 바꾸면 배포 전환기에 기존 엔트리가 모두 고아가 된다. 이득 없는 마이그레이션이다.
 
-그 패턴은 버린 초기 설계가 남긴 흔적이다. 실행 상태를 워크스페이스 단위로 Redis 에 두려던 전제에서 나왔다. 그 전제는 "실행 컨텍스트는 메모리 + DB 영속, Redis context store 는 택하지 않음" 결정([실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md) Rationale)으로 이미 버렸다. 전제가 사라졌으니 형태만 남겨 둘 이유도 없다. 지켜진 적 없는 규칙은 규칙이 아니라 오해의 원천이다.
+그 패턴은 버린 초기 설계가 남긴 흔적이다. 실행 상태를 워크스페이스 단위로 Redis 에 두려던 전제에서 나왔다. 그 전제는 "실행 컨텍스트는 메모리 + DB 영속, Redis context store 는 택하지 않음" 결정([실행 컨텍스트 — 저장 전략과 재개](../CLE-EXEC/CLE-EXEC-CONTEXT-STORAGE.md#실행-컨텍스트는-메모리에-두고-durable-은-db-로-한다))으로 이미 버렸다. 전제가 사라졌으니 형태만 남겨 둘 이유도 없다. 지켜진 적 없는 규칙은 규칙이 아니라 오해의 원천이다.
 
 ### 목록은 위치만, 상세는 소유 문서에 두는 이유
 
@@ -187,4 +189,5 @@ NERV Task `CLE-T-JK1JFZ`. 요청 빈도 제한 저장소를 Redis 로 옮기면�
 
 이 키는 [비동기 큐와 Redis 키 목록 「지운 키 두 개」](../CLE-PLAT/CLE-PLAT-QUEUE.md#지운-키-두-개) 에서 지운 옛 이름 `core:{wsId}:rate:{userId}` 의 자리를 잇는다. [OAuth 연결과 토큰 갱신 — 설치 우선 흐름과 App URL](../CLE-INT/CLE-INT-OAUTH-INSTALL.md) 이 따로 할 작업으로 미뤄 둔 분산 저장소를 이때 들였다. 옛 형식은 쓰지 않는다.
 
-기존 접두(`auth:` · `wh:` · `cc:` 등)는 다시 쓰지 않았다. 이 저장소는 한 기능 모듈이 아니라 모든 HTTP 라우트에 걸리는 전역 가드가 쓴다. 기존 접두 아래 두면 그 접두를 소유하지 않은 모듈이 그 접두를 쓰게 되어 규칙 2 에 어긋난다. 접두는 모듈 이름 `throttler` 대신 기능 이름 `throttle` 을 썼다. `integration:cache:invalidate` 가 모듈 이름 대신 기능의 대상 이름을 쓴 것과 같은 방식이다. 다만 `throttle` 은 소유 모듈 `common/throttler` 를 그대로 가리키므로 [소유 모듈과 도메인이 다른 채널](#소유-모듈과-도메인이-다른-채널) 의 예외에 넣지 않는다.
+기존 접두(`auth:` · `wh:` · `cc:` 등)는 다시 쓰지 않았다. 이 저장소는 한 기능 모듈이 아니라 모든 HTTP 라우트에 걸리는 전역 가드가 쓴다. 기존 접두 아래 두면 그 접두를 소유하지 않은 모듈이 그 접두를 쓰게 되어 규칙 2 에 어긋난다. 접두는 모듈 이름 `throttler` 대신 기능 이름 `throttle` 을 썼다. `integration:cache:invalidate` 가 모듈 이름 대신 기능의 대상 이름을 쓴 것과 같은 방식이다. 다만 `throttle` 은 소유 모듈 `common/throttler` 를 그대로 가리키므로 [소유 모듈과 도메인이 다른 이름](#소유-모듈과-도메인이-다른-이름) 의 예외에 넣지 않는다.
+

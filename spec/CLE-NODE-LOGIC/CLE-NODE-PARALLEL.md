@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL"
 title: "Parallel 노드"
 type: "feature"
-version: 21
+version: 22
 status: "approved"
 requirements: ["REQ-PARALLEL-001", "REQ-PARALLEL-002", "REQ-PARALLEL-003", "REQ-PARALLEL-004", "REQ-PARALLEL-005", "REQ-PARALLEL-006", "REQ-PARALLEL-007", "REQ-PARALLEL-008", "REQ-PARALLEL-009", "REQ-PARALLEL-010", "REQ-PARALLEL-011", "REQ-PARALLEL-012", "REQ-PARALLEL-013", "REQ-PARALLEL-014", "REQ-PARALLEL-015", "REQ-PARALLEL-016", "REQ-PARALLEL-017", "REQ-PARALLEL-018", "REQ-PARALLEL-019", "REQ-PARALLEL-020", "REQ-PARALLEL-021", "REQ-PARALLEL-022", "REQ-PARALLEL-023", "REQ-PARALLEL-024", "REQ-PARALLEL-025", "REQ-PARALLEL-026", "REQ-PARALLEL-027", "REQ-PARALLEL-028", "REQ-PARALLEL-029", "REQ-PARALLEL-030", "REQ-PARALLEL-031", "REQ-PARALLEL-032", "REQ-PARALLEL-033", "REQ-PARALLEL-034", "REQ-PARALLEL-035", "REQ-PARALLEL-036", "REQ-PARALLEL-037"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "b75b0193488ca1b3e63ed27f27c7eb066d99d3839fa3e19cfac821b009dd4957"
-read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+content_hash: "ce2748318c2e9346ae9f97d525d11acbf5f595b284c8d8a7a802b153312181ca"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/1-logic/10-parallel.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "eec1784b95d616623fcfbb3cb25befcecda4294538e80ee1694963cc5c482e37"
-etag: "sha256-63daabedfefb90678b60fdc7551a4664ace5c305a1772be408ee735f8518b013"
+mirror_sha256: "94d7a1616886294cff657184c7e87617e682dff1d6805bb1bebff92def8ee566"
+etag: "sha256-23c6c9e3794348b724994d934f8348a3db180b3a744ecf961df0af16ce9213f4"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/10-parallel.md`, `spec/4-nodes/_product-overview.md` (§4.10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -244,7 +244,7 @@ Parallel 노드(Parallel, `parallel`)는 같은 입력을 받는 병렬 분기(b
 
 결정일: 2026-11-15
 
-런타임 에러 포트를 두지 않는다는 요구사항(REQ-PARALLEL-028)에 [ForEach 노드](CLE-NODE-FOREACH.md#요구사항) · [Map 노드](CLE-NODE-MAP.md#요구사항) 와 같은 예외 문구를 더했다. 에러 처리 정책으로 생기는 동적 에러 포트는 NERV Task `CLE-T-K0Y546` 이 구현했고 이 요구사항이 막는 대상이 아니다(NERV Task `CLE-T-RWHTXC`). 합류 노드를 실행하는 주체는 [실행 로직](CLE-NODE-PARALLEL-EXEC.md#병렬-분기의-노드-집합과-위상-순서) 에서 「그 Parallel 을 실행한 루프」 로 고쳤다. 합류 노드가 받는 입력은 [다중 입력 조립](../CLE-EXEC/CLE-EXEC-ENGINE.md#다중-입력-조립) 이 정한다(NERV Task `CLE-T-CE31NB`). 원본 ND-PL-03 의 Merge `wait_all` 우회 문구는 엔진 동작과 맞아 그대로 둔다. Parallel 은 모든 병렬 분기를 기다린 뒤 합류 노드를 한 번 실행하므로 Merge 쪽 대기에 기대지 않는다. 동작은 바뀌지 않는다.
+런타임 에러 포트를 두지 않는다는 요구사항(REQ-PARALLEL-028)에 [ForEach 노드](CLE-NODE-FOREACH.md#요구사항) · [Map 노드](CLE-NODE-MAP.md#요구사항) 와 같은 예외 문구를 더했다. 에러 처리 정책으로 생기는 동적 에러 포트는 NERV Task `CLE-T-K0Y546` 이 구현했고 이 요구사항이 막는 대상이 아니다(NERV Task `CLE-T-RWHTXC`). 합류 노드를 실행하는 주체는 [실행 로직](CLE-NODE-PARALLEL-EXEC.md#병렬-분기의-노드-집합과-위상-순서) 에서 「그 Parallel 을 실행한 루프」 로 고쳤다. 합류 노드가 받는 입력은 [다중 입력 조립](../CLE-EXEC/CLE-EXEC-ENGINE.md#다중-입력-조립) 이 정한다(NERV Task `CLE-T-CE31NB`). 모든 병렬 분기의 결과를 합쳐 보내는 요구사항(REQ-PARALLEL-003)에 적힌 Merge `wait_all` 우회 문구는 엔진 동작과 맞아 그대로 둔다. Parallel 은 모든 병렬 분기를 기다린 뒤 합류 노드를 한 번 실행하므로 Merge 쪽 대기에 기대지 않는다. 동작은 바뀌지 않는다.
 
 기존 워크플로우 영향은 없다.
 
@@ -273,3 +273,4 @@ Parallel 노드(Parallel, `parallel`)는 같은 입력을 받는 병렬 분기(b
 - 정수가 아닌 `branchCount` 도 캔버스 배지로 보인다. REQ-PARALLEL-019 는 그대로 두고 경고 규칙에 정수 검사를 더했다. 규칙 위치는 [설정과 에러](CLE-NODE-PARALLEL-CONFIG.md#branchcount-정수-검사도-경고-규칙에-둔다) 에 있다.
 - `off` 되돌림 경로에서 `done` 뒤 노드가 병렬 분기 완료를 기다리지 않는 것은 결함으로 보지 않고 되돌림 경로의 한계로 둔다. 근거는 [출력 구조](CLE-NODE-PARALLEL-OUTPUT.md#off-되돌림-경로는-완료-출력을-만들지-않는다) 에 있다.
 - k8s 기본 매니페스트(`k8s/base/configmap.yaml`)의 `PARALLEL_ENGINE` 을 코드 기본값과 같은 `v1` 로 바꿨다. 기각한 대안은 `off` 로 두는 안이다. 그러면 k8s 기본 매니페스트로 배포한 곳에서만 완료 출력(`branches` · `count` · `skipped`)이 나오지 않는다.
+

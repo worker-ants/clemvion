@@ -2,19 +2,19 @@
 id: "CLE-PLAT-NFR"
 title: "비기능 요구사항"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-NFR-001", "REQ-NFR-002", "REQ-NFR-003", "REQ-NFR-004", "REQ-NFR-005", "REQ-NFR-006", "REQ-NFR-007", "REQ-NFR-008", "REQ-NFR-009", "REQ-NFR-010", "REQ-NFR-011", "REQ-NFR-012", "REQ-NFR-013", "REQ-NFR-014", "REQ-NFR-015", "REQ-NFR-016", "REQ-NFR-017", "REQ-NFR-018", "REQ-NFR-019", "REQ-NFR-020", "REQ-NFR-021", "REQ-NFR-022", "REQ-NFR-023", "REQ-NFR-024", "REQ-NFR-025", "REQ-NFR-026", "REQ-NFR-027", "REQ-NFR-028", "REQ-NFR-029", "REQ-NFR-030", "REQ-NFR-031", "REQ-NFR-032", "REQ-NFR-033", "REQ-NFR-034", "REQ-NFR-035", "REQ-NFR-036", "REQ-NFR-037", "REQ-NFR-038", "REQ-NFR-039", "REQ-NFR-040", "REQ-NFR-041", "REQ-NFR-042", "REQ-NFR-043", "REQ-NFR-044", "REQ-NFR-045", "REQ-NFR-046", "REQ-NFR-047", "REQ-NFR-048"]
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "f2cbf67040d9ff54d8d2ff40604e33839d9ec16aa6b37f45e8b4b74f0f199718"
-read_as: "approved_fallback"
-task: "CLE-T-JDSC37"
+content_hash: "65a9ea563e5241ed2577c4bec7b39c33affd43ceb745cdbaf57358909f83dace"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/_product-overview.md"]
-mirror_sha256: "7fa793e9213d7ce54d3c3bff68bc2355a920410d573dea834ff132f1c9fb5e0c"
-etag: "sha256-dcde24988c155733110eb032c1cd97f778c2831c463cf572904c05587e26b18d"
+mirror_sha256: "ea146c8bfa2db2e491b3daf617bba96e083ab1bc6b825e1ad153b227ffc94e26"
+etag: "sha256-53db0e36cfee765798c05a6b58fea24c780517e79c838fd036796e8b3086ee21"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/_product-overview.md` (§1~§7) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -127,7 +127,7 @@ etag: "sha256-dcde24988c155733110eb032c1cd97f778c2831c463cf572904c05587e26b18d"
 - **메트릭(NF-OB-02)**: `OTEL_ENABLED=true` 일 때 켜진다. OTel MeterProvider 와 `@opentelemetry/exporter-prometheus`(`instrumentation.ts`)가 Prometheus scrape 서버의 `/metrics` 로 노출한다. 주소는 `OTEL_PROMETHEUS_HOST`·`OTEL_PROMETHEUS_PORT` 이고 기본값은 `127.0.0.1:9464` 다. 자동 계측이 HTTP 서버 메트릭을, `instrumentation-runtime-node` 가 런타임(event loop·GC·heap) 메트릭을 모은다.
 - **분산 트레이싱(NF-OB-03)**: `OTEL_ENABLED=true` 일 때 켜진다. OTLP HTTP exporter 의 기본 엔드포인트는 `/v1/traces` 다.
 - **알림 규칙(NF-OB-05)**: 규칙 CRUD API, `/profile/alerts` 화면, `AlertsEvaluatorService` 로 구현했다. BullMQ 반복 작업이 `*/5 * * * *`(UTC)로 5분마다 평가하고, 규칙 윈도우 단위 cooldown 으로 알림 폭주를 막는다. 규칙과 평가는 [알림 §알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY.md#알림-규칙) 이 정한다. 관측 흐름 전체의 개요는 [로깅과 헬스 체크](../CLE-OBS/CLE-OBS-LOGGING.md) 에 있다.
-- **시스템 상태(NF-OB-06)**: `GET /api/system-status/overview` 와 `/system-status` 화면으로 구현했다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
+- **시스템 상태(NF-OB-06)**: `GET /api/system-status/overview` 와 `/system-status` 화면으로 구현했다. REQ-NFR-034 · REQ-NFR-035 가 다루는 집계 표시와 실패 지표의 정본은 [시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md#요구사항) 의 요구사항이다.
 - **커스텀 메트릭(NF-OB-07)**: `OTEL_ENABLED=true` 일 때 `BusinessMetricsService` 가 `metrics.getMeter('clemvion.business')` 로 계측한다. 메트릭 카탈로그와 라벨 규칙은 [로깅과 헬스 체크](../CLE-OBS/CLE-OBS-LOGGING.md) 에 있다. OTel 메트릭은 실시간 운영 감시와 알람용이고, 제품 분석과 과거 추세의 기준은 [통계](../CLE-OBS/CLE-OBS-STATS.md) API 다.
 
 ### 국제화와 접근성
@@ -209,3 +209,4 @@ v2 의 REQ-NFR-009 는 민감 정보 암호화를 조건 없이 요구했다. �
 ### 운영 환경 가드의 거부 기준을 링크로 바꿨다 (2026-10-31)
 
 「NF-SC-03 을 운영 환경으로 한정한 이유」 의 첫 목록에서 운영 환경 가드 항목은 처음에 가드가 거부하는 값(공백뿐인 값, 공개 예시 값)을 직접 적었다. NERV Task `CLE-T-NAT45Z` 가 그 기준을 [세션과 토큰 「운영 환경 가드」](../CLE-ACCT/CLE-ACCT-SESSION.md#운영-환경-가드) 한 곳에 모으면서 이 항목도 링크로 바꿨다. 가드 조건이 바뀌어도 이 문서를 함께 고치지 않아도 되게 하려는 것이다. 이 항목은 결정이 아니라 가드 조건을 옮겨 적은 사본이라 링크로 바꿨다. 결정 내용(운영 환경에서 키가 없으면 기동하지 않는다)은 그대로다.
+
