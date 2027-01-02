@@ -125,6 +125,7 @@ import {
 import {
   CONNECTION_TEST_CODES,
   type IntegrationTestResultCode,
+  type UnverifiedReason,
 } from './connection-test-codes';
 
 /**
@@ -140,7 +141,17 @@ export interface IntegrationTestResult {
   capabilities?: ServerCapabilities;
   serverInfo?: ServerInfo;
   preview?: ConnectionPreview;
-  /** 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때만 싣는다. 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다. */
+  /**
+   * `success: true` 인데 자격 증명을 확인하지 못했을 때만 `false` 로 싣는다. 확인했거나 실패했으면 싣지 않는다. 저장과 자격 증명
+   * 교체는 `success` 만 보므로 막히지 않는다.
+   */
+  verified?: false;
+  /** 확인하지 못한 이유. {@link verified} 와 함께 싣는다. 화면은 이 값으로 문구를 고른다. */
+  unverifiedReason?: UnverifiedReason;
+  /**
+   * 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때와 HTTP 테스트가 4xx 때문에 자격 증명을 확인하지 못했을 때만 싣는다. 웹훅의
+   * 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다.
+   */
   statusCode?: number;
 }
 

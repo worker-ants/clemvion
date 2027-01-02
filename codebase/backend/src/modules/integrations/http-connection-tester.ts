@@ -7,7 +7,10 @@ import {
   discardBody,
   followRedirectsSafely,
 } from '../../nodes/integration/_ops/http-redirect';
-import { CONNECTION_TEST_CODES } from './connection-test-codes';
+import {
+  CONNECTION_TEST_CODES,
+  CONNECTION_TEST_UNVERIFIED_REASONS,
+} from './connection-test-codes';
 import { blockedResult, sendTestRequest } from './http-test-request';
 import type { IntegrationTestResult } from './integrations.service';
 
@@ -39,6 +42,10 @@ function classify(status: number): IntegrationTestResult {
     // base_url 은 대개 API 의 뿌리라 그 자체가 자원이 아니다 — 서버에는 닿았다(spec §5.3).
     return {
       success: true,
+      verified: false,
+      unverifiedReason:
+        CONNECTION_TEST_UNVERIFIED_REASONS.HTTP_STATUS_NOT_VERIFIABLE,
+      statusCode: status,
       message: `Reached the server, but base_url answered HTTP ${status} — the credentials could not be verified.`,
     };
   }
@@ -53,12 +60,13 @@ function classify(status: number): IntegrationTestResult {
  *
  * - 2xx(또는 `Location` 없는 3xx) → 성공
  * - 401 · 403 → `HTTP_AUTH_FAILED`
- * - 그 밖의 4xx → 성공이되 «자격증명은 확인하지 못했다» 안내
+ * - 그 밖의 4xx → 성공이되 `verified: false` · `HTTP_STATUS_NOT_VERIFIABLE`
  * - 5xx → `HTTP_SERVER_ERROR`
  * - SSRF 차단(첫 요청 · 리다이렉트 대상 · 연결할 때 푼 주소) · 5홉 초과 → `HTTP_BLOCKED`(차단된 host 는 메시지에 싣지 않는다)
  * - 네트워크 · 타임아웃 · TLS → `HTTP_CONNECT_FAILED`
  *
- * `base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 호출하지 않는다. 던지지 않는다.
+ * `base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 호출하지 않고 성공에 `verified: false` ·
+ * `HTTP_BASE_URL_MISSING` 을 싣는다. 던지지 않는다.
  */
 export async function testHttpConnection(
   authType: string,
@@ -71,6 +79,9 @@ export async function testHttpConnection(
   if (!resolved.baseUrl) {
     return {
       success: true,
+      verified: false,
+      unverifiedReason:
+        CONNECTION_TEST_UNVERIFIED_REASONS.HTTP_BASE_URL_MISSING,
       message:
         'base_url is empty, so the connection was not checked — this integration relies on nodes to set the full URL.',
     };

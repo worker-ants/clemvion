@@ -62,9 +62,12 @@ describe('testHttpConnection', () => {
       token: 'tok-123',
     });
 
-    expect(result.success).toBe(true);
-    expect(result.message).toMatch(/base_url/);
-    expect(result.message).toMatch(/not checked/i);
+    expect(result).toEqual({
+      success: true,
+      verified: false,
+      unverifiedReason: 'HTTP_BASE_URL_MISSING',
+      message: expect.stringMatching(/base_url.*not checked/i) as string,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -164,9 +167,13 @@ describe('testHttpConnection', () => {
 
       const result = await testHttpConnection('bearer_token', bearer);
 
-      expect(result.success).toBe(true);
-      expect(result.code).toBeUndefined();
-      expect(result.message).toMatch(/could not be verified/i);
+      expect(result).toEqual({
+        success: true,
+        verified: false,
+        unverifiedReason: 'HTTP_STATUS_NOT_VERIFIABLE',
+        statusCode: status,
+        message: expect.stringMatching(/could not be verified/i) as string,
+      });
       expect(result.message).toContain(String(status));
     },
   );

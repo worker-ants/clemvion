@@ -7,6 +7,7 @@ import {
   extractApiMessage,
   type ApiErrorBody,
 } from "./errors";
+import type { ConnectionTestResult } from "./integrations";
 import {
   SERVER_ERROR_CODE_TO_I18N,
   resolveServerError,
@@ -184,4 +185,70 @@ export function formatOAuthCallbackError(
     if (key) return t(key);
   }
   return payload.error || t("integrations.oauthFailedShort");
+}
+
+/**
+ * 연결 테스트 실패 결과의 `code` → 화면 문구 키. 에러 봉투의 코드가 아니라 200 응답 본문의 분류 코드라 위 표와 나눈다.
+ * 백엔드의 `CONNECTION_TEST_CODES` · `McpFailureCode` 와 짝이 맞는지는 `connection-test-codes.contract.test.ts` 가 본다.
+ * 여기 없는 코드(`INTEGRATION_*` · `CAFE24_*` · `MAKESHOP_*`)는 서버 문구를 그대로 보인다.
+ * 코드 정의: NERV CLE-INT-AUTH, Task CLE-T-KJJ68T.
+ */
+export const CONNECTION_TEST_CODE_TO_I18N: ServerErrorKeyTable = {
+  EMAIL_HOST_BLOCKED: "integrations.testEmailHostBlocked",
+  EMAIL_CONNECT_FAILED: "integrations.testEmailConnectFailed",
+  DB_HOST_BLOCKED: "integrations.testDbHostBlocked",
+  DB_AUTH_FAILED: "integrations.testDbAuthFailed",
+  DB_CONNECT_FAILED: "integrations.testDbConnectFailed",
+  HTTP_BLOCKED: "integrations.testHttpBlocked",
+  HTTP_AUTH_FAILED: "integrations.testHttpAuthFailed",
+  HTTP_SERVER_ERROR: "integrations.testHttpServerError",
+  HTTP_CONNECT_FAILED: "integrations.testHttpConnectFailed",
+  MCP_HTTPS_REQUIRED: "integrations.testMcpHttpsRequired",
+  MCP_HOST_BLOCKED: "integrations.testMcpHostBlocked",
+  MCP_AUTH_FAILED: "integrations.testMcpAuthFailed",
+  MCP_CONNECT_FAILED: "integrations.testMcpConnectFailed",
+  MCP_LIST_FAILED: "integrations.testMcpListFailed",
+  MCP_TIMEOUT: "integrations.testMcpTimeout",
+  MCP_READ_LIMIT_EXCEEDED: "integrations.testMcpReadLimitExceeded",
+};
+
+/** 성공했지만 자격 증명을 확인하지 못한 이유 코드 → 화면 문구 키. Task CLE-T-A87QFZ. */
+export const UNVERIFIED_REASON_TO_I18N: ServerErrorKeyTable = {
+  HTTP_BASE_URL_MISSING: "integrations.connectionUnverifiedBaseUrl",
+  HTTP_STATUS_NOT_VERIFIABLE: "integrations.connectionUnverifiedStatus",
+};
+
+/**
+ * 연결 테스트 실패 결과를 화면 문구로 바꾼다. 아는 코드면 사전 문구 뒤 괄호에 서버 문구를 둔다(통합 화면의 다른 오류와 같다.
+ * 드라이버 오류나 상태 코드가 거기 있다). 모르는 코드나 코드가 없는 결과는 서버 문구다.
+ */
+export function connectionTestFailureMessage(
+  result: Pick<ConnectionTestResult, "code" | "message">,
+  t: TFunction,
+): string {
+  const { code, message } = result;
+  const key =
+    code && Object.hasOwn(CONNECTION_TEST_CODE_TO_I18N, code)
+      ? CONNECTION_TEST_CODE_TO_I18N[code]
+      : undefined;
+  if (!key) return message;
+  return message ? `${t(key)} (${message})` : t(key);
+}
+
+/**
+ * 성공했지만 자격 증명을 확인하지 못한 결과의 안내 문구. 확인한 성공이거나 `verified` 가 없는 옛 응답이면 `undefined` 이고
+ * 부르는 화면이 자기 성공 문구를 쓴다. 모르는 이유 코드는 서버 문구를 그대로 보인다.
+ */
+export function unverifiedSuccessMessage(
+  result: ConnectionTestResult,
+  t: TFunction,
+): string | undefined {
+  if (!result.success || result.verified !== false) return undefined;
+  const reason = result.unverifiedReason;
+  const key =
+    reason && Object.hasOwn(UNVERIFIED_REASON_TO_I18N, reason)
+      ? UNVERIFIED_REASON_TO_I18N[reason]
+      : undefined;
+  if (key) return t(key, { status: result.statusCode ?? "4xx" });
+  return result.message || t("integrations.connectionUnverified");
 }

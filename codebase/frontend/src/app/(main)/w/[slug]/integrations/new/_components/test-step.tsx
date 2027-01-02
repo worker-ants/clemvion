@@ -2,23 +2,34 @@
 
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   integrationsApi,
+  type ConnectionTestResult,
   type ServiceDefinition,
 } from "@/lib/api/integrations";
+import {
+  connectionTestFailureMessage,
+  unverifiedSuccessMessage,
+} from "@/lib/api/integration-error-codes";
 import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import type { TFunction } from "@/lib/i18n";
 import { webhookReachedMessage } from "../../_shared/webhook-reached-message";
 
-/** 연결 테스트가 실패 결과를 돌려준 경우. `message` 는 테스트 결과 문구다. */
-class ProbeFailedError extends Error {}
+/** 연결 테스트가 실패 결과를 돌려준 경우. 화면 문구는 `result.code` 로 고른다. */
+class ProbeFailedError extends Error {
+  constructor(readonly result: ConnectionTestResult) {
+    super(result.message);
+  }
+}
 
 /** 요청 자체가 실패했으면 에러 봉투의 문구를 고른다(axios 의 영문 문구를 보이지 않는다). */
 function testErrorMessage(err: unknown, t: TFunction): string {
   const fallback = t("integrations.validationFailed");
-  if (err instanceof ProbeFailedError) return err.message || fallback;
+  if (err instanceof ProbeFailedError) {
+    return connectionTestFailureMessage(err.result, t) || fallback;
+  }
   return serverErrorMessage(err, t, fallback);
 }
 
@@ -55,6 +66,8 @@ export function TestStep({
     queryKey: ["integrations", "preview-test", serviceType, authType],
     enabled: !skipProbe,
     refetchOnWindowFocus: false,
+    // 키에 자격 증명을 넣지 않으므로 결과를 남기지 않는다. 남기면 인증 단계로 돌아가 값을 고쳐도 앞 결과가 보인다.
+    gcTime: 0,
     queryFn: async () => {
       const result = await integrationsApi.previewTest({
         serviceType,
@@ -62,7 +75,7 @@ export function TestStep({
         credentials,
       });
       if (!result.success) {
-        throw new ProbeFailedError(result.message);
+        throw new ProbeFailedError(result);
       }
       return result;
     },
@@ -83,6 +96,10 @@ export function TestStep({
     : test.isError
       ? testErrorMessage(test.error, t)
       : null;
+  const unverified =
+    !pending && !failed && test.data
+      ? unverifiedSuccessMessage(test.data, t)
+      : undefined;
 
   return (
     <div className="space-y-6 rounded-lg border border-[hsl(var(--border))] p-6">
@@ -91,6 +108,8 @@ export function TestStep({
           <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--muted-foreground))]" />
         ) : failed ? (
           <XCircle className="h-8 w-8 text-red-500" />
+        ) : unverified ? (
+          <AlertTriangle className="h-8 w-8 text-amber-500" />
         ) : (
           <CheckCircle2 className="h-8 w-8 text-green-500" />
         )}
@@ -100,14 +119,17 @@ export function TestStep({
               ? t("integrations.testingCredentials")
               : failed
                 ? t("integrations.validationFailed")
-                : t("integrations.readyToSave")}
+                : unverified
+                  ? t("integrations.connectionUnverified")
+                  : t("integrations.readyToSave")}
           </h2>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
             {pending
               ? t("integrations.runningProbe")
               : failed
                 ? (message ?? t("integrations.checkAuthRetry"))
-                : (webhookReachedMessage(
+                : (unverified ??
+                  webhookReachedMessage(
                     serviceType,
                     test.data?.statusCode,
                     t,
