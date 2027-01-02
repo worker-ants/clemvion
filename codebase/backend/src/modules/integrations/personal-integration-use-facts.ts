@@ -148,7 +148,7 @@ export async function filterExecutionUsableIntegrations<
 
 /**
  * 판정을 통과하지 못한 참조를 서버 로그에 WARN 으로 남긴다(CLE-INT-MANAGE 「개인 통합 사용 판정」, CLE-OBS-LOGGING 「로그 형식」).
- * `workspaceId` 는 최상위, 노드 · 통합 · 이유 · 경로 종류는 `context` 다. 이유는 응답에 싣지 않으므로 여기에만 남는다.
+ * `message` 객체 안에 `workspaceId` 와 `context`(노드 · 통합 · 이유 · 경로 종류)를 싣는다. 이유는 응답에 싣지 않으므로 여기에만 남는다.
  */
 export function logPersonalIntegrationUseRejection(
   logger: Pick<Logger, 'warn'>,
