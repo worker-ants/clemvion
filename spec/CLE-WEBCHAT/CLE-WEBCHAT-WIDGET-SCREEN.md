@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-SCREEN"
 title: "웹채팅 위젯 — 화면과 문구 다국어"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "69d5a4d5cf7eceb07d21b7e4164f973e524299f0dc1dda8b8a417ebb6fa9982a"
+content_hash: "7227373c8398a9c0427a73fa31b686d00f4032d5eb1af80e4ca2cd56d27abaa2"
 read_as: "approved_fallback"
-task: "CLE-T-G5QQ0X"
+task: "CLE-T-XVDRT1"
 source_paths: []
-mirror_sha256: "af141798f32b028d1866fc3c0afdeb9f097054b348d53f629212d1b2c613d369"
-etag: "sha256-f6298f369900cca49d1fa084fd062dfc009cfd485ca033b5b94a3e7b9a073e72"
+mirror_sha256: "aa2d4d226a563cd95073a4a17ae92e3c032e072c1f6d17cf143dcdc5bff8526f"
+etag: "sha256-0e8ddcc97fda4f7d549a74e4fed150c2681057ea534dfcbac09085854f9ab4ae"
 ---
 ## 개요
 
@@ -134,7 +134,7 @@ etag: "sha256-f6298f369900cca49d1fa084fd062dfc009cfd485ca033b5b94a3e7b9a073e72"
 
 서버는 폼 제출에 입력 접수 이벤트를 내지 않는다. 제출하자마자 폼을 지우면 실패했을 때 고객이 쓴 값을 되살릴 수 없다. 그래서 폼을 끈 채로 두고 결과에 따라 지우거나 다시 켠다. 판단을 `interactionType` 으로 하는 안은 골라 쓰지 않았다. 외부로는 `ai_conversation` 만 나가고 SOP 확인 카드도 필드가 있는지로 그린다.
 
-폼은 메시지 사이가 아니라 마지막 메시지 아래에 그린다. 위젯은 지금 답할 폼 하나만 보이고 지난 폼은 남기지 않으므로 기록 속 자리를 지킬 필요가 없다.
+폼은 메시지 사이가 아니라 마지막 메시지 아래에 그린다. 위젯은 지금 답할 폼 하나만 보이고 지난 폼은 남기지 않으므로 기록 속 자리를 지킬 필요가 없다. 에디터 실행 화면은 폼이 남거나 쌓이는 문제 때문에 [타임라인 안에 그린다](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON-TOOLS.md#입력-중인-폼의-타임라인-인라인-표시). 위젯은 AI 응답, 글로 답했을 때 오는 입력 접수 이벤트, 다음 대기 표면 가운데 하나를 받으면 폼을 지우고 한 번에 하나만 그려서 그 문제를 막는다.
 
 ### `locale` 을 켜서 위젯 고유 문구만 다국어로 낸다
 

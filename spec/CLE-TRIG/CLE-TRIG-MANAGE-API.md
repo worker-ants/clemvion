@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE-API"
 title: "트리거 관리 — API 와 PATCH 계약"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-MANAGE"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-MANAGE"]
 area: "CLE-TRIG"
-content_hash: "1d431c1cf53c44a8740a7fe3efdb02d089292aed7de6552725eaa9969f8eb8eb"
+content_hash: "cb4d8e47ae94dc61e79d71f16ab088f2febcf934747f45acd54940e4df6ea953"
 read_as: "approved_fallback"
-task: "CLE-T-G5QQ0X"
+task: "CLE-T-XVDRT1"
 source_paths: []
-mirror_sha256: "653586b47bcb48e6600f4f8bfbf89e85390cbbf1f8fe624986bbabae2f4d9d9e"
-etag: "sha256-a1633b90530336df1f662a3a631864ed0c48091b14eed11d3fd2f33803a3ed2b"
+mirror_sha256: "eeb4386611f627f57ec46368e7584702f24d647273fcdf8b6f49ee0813ac0521"
+etag: "sha256-0d450a2b3d0bb69a1008af66f2a0801f409c4cd198eb93dccff0d5e494c1941d"
 ---
 ## 개요
 
@@ -91,7 +91,7 @@ etag: "sha256-a1633b90530336df1f662a3a631864ed0c48091b14eed11d3fd2f33803a3ed2b"
 - e2e 가 네 반환 경로를 다섯 케이스(양성 4, 생성 음성 1)로 고정한다. PATCH 는 일반과 `chatChannel` 두 케이스다. 스케줄 쪽 자매 참조도 같은 방식으로 고정한다([스케줄](CLE-TRIG-SCHEDULE.md)).
 - 이 캐너리가 고정하는 것은 계약이 아니라 현재 구현이다([Rationale](#rationale) «응답 형태 캐너리가 고정하는 것은 구현이다»).
 - 이 참조는 `id` · `name` · `isActive`(연결 워크플로우의 활성 여부)를 담는다. 스케줄 응답의 참조는 `name` 만 담는다. 스케줄 화면은 이름만 표시하므로 의도한 차이다.
-- `isActive` 는 [웹채팅 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md)이 쓴다. 늘 싣지만 선택 필드로 선언한다(§5.5 기준 (b)). 값이 없으면 모르는 것으로 다룬다.
+- `isActive` 는 [웹채팅 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md)이 쓴다. 늘 싣고 필수로 선언한다(§5.5). 콘솔은 값이 없으면 모르는 것으로 다룬다.
 
 `secrets` 도 키 생략형이다([HTTP API 규약 §5.5](../CLE-API/CLE-API-CONV.md#55-부재-표현-null-과-키-생략) 기준 (b)). 그 응답에서만 생기는 일회성 값이기 때문이다. 서버가 첫 비밀을 발급한 생성 · PATCH 응답에만 `secrets` 가 있다. 안의 `notificationSigningSecret` · `interactionToken` 도 키 생략형이고 그 응답이 실제로 발급한 것만 실린다. 응답 DTO 는 `TriggerIssuedSecretsDto` 다. 평문이 놓이는 자리는 [API](#api) 표 아래 문단이 정한다.
 
