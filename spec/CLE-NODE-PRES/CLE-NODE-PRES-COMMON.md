@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON"
 title: "Presentation 노드 공통"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "83842e915e55de2fd15ba374ec3a870183264de7960d55155c7d3b6c3e886835"
-read_as: "approved"
-task: null
+content_hash: "f1019233e03d7df640e26041c703c147c20028f58973ee3759674ff98664354c"
+read_as: "approved_fallback"
+task: "CLE-T-10CD23"
 source_paths: ["spec/4-nodes/6-presentation/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3fe87d02d4b22dc44fee4349f68b6fb1774f79fc443ad00131c26559936befed"
-etag: "sha256-4fbe775e2474abec9c6bae6ee6be0adad4c8df0f147ddbe3c0e0462a79d35d3a"
+mirror_sha256: "b69bfa9ee40d2e3f786b815de9c93ce2fd431dfa3e5004ac602fdd2d3a677b51"
+etag: "sha256-4b1b67e50027d138e010502d7b696ff54f43d05a11a5be2d38018a90f03ce027"
 ---
 > 구현 상태: 부분 구현 (미구현: 대화 스레드 opt-out 필드의 스키마 선언·설정 UI 노출) · 원문: `spec/4-nodes/6-presentation/0-common.md`, `spec/4-nodes/_product-overview.md` (§9 머리글) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -177,7 +177,7 @@ Presentation 노드 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT
 - Carousel `output.items` 와 Table `output.rows` 는 각각 직렬화해서 1MB 를 넘으면 **뒤에서부터 원소 단위로** 잘라 낸다.
 - 잘라 내면 `output.itemsTruncated` 또는 `output.rowsTruncated` 를 `true` 로 싣고 잘리기 전 원소 수를 `output.itemsTotalCount` 또는 `output.rowsTotalCount` 로 함께 싣는다.
 - 잘린 결과도 **배열 형태를 유지**한다. 다운스트림의 ForEach·Map·`output.items[i]` 접근은 그대로 동작하고 `length` 만 짧아진다.
-- 통합 노드의 256KB 한도(`truncateBodyForOutput`)보다 4배 크다. 사용자가 보는 결과라 정상 사용에서도 커질 수 있고, 1MB 를 넘으면 폭주 데이터 신호로 본다.
+- 통합 노드가 보낸 본문을 되비출 때의 256KB 한도(`truncateBodyForOutput`)보다 4배 크다. 사용자가 보는 결과라 정상 사용에서도 커질 수 있고, 1MB 를 넘으면 폭주 데이터 신호로 본다.
 - Table 은 한도 적용 전 크기를 `totalRows` 로도 싣는다. 두 신호의 관계는 [Table 노드](CLE-NODE-TABLE.md) 가 정한다.
 
 ### 입력 대기 출력

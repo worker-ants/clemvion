@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-EXEC"
 title: "Cafe24 노드 — 실행 로직"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "a4b805d5a69f849a5dfa886f20aa39cc7405530a935e00465a5dbe6ee328e8a4"
+content_hash: "59afe04ff9593fa79c81f7576ddd70cc68ea2335c75b392d7cea0d6ab98b4046"
 read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "a36dc9f6dc8b20fc5312e7b63ed9a141a401e94857c83135e3a6f7e16b240bab"
-etag: "sha256-144308530534b948d19330a0b49b077f95ab565c448d568010686cd9b178e0c2"
+mirror_sha256: "8556ddbfed7603757854038cf365f5d8141635cec435c246045a4bdeaedb29b8"
+etag: "sha256-a7f930aa0a8caf4582fa4ec9d6490f2185842aa404e93c78274424fa4f33cec2"
 ---
 ## 개요
 
@@ -51,7 +51,7 @@ etag: "sha256-144308530534b948d19330a0b49b077f95ab565c448d568010686cd9b178e0c2"
 
 노드 스키마가 `supportsDryRun: true` 인 부수효과 노드다([재실행](../CLE-EXEC/CLE-EXEC-RERUN.md)). 부수효과로 판정된 operation 은 dry-run 에서 `Cafe24ApiClient` 를 부르지 않고 1단계 직후 모의 출력으로 끝낸다(`buildDryRunMock('cafe24', ...)`, `port:'success'`). 모의 출력의 `output` 에는 `_dryRun: true` · `skippedReason` · `wouldHaveCalled`(`kind: 'cafe24'` 와 `operation` · `method` · `resource`)가 들고 `meta` 는 `statusCode: 0` · `durationMs` 다. 판정 기준은 [재실행 §부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN.md#부수효과-판정)이다. operation `method` 가 GET 이 아닌 호출(쓰기: POST·PUT·DELETE)이 대상이다.
 
-노드 핸들러와 내부 MCP 브리지는 벤더 판정 함수 `isCafe24DryRunMocked` 하나만 부른다. 이 함수가 공통 판정 `isDryRunMockedOperation` 에 상태를 바꾸는 GET 예외 목록 `CAFE24_STATE_CHANGING_GET_OPERATION_IDS` 를 넘긴다. Cafe24 에는 상태를 바꾸는 GET 이 없어(2026-10-23 확인) 이 예외 목록이 비어 있고 GET operation 은 모두 dry-run 에서도 그대로 부른다. 메타데이터를 다시 생성해 새 GET 이 생기면 단위 테스트(`dry-run-state-changing-get.spec.ts`)가 목록을 점검한다. 이름에 쓰기 낱말이 든 GET 은 예외 목록이나 확인한 조회 목록에, `scopeType` 이 write 인 GET 은 예외 목록에 있어야 통과한다. `scopeType` 은 OAuth 권한 범위라 이 테스트가 후보를 잡는 신호로만 쓰고 판정에는 쓰지 않는다. 같은 테스트가 호출 지점이 벤더 판정 함수를 거치는지도 소스로 확인한다. 모의 출력으로 끝낸 경우에는 외부 호출이 없었으므로 활동 로그를 남기지 않는다(같은 절).
+노드와 내부 MCP 브리지는 [통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md)의 `shouldMock()` 으로 판정하고, 실행 층 어댑터가 벤더 판정 함수 `isCafe24DryRunMocked` 를 부른다. 이 함수가 공통 판정 `isDryRunMockedOperation` 에 상태를 바꾸는 GET 예외 목록 `CAFE24_STATE_CHANGING_GET_OPERATION_IDS` 를 넘긴다. Cafe24 에는 상태를 바꾸는 GET 이 없어(2026-10-23 확인) 이 예외 목록이 비어 있고 GET operation 은 모두 dry-run 에서도 그대로 부른다. 메타데이터를 다시 생성해 새 GET 이 생기면 단위 테스트(`dry-run-state-changing-get.spec.ts`)가 목록을 점검한다. 이름에 쓰기 낱말이 든 GET 은 예외 목록이나 확인한 조회 목록에, `scopeType` 이 write 인 GET 은 예외 목록에 있어야 통과한다. `scopeType` 은 OAuth 권한 범위라 이 테스트가 후보를 잡는 신호로만 쓰고 판정에는 쓰지 않는다. 같은 테스트가 호출 지점이 벤더 판정 함수를 거치는지도 소스로 확인한다. 모의 출력으로 끝낸 경우에는 외부 호출이 없었으므로 활동 로그를 남기지 않는다(같은 절).
 
 AI 에이전트가 내부 MCP 브리지로 부르는 Cafe24 도구도 같은 기준으로 판정하고, 모의 응답으로 대신한 호출은 활동 로그를 남기지 않는다. 다만 도구 경로는 필수 필드 검증(`CAFE24_MISSING_FIELDS`)을 dry-run 확인보다 먼저 한다. 노드는 dry-run 확인이 먼저라 필수 필드가 빠진 쓰기 operation 도 모의 출력으로 끝난다. 도구 경로의 결과 형식은 [MCP 클라이언트 §dry-run 재실행](../CLE-INT/CLE-INT-MCP.md#dry-run-재실행)이 정한다.
 

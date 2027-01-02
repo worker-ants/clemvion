@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-AGENT"
 title: "재실행 — dry-run 의 AI 에이전트 도구"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "c316d84dd872cc5220c48c7637cfca9e10c38cd646d6e2d4103a2377039753c3"
+content_hash: "08d6aa02b013186c16976cad65fd73c340a74c5e19e724561ad6401d7e944fbc"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "0343a72c57638967977a60043a4359f7c3b3788b17fcb22b55e2b588a86f6c92"
-etag: "sha256-65b1cab1a4fb870671170f52aedbdcb034dd47662fa6667bb91a46bf53d0ddea"
+mirror_sha256: "050556c7dcd269ae987b59daf4105c13fad0f1ac72c989b6e1032012577a8e3c"
+etag: "sha256-d30e2534998d269bdd1cac20f82555c644ba180591a6e97e18f967c4b6620ddf"
 ---
 ## 개요
 
@@ -59,8 +59,10 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/agent-tool-provider.interface.ts` (`ProviderExecCtx.dryRun`)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/dry-run-tool-result.ts` (`buildDryRunMockedToolResult`, 안내 문구 `DRY_RUN_MOCKED_TOOL_MESSAGE`)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts` (외부 MCP 도구는 dry-run 에서 늘 모의 응답)
-- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts` (Cafe24 브리지 도구의 dry-run 판정. `isCafe24DryRunMocked` 를 부른다)
-- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/makeshop-mcp-tool-provider.ts` (MakeShop 브리지 도구의 dry-run 판정. `isMakeshopDryRunMocked` 를 부른다)
+- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts` (Cafe24 브리지. 도구 호출을 `runOperationToolCall` 에 맡긴다)
+- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/makeshop-mcp-tool-provider.ts` (MakeShop 브리지. 도구 호출을 `runOperationToolCall` 에 맡긴다)
+- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/integration-operation-tool-call.ts` (두 브리지가 함께 쓰는 도구 호출. 실행 층의 `shouldMock()` 이 참이면 모의 응답을 만든다)
+- `codebase/backend/src/nodes/integration/_ops/cafe24-operation.ts`, `makeshop-operation.ts` (실행 층 어댑터. 벤더 판정 함수 `isCafe24DryRunMocked` · `isMakeshopDryRunMocked` 를 부른다)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/dry-run-guard-classification.spec.ts` (도구 프로바이더의 dry-run 분류 등록부)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (턴마다 `dryRun` 을 도구 프로바이더에 넘긴다)
 - `codebase/backend/src/nodes/ai/shared/agent-memory-injection.ts` (`scheduleMemoryExtraction` 의 dry-run 확인)
@@ -109,7 +111,7 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 
 - **`scopeType` 을 기각했다**: `scopeType` 은 operation 을 부를 때 필요한 OAuth 권한 범위다. Cafe24 `carts_setting_update` 는 `scopeType: read` 인 PUT 이라 이 값으로 가르면 쓰기가 실제로 나간다.
 - **메서드만으로는 부족한 곳을 예외 목록으로 막았다**: MakeShop `get-cart_free_config-update` 는 GET 인데 카트프리 설정을 바꾼다. 메서드 판정만 두면 dry-run 에서 설정이 실제로 바뀐다. 2026-10-23 에 두 카탈로그의 GET operation 을 모두 확인해 이 하나를 예외 목록에 넣었다. 목록이 낡지 않도록 id · path 에 쓰기 낱말이 있는 GET 을 예외 목록이나 확인한 조회 목록 중 하나에 올리게 하는 단위 테스트를 뒀다.
-- **벤더 판정 함수로 호출 지점을 고정했다(CLE-T-2V3P8D 에서 덧붙임)**: 호출 지점이 예외 목록을 빠뜨리고 공통 판정을 부르면 상태를 바꾸는 GET 이 아무 경고 없이 실제 호출로 나간다. 그래서 공통 판정 `isDryRunMockedOperation` 은 예외 목록 인자를 꼭 받는다. 노드 핸들러와 도구 프로바이더는 벤더 판정 함수(`isCafe24DryRunMocked` · `isMakeshopDryRunMocked`) 하나만 부른다. 목록을 넘기는 곳이 벤더마다 한 군데라 빠뜨리거나 다른 벤더의 목록을 넘길 자리가 없다. Cafe24 목록이 비어 있어도 같은 자리에 둔 것도 이 때문이다.
+- **벤더 판정 함수로 호출 지점을 고정했다(CLE-T-2V3P8D 에서 덧붙임)**: 호출 지점이 예외 목록을 빠뜨리고 공통 판정을 부르면 상태를 바꾸는 GET 이 아무 경고 없이 실제 호출로 나간다. 그래서 공통 판정 `isDryRunMockedOperation` 은 예외 목록 인자를 꼭 받는다. 호출 지점은 벤더 판정 함수(`isCafe24DryRunMocked` · `isMakeshopDryRunMocked`) 하나만 부른다. 처음에는 노드 핸들러와 도구 프로바이더가 직접 불렀고, 지금은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)의 어댑터만 부른다. 목록을 넘기는 곳이 벤더마다 한 군데라 빠뜨리거나 다른 벤더의 목록을 넘길 자리가 없다. Cafe24 목록이 비어 있어도 같은 자리에 둔 것도 이 때문이다.
 - **`scopeType` 은 테스트 신호로만 쓴다(CLE-T-2V3P8D 에서 덧붙임)**: 위 기각 이유대로 모의 여부 판정에는 `scopeType` 을 쓰지 않는다. 다만 쓰기 권한이 필요한 GET 은 상태를 바꿀 가능성이 있다. 그래서 단위 테스트가 예외 목록에서 빠진 후보를 잡는 신호로만 쓴다.
 - **설명 문구로 탐지하지 않는다(CLE-T-APWJ05)**: operation 설명에서 상태 변경을 찾는 세 번째 테스트 신호는 넣지 않았다. 대신 카탈로그 재생성 절차(`codebase/api-catalogs/README.md`)에 «새 GET 중 설정 변경 후보 확인» 단계를 두어 사람이 새 GET 을 훑는다. 설명 문구 신호도 기존 두 신호(이름 낱말 · `scopeType`)처럼 후보만 잡는 휴리스틱이다. 판정에 쓸 수 없고, 설명은 두 언어로 쓴 자유 서술이라 누락을 막지도 못한다. 카탈로그에 새 GET 이 생기는 때는 카탈로그를 다시 만들 때뿐이다. 그래서 재생성 절차에서 사람이 새 GET 을 확인하면 새 항목을 빠짐없이 볼 수 있다. 2026-10-23 리뷰에서 지금 카탈로그(Cafe24 GET 약 232건, MakeShop GET 81건)를 훑었을 때 빠진 예외는 없었다.
 - **읽기 의도인 POST 는 모의 응답을 받아들였다**: MakeShop `post-cpik_member-check` 처럼 POST 로 조회하는 operation 도 모의 응답을 받는다. 반대 방향 예외 목록(읽기 POST)을 두면 판단이 하나 더 늘고 틀렸을 때 쓰기가 나간다. 재현 충실도가 조금 떨어지는 쪽을 골랐다.

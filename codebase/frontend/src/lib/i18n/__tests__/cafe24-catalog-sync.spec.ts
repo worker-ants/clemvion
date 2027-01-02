@@ -2,11 +2,11 @@
  * cafe24 i18n dict ↔ backend metadata drift guard.
  *
  * W2/W3/W4 — Three invariants enforced:
- *  1. Every `(resource, op.id)` from `CAFE24_OPERATIONS_BY_RESOURCE` has a
- *     matching `cafe24.<resource>.<op.id>` key in the KO dict.
+ *  1. Every `(resource, op.id)` in the catalog, `supported` or `planned`, has a
+ *     matching `cafe24.<resource>.<op.id>` key in the KO dict. The Operation
+ *     select shows planned rows too, so a missing label would show the raw key.
  *  2. Every key in the KO dict has a matching key in the EN dict (parity).
- *  3. Every `(resource, op.id)` from `CAFE24_OPERATIONS_BY_RESOURCE` has a
- *     matching `cafe24.<resource>.<op.id>` key in the EN dict.
+ *  3. The same `(resource, op.id)` set has a matching key in the EN dict.
  *
  * I10 — Also verifies `resolveCafe24OperationLabel` returns the EN label
  * when locale="en" and the KO label when locale="ko".
@@ -34,7 +34,7 @@ const REPO_ROOT = resolve(__dirname, "../../../../../../");
 // ---------------------------------------------------------------------------
 // Parse backend metadata TS source to extract (resource, op.id) pairs.
 // We use the catalog .md files (already parsed by the backend's catalog-sync
-// guard) as the authoritative list of supported operations — simpler than
+// guard) as the authoritative list of operations — simpler than
 // importing backend TS from a frontend Vitest run.
 // ---------------------------------------------------------------------------
 const CATALOG_DIR = join(REPO_ROOT, "codebase", "api-catalogs", "cafe24");
@@ -62,7 +62,7 @@ const CAFE24_RESOURCES = [
 
 type Cafe24Resource = (typeof CAFE24_RESOURCES)[number];
 
-function parseSupportedIds(resource: Cafe24Resource): string[] {
+function parseLabeledIds(resource: Cafe24Resource): string[] {
   const filePath = join(CATALOG_DIR, `${resource}.md`);
   const raw = readFileSync(filePath, "utf-8");
   const lines = raw.split("\n");
@@ -104,7 +104,7 @@ function parseSupportedIds(resource: Cafe24Resource): string[] {
     if (cells.length < 2) continue;
     const id = (cells[idColIdx] ?? "").replace(/^`|`$/g, "").trim();
     const status = cells[statusColIdx] ?? "";
-    if (id && status === "supported") ids.push(id);
+    if (id && (status === "supported" || status === "planned")) ids.push(id);
   }
   return ids;
 }
@@ -113,7 +113,7 @@ function parseSupportedIds(resource: Cafe24Resource): string[] {
 function buildExpectedKeys(): string[] {
   const keys: string[] = [];
   for (const resource of CAFE24_RESOURCES) {
-    const ids = parseSupportedIds(resource);
+    const ids = parseLabeledIds(resource);
     for (const id of ids) {
       keys.push(`cafe24.${resource}.${id}`);
     }
@@ -128,7 +128,7 @@ function buildExpectedKeys(): string[] {
 describe("cafe24 i18n dict ↔ backend metadata sync (W2/W3/W4)", () => {
   const expectedKeys = buildExpectedKeys();
 
-  it("KO dict has a key for every supported (resource, op.id)", () => {
+  it("KO dict has a key for every supported or planned (resource, op.id)", () => {
     const missing = expectedKeys.filter((k) => !(k in cafe24CatalogKo));
     if (missing.length > 0) {
       throw new Error(
@@ -139,7 +139,7 @@ describe("cafe24 i18n dict ↔ backend metadata sync (W2/W3/W4)", () => {
     }
   });
 
-  it("EN dict has a key for every supported (resource, op.id)", () => {
+  it("EN dict has a key for every supported or planned (resource, op.id)", () => {
     const missing = expectedKeys.filter((k) => !(k in cafe24CatalogEn));
     if (missing.length > 0) {
       throw new Error(

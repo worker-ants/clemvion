@@ -20,7 +20,7 @@ import type { Cafe24OperationMetadata, Cafe24Resource } from './types.js';
  * operation 이 있는 것은 정상(미구현)이나, **우리가 docs 에 없는 path/method/scope 를
  * 가리키면 fail**.
  *
- * 면제: docs 에 없지만 운영상 유지 중인 op(plan G-2 — production 검증/본사 문의 전까지
+ * 면제: docs 에 없지만 운영상 유지 중인 op(plan G-2 — 공식 문서 재확인이나 production 검증 전까지
  * 보류)는 `KNOWN_DOCS_ABSENT` allowlist 로 명시 제외한다. 신규 op 가 docs 와 어긋나면
  * allowlist 에 없으므로 즉시 fail → 드리프트 조기 검출.
  */
@@ -61,12 +61,14 @@ export function normPath(p: string): string {
 
 /**
  * docs 부재이나 운영상 유지 중인 operation (plan G-2 — 현행 유지, JSDoc ⚠).
- * production 검증 또는 cafe24 본사 문의로 docs 등재되면 제거한다. `<resource>/<id>` 형식.
+ * 공식 문서에 올라온 것을 확인하면 제거한다. `<resource>/<id>` 형식.
  * 무분별한 항목 추가로 가드가 우회되지 않도록 크기를 테스트로 고정한다(아래 it).
  *
- * 2026-06-27 (plan G-3l): docs(=authoritative)에 부재 확정된 9개 seed op
- * (customer_get/update · coupon_get/delete · applications_list · webhooks_list ·
- * mains_update/delete · socials_apple_settings_get)을 metadata 에서 제거 → allowlist 비움.
+ * 2026-06-27 (plan G-3l): docs 에 없다고 본 9개 seed op(customer_get/update · coupon_get/delete ·
+ * applications_list · webhooks_list · mains_update/delete · socials_apple_settings_get)을
+ * metadata 에서 제거 → allowlist 비움.
+ * 2027-01-02 정정: 이 가운데 mains_update/delete 는 공식 문서에 있다. 근거는 `_overview.md` Rationale 의
+ * G-3l 항목에 있다. 여기에 올리기 전에 필드 문서와 공식 문서의 operation 페이지를 함께 본다(`_overview.md` §8).
  * 향후 docs 부재 op 를 다시 supported 로 둘 경우에만 여기 추가하고 아래 size 테스트를 갱신한다.
  */
 const KNOWN_DOCS_ABSENT = new Set<string>([]);
