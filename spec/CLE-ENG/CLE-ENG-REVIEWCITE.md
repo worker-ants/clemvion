@@ -2,19 +2,19 @@
 id: "CLE-ENG-REVIEWCITE"
 title: "리뷰 산출물 인용 규약"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "8e0b9d14ed28a4c7a24f74396c15e2a07cce466d45ef76212ba520c57d97c534"
-read_as: "approved_fallback"
-task: "CLE-T-15DBHE"
+content_hash: "20333f376af77b9bcca4c29e87feb3937cca608a7e29ce045e69053c0ad4dc91"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/review-citations.md"]
-mirror_sha256: "d571779f70fdaf00dbd578bde5802a885bc153024843cb1f18a7f4e5da010f3b"
-etag: "sha256-a6fa0380478a5fc319d29329ed59003b55f750938c9c0a82dc612ddaac764061"
+mirror_sha256: "d8d03fe1d6c6ad65f0483ab0e9ec69b42d801a9204e61bda715f28b6108597a0"
+etag: "sha256-eb1f3b05ddde890a033386cb1e4f6ff6761a0ffebcfd8c23b18a1220fa41f14e"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/review-citations.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -41,7 +41,7 @@ etag: "sha256-a6fa0380478a5fc319d29329ed59003b55f750938c9c0a82dc612ddaac764061"
 6. DTO · 컨트롤러 파일(`*.dto.ts` · `*.controller.ts`)의 `/** */` 블록에는 리뷰 인용을 **쓰지 않는다**. 필드 · 메서드 · 클래스(요청 DTO 와 응답 DTO 모두)와 파일 수준 선언의 `/** */` 가 모두 든다. [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 규칙 17 이 공개 채널로 보는 범위와 같다. 바로 위 `//` 주석에 적고 그 `//` 주석은 규칙 2~4 나 9 를 따른다. NERV 발견 인용과 Task 키(`CLE-T-…`) 인용도 같다. 그 자리와 데코레이터 문자열의 NERV 키 형태(Task 키 포함)는 [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 규칙 17 이 정하고 백엔드 가드 `openapi-internal-ref` 가 막는다.
 7. `plan/**` 문서와 `review/**` 산출물은 이 규약의 대상이 아니다. 둘 다 전환 단계 3 에서 저장소에서 지웠다(원문은 git 이력).
 8. 기존 날짜 없는 인용은 한꺼번에 바꾸지 않는다. 그 자리를 다음에 건드릴 때 함께 맞춘다.
-9. 전환 단계 2 이후의 리뷰는 NERV 리뷰 발견(finding)의 **전체 ID** 로 인용한다. 형식은 `finding <발견 전체 ID>` 다(예: `finding 00000000-0000-7000-8000-000000000000`). 앞 8자처럼 줄인 ID 는 쓰지 않는다. 발견 여럿은 `finding <ID> · <ID>` 로 나열한다. ID 만으로는 NERV 에 접근하지 않고 풀 수 없으니 지적의 요지를 한 줄 함께 적기를 권한다. 전환 단계 4e 전의 통합 검토(`kind=merge`)와 spec-coverage 감사(`kind=spec_coverage`) 결과에는 발견이 없다. 그 결과를 가리킬 때는 그 결과로 올린 NERV Task 키(`CLE-T-…`)를 쓴다.
+9. 전환 단계 2 이후의 리뷰는 NERV 리뷰 발견(finding)의 **전체 ID** 로 인용한다. 형식은 `finding <발견 전체 ID>` 다(예: `finding 00000000-0000-7000-8000-000000000000`). 앞 8자처럼 줄인 ID 는 쓰지 않는다. 발견 여럿은 `finding <ID> · <ID>` 로 나열한다. ID 만으로는 NERV 에 접근하지 않고 풀 수 없으니 지적의 요지를 한 줄 함께 적기를 권한다. 전환 단계 4e 전의 통합 검토(`kind=merge`)와 spec-coverage 감사(`kind=spec_coverage`) 결과에는 발견이 없다. 그 결과를 가리킬 때는 그 결과로 올린 NERV Task 키(`CLE-T-…`)를 쓴다. 코드 리뷰와 일관성 검토의 INFO 는 `[SPEC-DRIFT]` 표지가 없으면 역할 요약에 제목과 위치만 실리고 발견 ID 가 없다. 그 INFO 는 인용하지 않고 이유를 직접 적는다.
 10. 리뷰 오케스트레이터의 로컬 산출물 경로(`.review/**`)는 인용하지 않는다. 커밋되지 않아 다른 체크아웃에는 없다.
 
 규칙 9 · 10 공통: NERV 스펙 문서에서 금지 형태를 반례로 보이는 코드 스팬과 `.review/**` 가 어디인지 설명하는 서술은 인용이 아니다(이 문서의 반례와 설명이 그 예다). `codebase/**` 에서는 가드가 줄 단위로 세어 이 면제가 없고 반례도 쓰지 않는다. 가드 자신의 파일은 순회에서 빠지고 금지 형태를 일부러 담은 다른 가드의 대조군만 파일별 허용 목록으로 뺀다.
@@ -54,7 +54,7 @@ etag: "sha256-a6fa0380478a5fc319d29329ed59003b55f750938c9c0a82dc612ddaac764061"
 | 날짜 + 시각 | `2026-09-04 23_02_51` | 허용 |
 | 날짜 없는 시각 | `23_02_51` | **금지**. 날짜가 없으면 어느 리뷰 세션인지 풀 수 없다 |
 | NERV 발견 전체 ID | `finding 00000000-0000-7000-8000-000000000000` | 전환 단계 2 이후 리뷰의 **권장**(규칙 9) |
-| NERV Task 키 | `CLE-T-…` | 전환 단계 4e 전의 통합 검토 · spec-coverage 감사 결과를 가리킬 때만 쓴다(규칙 9) |
+| NERV Task 키 | `CLE-T-…` | 리뷰 인용으로는 전환 단계 4e 전의 통합 검토 · spec-coverage 감사 결과에만 쓴다(규칙 9). 변경의 발단을 밝히는 Task 키는 리뷰 인용이 아니라서 이 표의 대상이 아니다 |
 | 줄인 발견 ID | `finding 00000000` | **금지**. 같은 분에 생긴 발견끼리 앞부분이 겹친다 |
 | 로컬 산출물 경로 | `.review/code/2026/10/01/15_33_20` | **금지**(규칙 10). 커밋되지 않는 경로다 |
 
@@ -87,15 +87,13 @@ etag: "sha256-a6fa0380478a5fc319d29329ed59003b55f750938c9c0a82dc612ddaac764061"
 | 규칙 6, **컨트롤러** JSDoc | **아니오** | 규칙 6 의 금지 전체를 세는 가드는 없다. `dto-jsdoc-citation` 은 `isResponseDtoFile()` 로 `dto/responses/**` 만 훑는다. 부분 강제는 표 아래 ※ |
 | 규칙 6, **요청 DTO** 필드 JSDoc | **아니오** | 규칙 6 의 금지 전체를 세는 가드는 없다. `dto-jsdoc-citation` 은 `dto/responses/**` 만 본다. 부분 강제는 표 아래 ※ |
 | 규칙 6, **요청 DTO** 클래스 JSDoc 과 두 파일 종류의 파일 수준 선언 JSDoc | **아니오** | 규칙 6 의 금지 전체를 세는 가드는 없다. `dto-jsdoc-citation` 은 `dto/responses/**` 만 보고 응답 DTO 파일에서도 파일 수준 선언은 보지 않는다(클래스 선언과 그 프로퍼티만 본다). 부분 강제는 표 아래 ※ |
-| 규칙 9(줄인 발견 ID 금지)·규칙 10(`.review/**` 금지), `codebase/**` | **예** | `review-citation-form`(`codebase/frontend/src/lib/docs/__tests__/review-citation-form.test.ts`)이 `codebase/**` 텍스트 파일에서 두 형태가 0 인지 본다(전환 단계 4g). 읽는 파일과 잡는 형태는 아래 목록에 적는다 |
+| 규칙 9(줄인 발견 ID 금지)·규칙 10(`.review/**` 금지), `codebase/**` | **예** | `review-citation-form`(`codebase/frontend/src/lib/docs/__tests__/review-citation-form.test.ts`)이 `codebase/**` 텍스트 파일에서 두 형태가 0 인지 본다(전환 단계 4g). 읽는 파일과 잡는 형태는 표 아래에 적는다 |
 | 규칙 9 · 10, `scripts/**` · `.github/**` · NERV 스펙 문서 | **아니오** | 가드 없음(Rationale 「시행 가드를 넓힌 경위」) |
 
 ※ 규칙 6 의 세 "아니오" 행 공통: 줄인 ID 와 `.review/**` 두 형태는 `review-citation-form` 이, Task 키는 `openapi-internal-ref` 가 NERV 키 형태로 센다([OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 규칙 17).
 
-`review-citation-form` 이 보는 범위는 다음과 같다. 순회와 정규식은 `codebase-mentions.ts` 에 있다. 읽는 파일과 빼는 것은 `legacy-path-ratchet` · `spec-key-mentions` 와 함께 쓰는 공용 순회의 범위이고 기준은 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md#빌드-가드--스펙-문서-저장소-무결성) 「빌드 가드 — 스펙 문서 저장소 무결성」의 공용 순회 문단이다. 목록을 고칠 때는 두 문서를 함께 고친다.
+`review-citation-form` 이 보는 범위는 다음과 같다. 순회와 정규식은 `codebase-mentions.ts` 에 있다. 읽는 파일과 빼는 것은 `legacy-path-ratchet` · `spec-key-mentions` 와 함께 쓰는 공용 순회의 범위이고 기준은 [스펙 문서 저장소 무결성 가드](CLE-ENG-SPECEVIDENCE-INTEGRITY.md#언급-가드의-공용-순회) 다. 여기에는 잡는 형태만 적는다.
 
-- 읽는 파일: `codebase/**` 아래 확장자가 `.ts` · `.tsx` · `.js` · `.mjs` · `.cjs` · `.py` · `.sh` · `.md` · `.mdx` · `.sql` · `.json` · `.yml` · `.yaml` · `.css` · `.svg` · `.html` · `.txt` · `.toml` · `.example` · `.conf` 인 파일과 `Dockerfile` 이다. 목록에 없는 확장자는 읽지 않는다.
-- 빼는 것: `node_modules` · `dist` · `build` · `coverage` · `out` · `test-results` · `playwright-report` 디렉터리와 점으로 시작하는 디렉터리를 건너뛴다. 이 순회를 쓰는 가드 자신의 파일 5개(판정을 시험하는 합성 입력을 담은 파일과 `legacy-path-ratchet` 가드의 기준값 파일)도 뺀다.
 - 규칙 9: `finding` 바로 뒤 소문자 16진 정확히 8자만 잡는다. 그 뒤에 16진 문자나 `-` 가 오면 잡지 않는다. 잡지 않는 것은 앞 두 그룹으로 줄인 형태(`finding 01a10005-3522`), 7자 · 9자, 대문자 16진, `finding <ID> · <ID>` 의 둘째 이후 ID, 줄 바꿈으로 `finding` 과 갈린 ID 다.
 - 규칙 10: `.review/` 아래 `code` · `consistency` · `merge` · `spec-coverage` 네 디렉터리의 경로만 잡는다. `.review/` 아래 다른 이름은 잡지 않는다.
 - 허용 목록: 줄 단위 정규식이라 인용과 반례 · 설명을 가르지 않는다. 금지 형태를 일부러 담은 다른 가드의 대조군(`dto-jsdoc-citation` 의 fixture `jsdoc-citation.fixture.ts`)은 파일별 허용 목록에 둔다. 가드는 목록이 낡지 않았는지(파일이 있고 그 형태를 여전히 담는지)도 확인한다.
@@ -288,3 +286,4 @@ git grep -nE '(^|[^[:alnum:]_])finding[[:space:]]+[0-9a-f]{8}([^0-9a-f-]|$)|(^|[
 - **경계를 규칙 17 과 같게 잡았다.** 이유는 「응답 DTO 클래스 JSDoc 도 인용을 쓰지 않는다」 에서 (B) 를 고른 것과 같다. 쓰는 사람이 플러그인이 어느 자리를 스키마에 싣는지 알 필요가 없고, 설명을 `@ApiSchema({ description })` 로 옮겨 적을 때 인용이 따라 나가지도 않는다.
 - **가드는 넓히지 않았다.** 2026-11-07 실측으로 새로 든 자리(요청 DTO 클래스, 두 파일 종류의 파일 수준 선언)의 `/** */` 에는 옛 리뷰 경로 · 날짜 없는 시각 · 발견 ID · Task 키 형태가 0건이었다. 일부 형태는 다른 가드가 이미 센다([강제 범위](#강제-범위) ※).
 - **기존 자리는 소급해 걷지 않는다.** 같은 실측에서 규칙 6 이 전부터 금지한 자리에 남은 두 곳([기존 인용](#기존-인용))은 범위를 넓혀 생긴 위반이 아니다. [소급 정리를 하지 않는 이유](#소급-정리를-하지-않는-이유) 대로 그 파일을 고칠 때 바꾼다.
+

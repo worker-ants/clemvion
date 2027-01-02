@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-TOOLS-EXEC"
 title: "AI 어시스턴트 도구 — 실행 조회"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST-TOOLS"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST-TOOLS"]
 area: "CLE-WF"
-content_hash: "c3142b1174f70ed9baccc5b3573b4d06989b8704d62d9501ac8465aaed6044b8"
-read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+content_hash: "a15db70add2357d27aad29418908bee64c0b0a18a05f7a4dfaa24819768d79c8"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "c7238e4d623e03259faf64566c3509fc706acf564927587297b9d8d424cdb850"
-etag: "sha256-2d4373734cb337073c6c49cab067f4555a2cb86a3ad489f50207f826505cd3f9"
+mirror_sha256: "fc4c8e5a3f70f93cc89064f9172fef7a7cf981df85b5e7c8f8197815301e8034"
+etag: "sha256-21b73c929404f05b45f9c5d7bd98c700f0ee2a1a6ed239a9d8e7c44cccd90b94"
 ---
 ## 개요
 
@@ -100,7 +100,7 @@ interface ExecutionDetailsResponse {
 
 - **포맷은 이 도구만의 합성 결과다.** `maskSensitiveFields` 자체의 포맷은 `"****<last4>"` 로 바뀌지 않는다. 같은 유틸을 쓰는 다른 곳(AI 에이전트 노드)은 포맷 면에서 영향을 받지 않는다. 여기서 `"***"` 가 되는 것은 위에 겹친 `deepRedactSecrets` 가 값을 다시 덮기 때문이다. 노드 `config` 의 설정 에코는 응답 마스킹 단계에서만 가린다.
 - **가리는 키는 넓어졌다.** 옛 리터럴 목록(`apiKey`, `api_key`, `password`, `token`, `accessToken`, `refreshToken`, `secret`, `clientSecret`, `authorization`)은 접두형 `token` 계열(`csrf_token`, `auth_token`, `session_token`, `csrfToken`)을 통과시켰다. 겹친 층의 `CREDENTIAL_KEY_PATTERN` 이 이 계열을 덮는다. 이 확장은 공유 목록(`DEFAULT_SENSITIVE_KEYS`)을 넓히므로 같은 유틸을 쓰는 다른 곳도 가리는 범위가 넓어진다. 포맷은 그대로이고 대상만 늘었다.
-- **남은 빈틈은 그대로 이어받는다.** `deepRedactSecrets` 가 일부러 통과시키는 값은 이 도구에서도 통과한다. 목록은 여기서 다시 적지 않고 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)의 "의도한 잔여 빈틈" 전체를 따른다.
+- **남은 빈틈은 그대로 이어받는다.** `deepRedactSecrets` 가 일부러 통과시키는 값은 이 도구에서도 통과한다. 목록은 여기서 다시 적지 않는다. [마스커의 종류](../CLE-API/CLE-API-EGRESS.md#13-마스커의-종류) 와 [에러 표면에만 DB 연결 문자열을 더한 이유](../CLE-API/CLE-API-EGRESS.md#에러-표면에만-db-연결-문자열을-더한-이유) 를 따른다.
 
 ## 페이로드 크기
 
@@ -158,3 +158,4 @@ AI 어시스턴트가 자동으로 만든 표현식이 분기에서 `null` 로 �
 - 2단계 이상 서브 워크플로우 확장 화면: 지금은 `subExecutionsTruncatedDepth` 로 신호만 주고 따로 조회한다. 사용자 보고가 쌓이면 선택 인자 `depth?: number` 를 검토한다.
 - 진행 중 실행의 부분 타임라인 안정성: WebSocket 스트림과 REST 조회 시점이 엇갈려 같은 실행이 조회할 때마다 다른 타임라인을 낼 수 있다. 지금은 응답을 "조회 시점 스냅샷" 으로 보고 사용자에게 알리게 한다. 실제 사용 중 혼선이 보고되면 시스템 프롬프트에 단락을 더한다.
 - `get_workflow_executions` 의 `search`·`dateRange` 옵션: 실행 내역 REST API 가 이미 status·정렬·페이지를 지원하므로 서버 쿼리를 새로 만들지 않고도 늘릴 수 있다. 사용자 요청이 오면 조금씩 더한다.
+

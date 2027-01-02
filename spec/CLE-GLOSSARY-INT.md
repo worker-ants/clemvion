@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-INT"
 title: "용어 사전 — 통합"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "64c639502eb48feca6d0640e8bde74cdf23f0ca8a770dcb40c612f791c52fda3"
-read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+content_hash: "a02e7adfbd5b3e0541f629fb506e03ca0bd85f35d4b06b9c2c17d18e1e68b7ab"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "45a6f306dd7d6c1aee14ebd40bec3c54c0f8d4cdfe65d2a602390acbb110fa4e"
-etag: "sha256-9896d72e1c00a08a3953b3fea550f4ca0a2f1fa2237ebb38b770481b6953c98b"
+mirror_sha256: "5a9dff4ee826dee74b10f302f4fbe51969edaeabe21012c167888e4f080ac04d"
+etag: "sha256-bb192a268eb5489ad1d23c98e9d90ae6d7a501a4af63c3ec251f89c7d73cd708"
 ---
 ## 개요
 
@@ -65,6 +65,7 @@ etag: "sha256-9896d72e1c00a08a3953b3fea550f4ca0a2f1fa2237ebb38b770481b6953c98b"
 | 재설치 대기 표시 | reinstall request mark, `reinstall_requested_at` | 설치를 마친 Cafe24 Private 통합에 통합 재인증이나 추가 권한 요청을 하면 남기는 시각 값. 표시가 유효한 동안 App URL 이 OAuth 인가로 보낸다. 정한 기간이 지나면 없는 것으로 본다. 통합 상태 값이 아니고 설치 대기(`pending_install`)와 다르다. | 재설치 요청 표시 | [OAuth 연결과 토큰 갱신](CLE-INT/CLE-INT-OAUTH.md) |
 | 상점 식별자 | store identifier, `mall_id` | 외부 쇼핑몰의 상점 ID. Cafe24 는 `mall_id`, MakeShop 은 `shop_uid` 값을 같은 `mall_id` 컬럼에 둔다. | store-identifier, 매장 식별자 | [통합 데이터와 흐름](CLE-INT/CLE-INT-DATA.md) |
 | 중복 사전 감지 | precheck | 상점 식별자를 입력할 때 같은 상점 통합이 이미 있는지 미리 알려 주는 조회. | 없음 | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
+| 통합을 얻는다 | `acquireIntegration`, `getForExecution` | 노드를 실행할 때 통합 조회가 성공해 통합을 돌려받는 것. 유형 · 상태 검증은 그 뒤 단계라서 검증 실패는 통합을 얻은 뒤의 실패다. | 없음 | [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT/CLE-NODE-INT-COMMON-HANDLER.md#6단계-계약) |
 | 통합 선택기 | `IntegrationSelector` | 노드 설정 패널의 통합 선택 드롭다운. | Integration 선택 드롭다운 | [통합 노드 공통](CLE-NODE-INT/CLE-NODE-INT-COMMON.md) |
 | 삭제된 통합 표시 | Missing integration | 지워진 통합을 참조하는 노드에 캔버스가 붙이는 경고. | 없음 | [통합 노드 공통](CLE-NODE-INT/CLE-NODE-INT-COMMON.md) |
 | 통합 암호화 키 | `INTEGRATION_ENCRYPTION_KEY` | 통합 자격 증명과 인증 설정을 비롯해 [통합 데이터와 흐름 「암호화」](CLE-INT/CLE-INT-DATA.md#암호화) 표의 컬럼을 모두 암호화하는 키. 마스터키(`ENCRYPTION_KEY`)와 다른 키다. 두 키를 따로 두는 결정은 [시크릿 저장소 「R13. 통합 암호화 키를 마스터키와 따로 둔다」](CLE-INT/CLE-INT-SECRET.md#r13-통합-암호화-키-integration_encryption_key-를-마스터키와-따로-두고-production-에서-키-없이-기동하지-않는다-2026-10-10) 에 있다. 운영 환경 가드가 기동을 막는 기준은 [세션과 토큰 — 운영 환경 가드 「암호화 키 검사」](CLE-ACCT/CLE-ACCT-SESSION-GUARD.md#암호화-키-검사) 에 있다. | 없음 | [통합 데이터와 흐름 「암호화」](CLE-INT/CLE-INT-DATA.md#암호화) |
@@ -72,7 +73,12 @@ etag: "sha256-9896d72e1c00a08a3953b3fea550f4ca0a2f1fa2237ebb38b770481b6953c98b"
 | 복호화 불가 표식 | `__unreadable` | 통합 암호화 키로 암호화한 컬럼을 복호화하지 못할 때(키 교체 등) 컬럼 transformer 가 값 대신 돌려주는 저장 층의 표식 객체. 응답 층의 상태값과 다르다. | 없음 | [통합 데이터와 흐름 「암호화」](CLE-INT/CLE-INT-DATA.md#암호화) |
 | 사설망 허용 플래그 | `ALLOW_PRIVATE_HOST_TARGETS` | 셀프 호스팅에서 사설망 주소 차단을 끄는 설정. MCP 는 `MCP_ALLOW_INSECURE_URL` 을 따로 쓴다. | 없음 | [통합 노드 공통](CLE-NODE-INT/CLE-NODE-INT-COMMON.md) |
 | 시크릿 저장소 | SecretStore, `secret_store` | 비밀을 AES-256-GCM 으로 암호화해 보관하고 `secret://` 참조로 가리키는 저장소. 통합 자격 증명과 인증 설정은 여기 두지 않는다. | Secret Store, secret store(본문) | [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md) |
-| 시크릿 참조 | secret ref, `secret://<scope>/<id>/<name>` | 시크릿 저장소 값을 가리키는 문자열. | ref(단독) | [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md) |
+| 시크릿 참조 | secret ref, `secret://<scope>/<resourceId>/<name>` | 시크릿 저장소 값을 가리키는 문자열. | ref(단독) | [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md) |
+| 시크릿 참조 읽기 관문 | `readTriggerChatChannelConfig`, `notification-signing-secret-ref.ts` | 저장된 트리거 설정으로 비밀을 쓰기 전에 시크릿 참조를 그 트리거 id 로 다시 만드는 자리. 시크릿 저장소 문서에서는 「읽기 관문」 으로 줄여 쓴다. 실행을 읽는 `findById` 의 읽기 관문([WebSocket 이벤트와 명령](CLE-API/CLE-API-WS-EVENTS.md))과 다르다. | 없음 | [시크릿 저장소 「규칙」](CLE-INT/CLE-INT-SECRET.md#규칙) 24 |
+| 알려진 비밀 치환 | `replaceKnownSecret` | 외부 API 호출이 실패했을 때 그 호출에 쓴 비밀을 실패 문장에서 찾아 값 마커로 바꾸는 일. 나가는 시점의 마스킹과 달리 문장을 만든 자리에서 한다. | 없음 | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md#11-egress-only) |
+| 값 마커 | `VALUE_MASK_MARKER`, `***` | 값 패턴 마스킹과 알려진 비밀 치환이 남기는 마스킹 마커. `deepRedactSecrets` · `deepRedactObject` 가 자격 증명 이름의 키를 가릴 때도 이 마커를 남긴다. | 없음 | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md#13-마스커의-종류) |
+| 키 마커 | `KEY_MASK_MARKER`, `[REDACTED]` | WebSocket payload 와 웹훅 수신에서 키 이름으로 가린 자리에 남는 마스킹 마커. | 없음 | [응답 자격 증명 마스킹](CLE-API/CLE-API-EGRESS.md#13-마스커의-종류) |
+| 트리거 마지막 오류 | `chat_channel_last_error`, `notification_last_error` | 채팅 채널 동작이나 EIA 알림 웹훅 발송이 마지막으로 실패한 원인을 트리거에 남긴 진단 문장. 화면 라벨과 트리거 문서에서는 「마지막 오류」 로 쓴다. 통합의 `last_error`, 지식 저장소 문서의 「마지막 오류」 와 다르다. | 없음 | [트리거 응답의 마지막 오류](CLE-API/CLE-API-EGRESS-TRIGGER.md#310-트리거-응답의-마지막-오류) |
 | SecretResolver | `SecretResolver` | 시크릿 저장소를 읽고 쓰는 유일한 서비스. | 없음 | [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md) |
 | 저장소 예외 필드 | non-target fields | 시크릿 저장소 밖에 두기로 정한 비밀. 저장 위치의 예외이고 응답 노출의 예외는 아니다. 일회성 평문 응답은 [시크릿 저장소 규칙 4](CLE-INT/CLE-INT-SECRET.md#규칙) 가 정한다. | 비대상(단독) | [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md#저장소-예외-필드) |
 | 24시간 유예 | 24h grace | 비밀을 바꾼 뒤 옛 값과 새 값을 함께 받는 기간. 이름의 시간은 기준 문서의 값이다. | 없음 | [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md) |
@@ -197,3 +203,4 @@ NERV Task `CLE-T-2JG0HW` 8번 항목이다. 운영 환경 가드가 기동을 �
 - dry-run 판정을 정의에 적은 이유: SOP 도구 실행기와 SOP 에이전트 노드가 호출을 모의로 대신할지 판정하는 일을 이 층에 맡긴다. 판정 위치를 모르면 두 곳에 같은 판정을 만들기 쉽다.
 - 「모의 출력」 은 노드 출력에만 쓰고 도구 결과는 「모의 응답」 이다([용어 사전 — 실행](CLE-GLOSSARY-EXEC.md), 2026-12-04 결정). 그래서 정의에서 호출자에 따라 둘을 나눴다.
 - 정의의 노드 이름은 표기 원칙 13 에 따라 문서 제목 표기인 「HTTP Request 노드」 로 쓴다.
+

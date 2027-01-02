@@ -2,19 +2,19 @@
 id: "CLE-ENG-MIGRATION"
 title: "DB 마이그레이션 규약"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "ef28dd098178f551d685dbd36c169eb292724dcc4b2b0c2cde2e28db307de9bd"
-read_as: "approved_fallback"
-task: "CLE-T-NYFE78"
+content_hash: "f51ff4ce1755856ec5f9184bfb3d84b4386dfc44cd15ba3fff0103065a513866"
+read_as: "approved"
+task: null
 source_paths: ["spec/0-overview.md", "spec/conventions/migrations.md"]
-mirror_sha256: "eb06391d4493522a4e0cd768d8894d34833df4ed3910ea8e7c24d6ba57a24d95"
-etag: "sha256-784362e807d413722494132d574113019952b86e245c5a03b7aea896290448c5"
+mirror_sha256: "5c065c72cac5cfbe4417b903abb99521d981715b55c884f5a0229ea807955aba"
+etag: "sha256-5ac31a511573c0fdc558eaccc7c7723d06bb4e44f86a3c786d9ced74178852ff"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/migrations.md`, `spec/0-overview.md` (§2.8 DB 마이그레이션, Rationale 「DB 마이그레이션 도구로 Flyway 채택」) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,19 +22,19 @@ etag: "sha256-784362e807d413722494132d574113019952b86e245c5a03b7aea896290448c5"
 
 PostgreSQL 스키마를 바꾸는 마이그레이션(migration, `V<N>__*.sql`)을 Flyway 로 운영하는 규약이다. 규칙과 도구는 모두 아래 세 가지 안전 기준을 지키는 수단이다.
 
-1. **충돌 방지**: 여러 PR 이 동시에 진행될 때 같은 V번호를 함께 차지하는 사고를 미리 막는다.
+1. **충돌 방지**: 여러 PR(pull request)이 동시에 진행될 때 같은 마이그레이션 번호(이하 V번호)를 함께 차지하는 사고를 미리 막는다.
 2. **순서 보장**: 마이그레이션 적용 순서를 작성 의도와 같게 한다. `V<N+1>` 이 `V<N>` 의 컬럼을 참조하는 것 같은 의존성 사고를 막는다.
 3. **운영 안전성**: 이미 운영에 적용된 마이그레이션을 고쳐 Flyway checksum 이 어긋나 부팅이 실패하는 일을 막는다.
 
-이 문서는 도구 선택과 실행 방식, 파일 이름, 마이그레이션 번호 정책, 머지 race 안전망을 정한다.
+이 문서는 도구 선택과 실행 방식, 파일 이름, 마이그레이션 번호 정책, 머지 race 안전망을 정한다. [비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md) 의 REQ-NFR-022 가 말하는 마이그레이션 전략이 이 문서다.
 
 범위 밖:
 
 - SQL 작성 가이드(트랜잭션 모드, `NOT VALID` 패턴, extension 의존성, 설정 파일 사용법, repair 절차)는 코드 저장소의 `codebase/backend/migrations/README.md` 가 맡는다.
-- 엔티티 컬럼 정의와 스키마의 기준은 [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 가 정한다.
+- 엔티티 컬럼 정의는 영역별 데이터 문서가 정한다. 어느 문서가 어느 엔티티를 맡는지는 [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md#엔티티와-소유-문서) 에 있다. 스키마의 기준은 Flyway 마이그레이션이다.
 - 런타임에 raw SQL 결과를 읽는 방법은 [raw SQL 결과 읽기 규약](CLE-ENG-RAWQUERY.md) 이 정한다. 스키마 변경 절차와는 축이 다르다.
 
-이 문서에서 CI 워크플로우(GitHub Actions)는 GitHub Actions 파이프라인을 뜻한다. 제품의 워크플로우와 다르다.
+이 문서에서 CI(continuous integration) 워크플로우는 GitHub Actions 파이프라인을 뜻한다. 제품의 워크플로우와 다르다.
 
 ## Flyway 운영 방식
 
@@ -43,11 +43,11 @@ PostgreSQL 스키마를 바꾸는 마이그레이션(migration, `V<N>__*.sql`)�
 | 항목 | 방식 |
 | --- | --- |
 | 도구 | **Flyway** |
-| 버전 관리 | SQL 기반 마이그레이션 파일. 이름은 `V{version}__{description}.sql` |
+| 마이그레이션 번호 관리 | SQL 기반 마이그레이션 파일. 이름은 `V{version}__{description}.sql` |
 | 롤백 정책 | **forward-only**. 별도 undo 스크립트(`U{version}__...sql`)를 두지 않는다. 운영 사고에 대비한 롤백 SQL 은 각 마이그레이션 파일 하단에 `-- DOWN:` 주석으로 남긴다(`codebase/backend/migrations/README.md` §2) |
 | CI/CD 연동 | 배포 파이프라인에서 `flyway migrate` 를 자동 실행한다. 마이그레이션이 실패하면 배포를 멈춘다. 저장소에는 배포 파이프라인이 아직 없다([비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md#미결-사항)) |
 | 실행 방식 | 전용 Flyway Docker 이미지(`codebase/backend/migrations/Dockerfile`, `flyway/flyway:10-alpine`)에 `V*.sql` 과 마이그레이션별 `V*.sql.conf` 를 COPY 한다. DB 접속 정보는 CLI 인자(`-url` / `-user` / `-password`)로 넣는다. 환경별 `flyway-{env}.conf` 파일은 쓰지 않는다 |
-| 기준선 | 최초 배포 때 `flyway baseline` 으로 기준점을 정한다 |
+| 기준선 | `flyway migrate` 를 `-baselineOnMigrate=true` 로 돌린다. 이력 테이블이 없고 비어 있지 않은 스키마면 Flyway 가 첫 실행에서 기준점을 만든다 |
 
 ## 규칙
 
@@ -63,7 +63,7 @@ PostgreSQL 스키마를 바꾸는 마이그레이션(migration, `V<N>__*.sql`)�
 10. 운영 사고로 checksum 을 어쩔 수 없이 다시 맞춰야 하면 `migrate-repair` 서비스를 쓴다(절차는 `codebase/backend/migrations/README.md` §6 끝부분).
 11. Flyway `outOfOrder` 옵션을 쓰지 않는다. Flyway 기본값 `false` 를 유지한다.
 12. 롤백은 forward-only 다. undo 스크립트를 두지 않고 롤백 SQL 은 파일 하단 `-- DOWN:` 주석으로 남긴다.
-13. `CREATE INDEX CONCURRENTLY` 를 쓰는 파일은 교체든 신규 추가든 `CREATE` 앞에 invalid 잔재 정리(`DROP INDEX CONCURRENTLY IF EXISTS <새 인덱스 이름>`)를 둔다(`codebase/backend/migrations/README.md` §5).
+13. `CREATE INDEX CONCURRENTLY` 를 쓰는 파일은 교체든 신규 추가든 `CREATE` 앞에 invalid 잔재 정리(`DROP INDEX CONCURRENTLY IF EXISTS <새 인덱스 이름>`)를 둔다. 교체면 옛 인덱스는 `CREATE` 뒤에 지운다(`codebase/backend/migrations/README.md` §5).
 14. 새 마이그레이션은 [추가 절차](#새-마이그레이션-추가-절차)를 따른다.
 15. PR 을 연 뒤에는 되도록 빨리 리뷰·머지해 다른 PR 과 V번호를 함께 차지하는 기간을 짧게 한다.
 16. 머지 직전 확인은 작성자 책임이다([머지 직전 최신화](#머지-직전-최신화)).
@@ -193,7 +193,7 @@ Policy: CLE-ENG-MIGRATION (spec/CLE-ENG/CLE-ENG-MIGRATION.md), V번호 단조성
 Add a new migration with a unique V<N+1> prefix instead.
 ```
 
-출력의 `Policy:` 줄은 이 문서의 키와 저장소 미러 경로를 찍는다. 경로는 편의 표시이고 기준은 키다. 이 문서의 미러 경로가 바뀌면(다른 영역으로 옮기면) 스크립트의 출력도 함께 고친다. 전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 옛 저장소 문서 경로를 바꿨다.
+출력의 `Policy:` 줄은 이 문서의 키와 저장소 미러 경로를 찍는다. 경로는 편의 표시이고 기준은 키다. 스크립트 출력과 GitHub 템플릿은 NERV 키를 링크로 풀지 못해 경로를 함께 적는다. 이 경로가 낡아도 잡는 가드는 없다. 이 문서의 미러 경로가 바뀌면(다른 영역으로 옮기면) 스크립트의 출력도 함께 고친다. 전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 옛 저장소 문서 경로를 바꿨다.
 
 코드도 이 문서를 인용한다. 절 제목(「충돌 검출과 머지 race 안전망」 · 「빌드 시점 가드」 · 「기각한 대안 4」)은 `check-duplicate-versions.sh` · 마이그레이션 `Dockerfile` · `README.md` · `codebase/backend/src/migrations.spec.ts` · 두 CI 워크플로우가 적는다. 미러 경로는 `scripts/check-migration-versions.py` 의 안내에도 있다. `.github/PULL_REQUEST_TEMPLATE.md` 와 `migration-recheck-on-main` 알림 코멘트는 미러 경로와 앵커로 링크한다. 이 문서의 절 제목이나 미러 경로를 바꾸면 이 인용도 함께 고친다.
 
@@ -239,7 +239,7 @@ codebase/backend/migrations/check-duplicate-versions.sh codebase/backend/migrati
 
 결정일: 2026-10-01
 
-처음 규약은 머지 직전 최신화를 `git rebase origin/main` 하나로 적었다. 그때 리뷰 게이트는 커밋된 리뷰 산출물의 시각과 코드 커밋의 author 시각을 견줬다. rebase 는 author 시각을 그대로 두므로 게이트는 일부러 rebase 에 영향받지 않게 설계돼 있었다. 전환 단계 2 의 NERV 판정은 그렇지 않다. rebase 는 커밋을 다시 써서 리뷰 라운드의 `head_sha` 를 HEAD 의 조상에서 빼고, `fixed` 처분에 적힌 `commit_sha` 도 브랜치에서 닿지 않게 만든다. 그래서 리뷰를 낸 PR 이 rebase 하면 전체 재리뷰가 필요하다. merge 는 두 해시를 그대로 둔다. 단계 2 의 일관성 검토(finding 01a0f6c1-82ed-755d-b6ae-6c3af354438a)가 이 충돌을 찾았다.
+지금 절차는 merge 가 기본이고 rebase 는 코드 리뷰를 내기 전에만 쓴다. 처음 규약은 머지 직전 최신화를 `git rebase origin/main` 하나로 적었다. 그때 리뷰 게이트는 커밋된 리뷰 산출물의 시각과 코드 커밋의 author 시각을 견줬다. rebase 는 author 시각을 그대로 두므로 게이트는 일부러 rebase 에 영향받지 않게 설계돼 있었다. 전환 단계 2 의 NERV 판정은 그렇지 않다. rebase 는 커밋을 다시 써서 리뷰 라운드의 `head_sha` 를 HEAD 의 조상에서 빼고, `fixed` 처분에 적힌 `commit_sha` 도 브랜치에서 닿지 않게 만든다. 그래서 리뷰를 낸 PR 이 rebase 하면 전체 재리뷰가 필요하다. merge 는 두 해시를 그대로 둔다. 단계 2 의 일관성 검토(finding 01a0f6c1-82ed-755d-b6ae-6c3af354438a)가 이 충돌을 찾았다.
 
 race 를 막는 데 필요한 것은 base 를 최신으로 맞추는 일이고 그 방법이 rebase 일 필요는 없다. 그래서 merge 를 허용했다. 2026-10-03(NERV Task `CLE-T-VP5KDJ`)에 PR 템플릿 Migration checklist · `migration-recheck-on-main` 알림 코멘트 · PR CI 가드 `scripts/check-migration-versions.py` 의 안내 문구를 같은 내용으로 맞췄다. 빌드 시점 가드(`check-duplicate-versions.sh`)의 안내는 그때 바꾸지 않았다. 그 안내와 `Dockerfile` · `README.md` · `migrations.spec.ts` 의 정책 인용은 전환 단계 4g(2026-10-03, NERV Task `CLE-T-M7K35H`)에서 옛 경로 래칫과 함께 이 문서 키로 바꿨다. 게이트가 rebase 를 받아 주게 하는 안은 「기각한 대안 5」 에 있다.
 
@@ -313,3 +313,4 @@ race 를 막는 정공법이지만 GitHub 무료 플랜 private 저장소에는 
 
 - rebase 가 충돌을 풀면 patch-id 가 달라져 짝을 찾지 못한다. 결국 재리뷰가 필요하다.
 - 게이트가 "같은 변경" 을 판정하는 범위가 넓어진다. merge 로 최신화하면 이 판정이 필요 없다.
+

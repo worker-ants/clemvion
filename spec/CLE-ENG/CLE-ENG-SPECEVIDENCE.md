@@ -2,19 +2,19 @@
 id: "CLE-ENG-SPECEVIDENCE"
 title: "스펙과 구현 근거 규약"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "39e22b7ee6a1a60810208ebb50805178569353e634b55280c586d58b67dd2218"
-read_as: "approved_fallback"
-task: "CLE-T-7TRV24"
+content_hash: "7f9f2a9a1c5d68de48701284c44e33dc77342f34dbcfdc7acebf9c0b8009d9af"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/spec-impl-evidence.md"]
-mirror_sha256: "f6ec0afef865a8122b06b9e8391c501ab82723997decaba2f0a251d6605fe016"
-etag: "sha256-9b89e1f02bd599d5a0be58292c764f72be15469322eb1e9a7b5637ae77071efd"
+mirror_sha256: "c4a4348217ae6a932c9283c4ba77daf1198d46961bbc8f5249ff6c9df9f9ed11"
+etag: "sha256-4e78b92030bfd8c6ddf27460e6fb1f680ddf56f33d6e2913c8a891ff1fbc6608"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/spec-impl-evidence.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -49,7 +49,7 @@ etag: "sha256-9b89e1f02bd599d5a0be58292c764f72be15469322eb1e9a7b5637ae77071efd"
 18. 코드 주석이 스펙을 가리킬 때는 키 링크 `[글](<키>#앵커)` 를 쓴다. 미러에 없는 키는 같은 PR 에서 미러로 받는다.
     - 카탈로그: 미러하지 않는 카탈로그 영역(`CLE-C24` · `CLE-MKS`)은 키 링크로 쓸 수 없다. 코드 주석은 카탈로그를 `codebase/api-catalogs/<vendor>/` 경로나 링크 없는 언급으로 가리킨다. 이 제한은 링크 무결성 가드가 보는 범위 2 · 3(코드 소스 주석 · 거버넌스 문서)에만 걸린다. 카탈로그 정본 마크다운(`codebase/api-catalogs/**.md`)은 그 가드 밖이라 NERV 사본과 같은 키 링크로 카탈로그 문서를 가리킨다(`codebase/api-catalogs/README.md` 「링크」).
     - 공개 OpenAPI 채널(`*.dto.ts` · `*.controller.ts` 의 `/** */` 블록과 데코레이터 `description` · `summary`)에는 링크 없는 키도 포함해 키를 쓰지 않는다. 근거는 바로 위 `//` 주석에 키 링크로 쓴다([OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 규칙 17, 백엔드 가드 `openapi-internal-ref`, R-14).
-    - 링크 없는 언급: 키와 절 제목으로 쓴다(예: `CLE-API-ERRCODES` 「워크플로우 실행: 엔진 수준」). NERV 제목에 번호가 붙어 있어도 번호를 빼고 제목 글자만 쓴다(예시의 실제 제목은 `6.5 워크플로우 실행: 엔진 수준`). 옛 § 번호는 옮기지 않는다. 그 키도 미러에 있어야 한다. 미러하지 않는 카탈로그 영역의 키는 가드가 확인하지 않고 통과시킨다(R-15).
+    - 링크 없는 언급: 키와 절 제목으로 쓴다(예: `CLE-API-ERRCODES` 「워크플로우 실행: 엔진 수준」). NERV 제목에 번호가 붙어 있어도 번호를 빼고 제목 글자만 쓴다(예시의 실제 제목은 `6.5 워크플로우 실행: 엔진 수준`). 옛 § 번호는 옮기지 않는다. 그 키도 미러에 있어야 한다. 절 제목은 가드가 확인하지 않으므로 앵커로 특정할 절이 있으면 키 링크를 쓴다. 미러하지 않는 카탈로그 영역의 키는 가드가 확인하지 않고 통과시킨다(R-15).
 19. 구현이 있는 스펙 문서는 본문 `## 구현 위치` 절에 그 표면의 구현 경로를 목록으로 적는다. 경로는 저장소 루트 기준이다. 글로브는 그 표면을 맡은 범위로 좁힌다. 넓은 트리 글로브(`codebase/backend/src/**` 같은)는 아무것도 가리키지 않는 것과 같다. 영역 문서 · 제품 개요(`CLE-VISION`) · 구성 개요 문서는 절을 두지 않아도 된다. 그 아래 문서가 구현 경로를 적는다(옛 트리에서도 개요 · 영역 진입 문서는 대상이 아니었다, R-16). 절을 적었는지와 글로브의 넓이는 빌드 가드도 NERV done 게이트도 보지 않는다. 구현 PR 의 사전 체크리스트(저장소 `PROJECT.md` 동반 갱신 매트릭스와 DOCUMENTATION 단계 체크리스트)와 코드 리뷰가 본다(R-16 「약해지는 곳」).
 20. `## 구현 위치` 절의 코드 스팬 가운데 `codebase/` · `.claude/` · `.github/` · `scripts/` 로 시작하는 것은 저장소 경로로 읽는다. 빌드가 그 경로의 실재를 확인한다(가드 `spec-impl-locations`). 절은 제목이 `## 구현 위치` 와 글자가 같은 H2 이고 다음 H2 에서 끝난다. 코드 펜스 안은 읽지 않는다. 판정은 다음과 같다.
     - 글로브(`*` · `**` · `?`)는 파일 1개 이상에 매치해야 한다.
@@ -105,7 +105,7 @@ etag: "sha256-9b89e1f02bd599d5a0be58292c764f72be15469322eb1e9a7b5637ae77071efd"
 
 ### 다른 가드와의 관계
 
-- `registry.test.ts`(사용자 가이드 MDX 의 `spec:`/`code:` 경로 실존)와는 **대상 문서 종류**로 갈린다. 이 가드는 미러 스펙(`spec/**.md`)만, `registry.test.ts` 는 `codebase/frontend/src/content/docs/**.mdx` 만 본다.
+- `registry.test.ts`(사용자 가이드 MDX 의 `spec:` 키가 미러에 있는지와 `code:` 경로가 있는지)와는 **대상 문서 종류**로 갈린다. 이 가드는 미러 스펙(`spec/**.md`)만, `registry.test.ts` 는 `codebase/frontend/src/content/docs/**.mdx` 만 본다.
 - `nodes-coverage.test.ts`(백엔드 노드가 가이드 본문에 나오는지)와는 방향이 직교한다. `nodes-coverage` 는 노드 열거에서 가이드로, 이 가드는 스펙 약속에서 구현 코드로 간다.
 - `impl-anchor-existence.test.ts`·`integrations-coverage.test.ts`·`triggers-coverage.test.ts`([사용자 가이드 근거 규약](CLE-ENG-GUIDEEVIDENCE.md) 의 역방향 가드 3건)와도 검증 영역이 직교한다. 그 가드들은 가이드 약속에서 코드 심볼로(guide → code), 이 가드는 스펙 약속에서 코드 경로로(spec → code) 간다. 두 가족은 독립이고 서로를 대신하지 않는다.
 
@@ -191,3 +191,4 @@ spec-coverage 감사(`/spec-coverage`, Gate D 포함)의 대상도 옛 트리 fr
 - **비용**: 경로를 옮기는 코드 변경은 NERV 초안 승인을 기다려야 한다(규칙 22). 옛 흐름에서는 같은 PR 의 frontmatter 한 줄이었다.
 - **약해지는 곳**: 옛 규칙 5 는 적용 대상 문서의 옛 스펙 상태가 `partial` · `implemented` 면 `code:` 매치를 강제했다. 지금 가드는 `## 구현 위치` 절이 있는 문서만 보고 적힌 경로가 있는지만 본다. 빠진 경로와 절을 아예 적지 않은 문서는 잡지 못한다(규칙 19). 2026-10-03 미러 181편 가운데 머리 줄 구현 상태가 구현됨 · 부분 구현인데 절이 없는 문서는 29편이다. 23편은 영역 문서이고 1편은 `CLE-VISION` 이다. 옛 트리에서도 개요 · 영역 진입 문서(`0-overview.md` · `_*.md`)는 대상이 아니었다. 나머지 5편은 잎 문서다. 후속 Task `CLE-T-RGZBCQ` 가 문서마다 정했다. [서비스별 인증 방식과 자격 증명](../CLE-INT/CLE-INT-AUTH.md) · [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) · [비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md) · [파일 저장소](../CLE-PLAT/CLE-PLAT-STORAGE.md) 에는 절을 더했다. [시스템 아키텍처](../CLE-PLAT/CLE-PLAT-ARCH.md) 는 구성 개요라 절을 두지 않고 컴포넌트를 맡은 문서를 개요에 적었다. 적힌 경로라도 루트 접두가 없는 파일 이름은 빌드가 보지 않는다. 2026-10-03 미러에서 절이 있는 136편 중 36편의 95줄이 그런 파일 이름 스팬 177개를 담았다(앞 경로에 이어 적은 파일 · 괄호 안 보충 설명). 영역 index 와 `archived` 폐기 사유 의무도 기계 가드 없이 남는다. (2026-10-03 정정: 버전 6 의 규칙 19 는 절을 적었는지를 「리뷰와 구현 Task 의 done 점검이 본다」 고 적었다. NERV done 게이트는 증적 · `spec_impact` · Task 에 묶인 리뷰 라운드만 보고 `## 구현 위치` 는 보지 않는다. 그래서 점검 주체를 구현 PR 의 사전 체크리스트와 코드 리뷰로 좁혔다.)
 - **후속 개정**: 걷은 규칙 · 가드 · 필드를 현행처럼 인용하던 이웃 문서는 후속 Task `CLE-T-RGZBCQ` 가 같은 날(2026-10-03) 각 문서의 초안으로 고쳤다. 대상은 [사용자 가이드 근거 규약](CLE-ENG-GUIDEEVIDENCE.md) · [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) · [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) · [개발 규약](CLE-ENG.md) · 용어 사전([용어 사전](../CLE-GLOSSARY.md) · [용어 사전 — API 와 개발 규약](../CLE-GLOSSARY-API.md) · [용어 사전 — 다의어 구분](../CLE-GLOSSARY-POLY.md)) · [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md) · [DB 마이그레이션 규약](CLE-ENG-MIGRATION.md) · [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) · [사용자 가이드](../CLE-UI/CLE-UI-GUIDE.md) · [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 과 카탈로그 사본이다. 그 초안들은 이 버전과 같은 검토 요청으로 승인받는다. 그 전까지는 이웃 승인본이 걷은 항목을 현행으로 적는다. 인용은 걷음 표기로 이어지므로 승인 전에도 끊기지는 않는다.
+

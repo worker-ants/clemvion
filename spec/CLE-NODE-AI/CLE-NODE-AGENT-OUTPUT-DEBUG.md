@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-DEBUG"
 title: "AI 에이전트 노드 출력 — 표시물과 LLM 호출 기록"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "51981f54e98399bc51419aeecdf9fd5aaf8448ffa294d2c646584cf252f17b75"
-read_as: "approved_fallback"
-task: "CLE-T-53W6KV"
+content_hash: "56a4d5a5ebf967531de6c93655013c599ea942fef98d3f330e01a1e1762c3e78"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "bd9ec2ff453ee596c134419ac7aa13cfbee2c20baf2622b509fa5963e6504db8"
-etag: "sha256-d9e150191fb81395e7ff3150e396d976de65d8259cf50cf1415a0c6b35e89de6"
+mirror_sha256: "c8858567805127853f5cb8041c4211af3a93cd2e6aa41b5661ecc953c5d0dc4c"
+etag: "sha256-cd1c24a3f9430c80993ffe444e5207b5712694bd1db41c8df778311002e6dae0"
 ---
 ## 개요
 
@@ -133,7 +133,7 @@ type PresentationPayload = {
 
 - 한 턴에서 function calling 이 일어나면 `llmCalls` 에 항목이 여러 개 생긴다. 항목 하나가 LLM API 호출 하나다.
 - 프런트엔드는 각 assistant 메시지를 그 턴의 N번째 LLM 호출과 짝지어 디버그 정보를 보여 준다.
-- 실행 결과에 늘 들어간다. 실행 상세는 같은 워크스페이스 멤버면 Viewer 도 조회할 수 있고 이 값에 따로 접근 제어를 두지 않는다.
+- 실행 결과에 늘 들어간다. 실행 상세는 같은 워크스페이스 멤버면 뷰어도 조회할 수 있고 이 값에 따로 접근 제어를 두지 않는다.
 - `requestPayload` 에 시스템 프롬프트와 전체 대화 이력이 들어갈 수 있다. 자격 증명은 나가는 응답(REST·WS)에서 자동으로 마스킹한다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)). DB 와 표현식에는 원문이 남는다.
 - 각 턴 항목의 `ragSources` 는 그 턴에 부른 지식 저장소 도구의 청크 delta, `ragDiagnostics` 는 그 턴 한정 진단이다. 노드 전체 누적은 `meta.ragSources`·`meta.ragDiagnostics` 이다. [보관 범위](#멀티턴-기록의-보관-범위) 를 넘어 지운 턴이 없으면 턴 delta 의 합이 전체 누적과 같다.
 - 턴 항목에는 `mcpDiagnostics` 가 없다. MCP 진단은 노드의 `meta.mcpDiagnostics` 에만 싣는다. 멀티턴에서는 턴마다 새로 모으고 조건이나 최대 턴으로 끝난 출력에 마지막 턴의 값만 싣는다. 입력 대기 · 사용자 종료 · 에러 출력에는 없다.
@@ -232,3 +232,4 @@ SOP 에이전트도 실패한 턴의 기록을 싣는다. 이 노드의 규칙�
 - 턴을 통째로 지운 대화에서는 남은 턴의 합이 노드 전체의 누적값보다 작다. 합계는 `meta` 의 누적값으로 본다.
 - 요청을 아예 저장하지 않는 방법은 쓰지 않았다. Request 탭은 최근 턴의 문제를 볼 때 필요하다.
 - 한도를 128,000자로 두면 검색 결과가 많은 대화에서 50턴 가운데 23턴만 남아 두 배로 정했다.
+
