@@ -5,6 +5,7 @@ import {
 } from '../../common/utils/ssrf/outbound-guard';
 import { DB_HOST_BLOCKED_MESSAGE } from '../../nodes/integration/database-query/database-connection';
 import { EMAIL_HOST_BLOCKED_MESSAGE } from '../../nodes/integration/send-email/smtp-host-guard';
+import { REDACT_INPUT_MAX_LEN } from '../../shared/utils/redact-and-clamp';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 import { clampMessage, testFailureMessage } from './clamp-message';
 
@@ -56,6 +57,7 @@ describe('testFailureMessage', () => {
       const { cpuMs, limitMs } = await doubledInputCpu(
         testFailureMessage,
         unit,
+        REDACT_INPUT_MAX_LEN / 2,
       );
       expect(cpuMs).toBeLessThan(limitMs);
     },

@@ -55,6 +55,7 @@ describe('redactAndClamp', () => {
     const { cpuMs, limitMs } = await doubledInputCpu(
       (input) => redactAndClamp(input, 2048),
       'a-',
+      REDACT_INPUT_MAX_LEN / 2,
     );
     expect(cpuMs).toBeLessThan(limitMs);
   }, 60_000);
