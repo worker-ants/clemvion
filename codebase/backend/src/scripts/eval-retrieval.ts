@@ -19,7 +19,7 @@
  * 사용된다. mrr 은 단일 스칼라이며 k 파라미터를 갖지 않기 때문이다.
  */
 import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { resolve } from 'path';
+import { isAbsolute, relative, resolve, sep } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import pLimit from 'p-limit';
@@ -59,6 +59,11 @@ const GoldenSetSchema = z.object({
   entries: z.array(GoldenEntrySchema),
 });
 
+/** 에러 유형만 돌려준다. 문장에는 DB 호스트명 · 쿼리 · API 키 접두어가 섞일 수 있어 찍지 않는다. */
+function errorKind(err: unknown): string {
+  return err instanceof Error ? err.constructor.name : 'UnknownError';
+}
+
 function fmt(v: number): string {
   return Number.isNaN(v) ? '  n/a' : v.toFixed(3);
 }
@@ -82,7 +87,7 @@ function printAggregate(
   row('ndcg', agg.ndcg);
 }
 
-type GoldenSet = z.infer<typeof GoldenSetSchema>;
+type ParsedGoldenSet = z.infer<typeof GoldenSetSchema>;
 
 interface EvalOptions {
   ks: number[];
@@ -93,7 +98,7 @@ interface EvalOptions {
 }
 
 /** 골든셋을 읽고 검증한다. 쓸 수 없으면 이유를 찍고 종료 코드 1 로 끝낸다. */
-function loadGoldenSet(goldenPath: string): GoldenSet {
+function loadGoldenSet(goldenPath: string): ParsedGoldenSet {
   if (!existsSync(goldenPath)) {
     console.error(`골든셋 파일 없음: ${goldenPath}`);
     process.exit(1);
@@ -137,7 +142,12 @@ function readEvalOptions(): EvalOptions {
 
   const out = parseCliFlag('--out');
   const outPath = out ? resolve(process.cwd(), out) : undefined;
-  if (outPath && !outPath.startsWith(resolve(process.cwd()))) {
+  const outRelative = outPath ? relative(process.cwd(), outPath) : '';
+  if (
+    outRelative === '..' ||
+    outRelative.startsWith(`..${sep}`) ||
+    isAbsolute(outRelative)
+  ) {
     console.error(`--out 경로가 현재 디렉터리 밖을 가리킵니다: ${outPath}`);
     process.exit(1);
   }
@@ -151,8 +161,8 @@ function readEvalOptions(): EvalOptions {
 }
 
 /**
- * 골든셋이 가리키는 저장소들의 워크스페이스를 한 번에 조회한다. 없는 저장소는 결과에 없다. 조회에 실패하면 빈 표를
- * 돌려주고 그 entry 들은 건너뛴다.
+ * 골든셋이 가리키는 저장소들의 워크스페이스를 한 번에 조회한다. 키는 소문자 저장소 ID 이고 없는 저장소는 결과에
+ * 없다. 조회에 실패하면 에러 유형을 찍고 빈 표를 돌려준다.
  */
 export async function loadWorkspaceIds(
   dataSource: Pick<DataSource, 'query'>,
@@ -166,37 +176,36 @@ export async function loadWorkspaceIds(
       [[...new Set(kbIds.map((id) => id.toLowerCase()))]],
     );
     return new Map(rows.map((r) => [r.id, r.workspace_id]));
-  } catch {
+  } catch (err) {
+    console.warn(`워크스페이스 조회 실패: [${errorKind(err)}]`);
     return new Map();
   }
 }
 
-/** entry 마다 검색한다. 워크스페이스를 모르는 entry 는 건너뛰고 검색에 실패한 entry 는 빈 결과로 둔다. */
-async function searchEntries(
-  ragSearch: RagSearchService,
+/**
+ * entry 마다 검색한다. 검색에 실패한 entry 는 빈 결과로 둔다. 워크스페이스를 모르는 entry 는 검색하지 않고
+ * `evaluated` 에서도 빠지므로 지표에 들어가지 않는다.
+ */
+export async function searchEntries(
+  ragSearch: Pick<RagSearchService, 'searchWithMeta'>,
   workspaceIds: Map<string, string>,
-  entries: GoldenSet['entries'],
-  { topK, threshold }: EvalOptions,
+  entries: ParsedGoldenSet['entries'],
+  { topK, threshold }: Pick<EvalOptions, 'topK' | 'threshold'>,
 ): Promise<{
   retrievedByEntryId: Record<string, RetrievedChunk[]>;
-  skipped: number;
+  evaluated: ParsedGoldenSet['entries'];
 }> {
   const limit = pLimit(SEARCH_CONCURRENCY);
   const retrievedByEntryId: Record<string, RetrievedChunk[]> = {};
+  const targets = entries.flatMap((entry) => {
+    const workspaceId = workspaceIds.get(entry.knowledgeBaseId.toLowerCase());
+    return workspaceId ? [{ entry, workspaceId }] : [];
+  });
   let searched = 0;
-  let skipped = 0;
 
   await Promise.all(
-    entries.map((entry) =>
+    targets.map(({ entry, workspaceId }) =>
       limit(async () => {
-        const workspaceId = workspaceIds.get(
-          entry.knowledgeBaseId.toLowerCase(),
-        );
-        if (!workspaceId) {
-          skipped += 1;
-          retrievedByEntryId[entry.id] = [];
-          return;
-        }
         try {
           const { results } = await ragSearch.searchWithMeta(
             entry.query,
@@ -209,21 +218,18 @@ async function searchEntries(
             score: r.score,
           }));
         } catch (err) {
-          // 에러 유형만 찍는다. 문장에는 DB 호스트명 · 쿼리 · API 키 접두어가 섞일 수 있다.
-          const kind =
-            err instanceof Error ? err.constructor.name : 'UnknownError';
-          console.warn(`entry ${entry.id} 검색 실패: [${kind}]`);
+          console.warn(`entry ${entry.id} 검색 실패: [${errorKind(err)}]`);
           retrievedByEntryId[entry.id] = [];
         } finally {
           searched += 1;
-          if (searched % 20 === 0 || searched === entries.length) {
-            console.log(`  검색 ${searched}/${entries.length}`);
+          if (searched % 20 === 0 || searched === targets.length) {
+            console.log(`  검색 ${searched}/${targets.length}`);
           }
         }
       }),
     ),
   );
-  return { retrievedByEntryId, skipped };
+  return { retrievedByEntryId, evaluated: targets.map(({ entry }) => entry) };
 }
 
 function printReport(
@@ -255,7 +261,7 @@ function printReport(
 
 /**
  * `--fail-metric` 과 `--fail-under` 를 함께 주면 전체 지표를 기준값과 견준다. 통과하거나 게이트를 쓰지 않으면 0,
- * 지표 값이 없으면 3, 기준에 못 미치면 4 를 돌려준다.
+ * 평가한 항목이나 지표 값이 없거나 기준값이 숫자가 아니면 3, 기준에 못 미치면 4 를 돌려준다.
  */
 export function checkGate(report: EvalReport): 0 | 3 | 4 {
   const failMetric = parseCliFlag('--fail-metric');
@@ -280,9 +286,14 @@ export function checkGate(report: EvalReport): 0 | 3 | 4 {
   };
   const picked = metricMap[failMetric];
   const value = typeof picked === 'number' ? picked : picked?.[failK];
-  if (value === undefined || Number.isNaN(value)) {
+  if (
+    report.overall.count === 0 ||
+    value === undefined ||
+    Number.isNaN(value) ||
+    Number.isNaN(threshNum)
+  ) {
     console.error(
-      `\n게이트 평가 불가: metric=${failMetric} k=${failK} 값 없음`,
+      `\n게이트 평가 불가: metric=${failMetric} k=${failK} 기준=${failUnder} 평가 항목 ${report.overall.count}개`,
     );
     return 3;
   }
@@ -314,15 +325,23 @@ async function main(): Promise<void> {
       app.get(DataSource),
       goldenSet.entries.map((entry) => entry.knowledgeBaseId),
     );
-    const { retrievedByEntryId, skipped } = await searchEntries(
+    const { retrievedByEntryId, evaluated } = await searchEntries(
       app.get(RagSearchService),
       workspaceIds,
       goldenSet.entries,
       options,
     );
 
-    const report = evaluateRetrieval(goldenSet, retrievedByEntryId, options.ks);
-    printReport(report, { ...options, goldenPath, skipped });
+    const report = evaluateRetrieval(
+      { ...goldenSet, entries: evaluated },
+      retrievedByEntryId,
+      options.ks,
+    );
+    printReport(report, {
+      ...options,
+      goldenPath,
+      skipped: goldenSet.entries.length - evaluated.length,
+    });
     if (options.outPath) {
       writeFileSync(
         options.outPath,
@@ -332,8 +351,7 @@ async function main(): Promise<void> {
       console.log(`\n리포트 기록: ${options.outPath}`);
     }
 
-    const gateExitCode = checkGate(report);
-    if (gateExitCode !== 0) process.exit(gateExitCode);
+    process.exitCode = checkGate(report);
   } finally {
     await app.close();
   }
@@ -341,8 +359,7 @@ async function main(): Promise<void> {
 
 if (require.main === module) {
   main().catch((err) => {
-    const kind = err instanceof Error ? err.constructor.name : 'UnknownError';
-    console.error(`치명 오류 [${kind}]: 실행 중단`);
+    console.error(`치명 오류 [${errorKind(err)}]: 실행 중단`);
     process.exit(1);
   });
 }
