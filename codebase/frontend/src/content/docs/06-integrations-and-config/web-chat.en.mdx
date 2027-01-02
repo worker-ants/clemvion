@@ -156,8 +156,19 @@ Choose **More → Rename** to open the rename dialog. Enter a new name and click
 
 Choose **More → Activate** or **Deactivate** to toggle the instance on or off.
 
-- **Active** instances accept conversations from the install script.
-- **Inactive** instances show an **Inactive** badge in the list, and the widget stops responding.
+- Visitors can chat through the install script when both the instance and its connected workflow are **active**.
+- **Inactive** instances show an **Inactive** badge in the list, and new chats can't start.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/web-chat/workflow-inactive.tsx"
+  symbol="WorkflowInactiveNotice"
+  describes="Notice and Open workflow link shown when the connected workflow is inactive"
+/>
+
+Even when the instance is active, new chats can't start if the connected workflow is inactive. The list row and the detail header then show a **Workflow inactive** badge. The top of the detail screen shows a **New chats can't start** notice with an **Open workflow** link. Both disappear once you activate the workflow.
+
+When the instance or the workflow is inactive, a visitor who opens the widget sees **Chat isn't available right now.** The visitor isn't told which of the two is inactive. The launcher button stays visible.
 
 <Callout type="note">
 Activating or deactivating an instance requires the **editor** role or above.
