@@ -32,7 +32,7 @@ The most common reference. Points to the **data delivered to the current node's 
 ```
 </Example>
 
-<Callout type="warn">If any intermediate path is `null`, the access throws. With optional chaining `?.`, the whole expression short-circuits to `null` instead. Examples: `{{ $input.user?.name }}`, `{{ $node["Fetch User"]?.output?.profile?.age }}`. If you need a default value, add `||`, as in `{{ $input.user?.name || "unknown" }}`, or use a ternary.</Callout>
+<Callout type="warn">If any intermediate path is `null`, the access throws. With optional chaining `?.`, the chain evaluates to `null` instead. Examples: `{{ $input.user?.name }}`, `{{ $node["Fetch User"]?.output?.profile?.age }}`. If you need a default value, add `||`, as in `{{ $input.user?.name || "unknown" }}`, or use a ternary.</Callout>
 
 ## `$node["name"]`: any node's result
 

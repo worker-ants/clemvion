@@ -538,7 +538,7 @@ export class AiTurnOrchestrator {
 
   /**
    * Phase B (PR-B2, exec-park D4) — 계속되는 멀티턴 AI turn 후 **re-park**.
-   * `handleAiMessageTurn` 가 이미 credential-strip 된 `_resumeCheckpoint` 를
+   * `persistWaitingTurnOutput` 이 이미 credential-strip 된 `_resumeCheckpoint` 를
    * NodeExecution.outputData 에 실어 두었으므로(턴 기록이 없으면 먼저 영속까지), re-park 는
    * (a) `conversation_thread`/`user_variables` durable 스냅샷 스테이징과
    * (b) RUNNING→WAITING_FOR_INPUT 전이(NodeExecution 동반 save)만 수행한다.
@@ -546,7 +546,7 @@ export class AiTurnOrchestrator {
    * (`hooks.afterCommit`)는 (b) 가 커밋된 뒤 이 메서드가 보낸다. 종결 가드가 (b) 를 막으면 취소를 전파하고
    * 보내지 않는다. 노드 마감 쪽 `finalizeAiNode` 와 같은 책임 분담이다.
    * `emitAiWaitingForInput` 를 재호출하지 않는 이유: 그 persist 는 top-level-only
-   * `_resumeState` strip 이라 `handleAiMessageTurn` 의 `setNodeOutputs` 가 만든 nested
+   * `_resumeState` strip 이라 `settleWaitingTurn` 의 `setNodeOutputs` 가 만든 nested
    * `output._resumeState`(systemPrompt/llmConfigId 포함)를 재영속 시 누락(credential
    * 유출)시킨다 — 재영속 자체를 제거해 회피한다. button_click/unknown(상태 미변경)
    * re-park 도 동일 경로(기존 checkpoint 보존 + WAITING 복귀).
@@ -873,7 +873,7 @@ export class AiTurnOrchestrator {
 
   /**
    * 출력 봉투를 노드 실행 행의 `outputData` 에 저장하는 형태로 바꾼다. 대기 저장
-   * (`emitAiWaitingForInput` · `handleAiMessageTurn`)과 재개 스냅샷 저장이 같은 규칙을
+   * (`emitAiWaitingForInput` · `persistWaitingTurnOutput`)과 재개 스냅샷 저장이 같은 규칙을
    * 쓰도록 한 곳에 모았다.
    *
    * - `_resumeState` 는 뺀다. 엔진 내부 상태이고 자격 증명 후보가 들어 있다.
@@ -1380,7 +1380,6 @@ export class AiTurnOrchestrator {
             | undefined)
         : undefined;
 
-    // Emit waiting_for_input again
     // Live thread snapshot for UI (multi-turn 후속 waiting tick — 새
     // ai_user/ai_assistant turn 이 push 된 직후 UI 가 확인할 수 있도록).
     const liveThread =
