@@ -389,7 +389,9 @@ describe("유저 가이드 식별자 실재성 가드", () => {
     const discord = citations.filter(
       (c) => c.file.endsWith("discord.en.mdx") && c.axis === "backtick",
     );
-    expect(discord.map((c) => c.token)).toContain("EXECUTION_TIMEOUT");
+    expect(discord.map((c) => c.token)).toContain(
+      "EXECUTION_TIME_LIMIT_EXCEEDED",
+    );
 
     // env 변수 축도 실제 파일로 고정 — 이 가드가 넓어진 **이유**가 env 축이다.
     const mcp = citations.filter((c) => c.file.endsWith("mcp-servers.mdx"));

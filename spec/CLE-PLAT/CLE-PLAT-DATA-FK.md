@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-FK"
 title: "데이터 모델 개요 — 외래 키와 범위 제약"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "26e9107bd8dadb57a57486d60e0638b7b6a2ee91f93f372fa9a4fbfe0824d6ce"
+content_hash: "d3b39b92bde292fda3cb1aa127021e7050cc3d712d901f35e7ecfa25d8698e6a"
 read_as: "approved_fallback"
-task: "CLE-T-8K4MG5"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "c4ec2794da1306de014fe948e1341a8d8415a2cf7aa18e60c31a1c7694fb47a6"
-etag: "sha256-16acc92f9c2a4e69448cc3835695904033eef39cc3b4db22031b3a809d5e0831"
+mirror_sha256: "45928dfcaedaffbbaac173e111c5da4f4de852a5d287564149dafd9d80db9bc9"
+etag: "sha256-8512d49acaf404ba7744bac2646f868d1d9bbc55fee580626cec5d327e7241ee"
 ---
 ## 개요
 
@@ -129,3 +129,9 @@ etag: "sha256-16acc92f9c2a4e69448cc3835695904033eef39cc3b4db22031b3a809d5e0831"
 - **대조하지 않은 것**: 엔티티 표 밖(데이터 흐름 문서 등)의 FK 서술, 엔티티 표의 값 목록(enum·마커) 전체.
 
 NO ACTION 이 모두 사용자를 가리킨다는 사실은 [쓸 인덱스가 없는 FK 서른하나의 처분](CLE-PLAT-DATA-INDEX.md#쓸-인덱스가-없는-fk-서른하나의-처분) 이 적은 사용자 참조 FK 의 처분과 같다.
+
+### 노드의 복합 UNIQUE 컬럼 순서를 바꾸지 않는다
+
+결정일: 2027-01-02
+
+노드 테이블에는 `(id, workflow_id)` UNIQUE 와 `idx_node_workflow` 가 따로 있다. UNIQUE 를 `(workflow_id, id)` 로 바꾸면 `idx_node_workflow` 를 지울 수 있다. 2026-10-05 에 재 보니 노드 INSERT 는 행당 1.5~4%, WAL 은 11% 줄었다. 복합 FK 넷이 지금 제약에 묶여 있어 바꾸려면 FK 를 모두 다시 만들고 두 테이블을 다시 검증해야 한다. 줄어드는 비용보다 이 작업의 위험이 커서 그대로 둔다.

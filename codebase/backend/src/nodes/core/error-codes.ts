@@ -87,9 +87,8 @@ export const ErrorCode = {
   // Execution Engine — engine-level limits (spec/5-system/4-execution-engine.md §8).
   // EXECUTION_TIME_LIMIT_EXCEEDED: a single Execution exceeded its max **active-running**
   // cumulative time (default 30min; waiting_for_input park time excluded). Distinct from
-  // `EXECUTION_TIMEOUT`, which is the Code node's *script* timeout — see
-  // spec/5-system/3-error-handling.md §1.4. The two MUST be branched explicitly
-  // (e.g. chat-channel/shared/execution-failure-classifier.ts).
+  // `CODE_TIMEOUT`, which the Code node emits on its `error` port when a script runs too
+  // long (CLE-API-ERRCODES-EXEC).
   EXECUTION_TIME_LIMIT_EXCEEDED: 'EXECUTION_TIME_LIMIT_EXCEEDED',
   // Continuation boundary codes (spec/5-system/4-execution-engine.md §7.5.2). EXECUTION_INTERNAL_ERROR
   // and EXECUTION_MESSAGE_TOO_LONG surface in the WS continuation ack's flat `errorCode` field.

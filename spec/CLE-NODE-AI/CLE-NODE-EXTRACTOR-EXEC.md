@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-EXEC"
 title: "정보 추출기 노드 — 실행 로직과 메모리"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "60fb0e0c3d226d94221ff1b1bc8e15cdee25e306ce96a62cc2da97e4298165ad"
+content_hash: "77c1fcde87c19718502fee890d6251ecdfdddc610504c1d72eb2afda6e65510f"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "0c5056724eddcfafd906869ea663b157a59589e0f662bef48dce92f9927df4a6"
-etag: "sha256-86cf26644e83e40c5e70f67e89716511d47d80b2944bc78d88c7715cea5527e1"
+mirror_sha256: "2ec41cabb92f982c17bb91579e18eb14da5eb24d874eecdc3f3e274026a74fba"
+etag: "sha256-501b872ef3f9818824fc3df595f5d4777e435eca776d215b706e9d4de40f490d"
 ---
 ## 개요
 
@@ -82,7 +82,7 @@ stateDiagram-v2
 
 ### 노드 취소 신호 처리
 
-노드 취소 신호(`context.abortSignal`)는 지금 Parallel 노드의 cancel-others-on-fail 만 켠다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). 정보 추출기는 이 신호를 LLM 호출에 `signal` 로 넘긴다. 호출이 실패하면 catch 첫 줄에서 `rethrowIfNodeCancelled`(`shared/llm-cancellation.ts`)로 노드 취소인지 먼저 가른다.
+노드 취소 신호(`context.abortSignal`)를 켜는 곳은 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9 에 있다. 정보 추출기는 이 신호를 LLM 호출에 `signal` 로 넘긴다. 호출이 실패하면 catch 첫 줄에서 `rethrowIfNodeCancelled`(`shared/llm-cancellation.ts`)로 노드 취소인지 먼저 가른다.
 
 - **판정**: 신호가 켜져 있으면 에러 이름과 상관없이 노드 취소로 본다. 에러 이름이 `AbortError` 면 그대로 던진다. 아니면 이름이 `AbortError` 인 새 에러로 감싸 원래 에러를 `cause` 로 남기고 던진다. Anthropic·OpenAI SDK 가 끊긴 요청에 던지는 `APIUserAbortError` 는 `name` 이 `'Error'` 라서 그대로 두면 엔진이 취소로 분류하지 못한다.
 - **결과**: 엔진이 노드 실행을 `cancelled` 로 기록하고 `output_data` 를 쓰지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19). 노드는 어느 출력 포트로도 보내지 않는다.
@@ -94,9 +94,9 @@ stateDiagram-v2
 |------|-------------|---------|
 | 단일 턴 | LLM 호출 catch(파싱 재시도의 호출 포함) | `AbortError` 를 던진다. 스레드 누적과 메모리 추출에 닿지 않는다 |
 | 멀티턴 첫 경로(`executeMultiTurn`) | `runTurnWithCollectionRetries` 의 catch. 부분 결과(`kind: 'error'`)를 돌려주기 전이다. 수집 재시도로 다시 부른 호출도 같다 | `AbortError` 를 던진다. 부분 결과(`output.result`)·대화 스레드 누적·메모리 추출을 만들지 않는다 |
-| 멀티턴 재개(`processMultiTurnMessage`) | 없음. 전파할 신호가 없다(`ResumableMessageOptions.signal` 이 늘 `undefined`) | 사용자 실행 중지는 엔진이 턴 경계에서 실행 행을 다시 읽어 알아챈다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#db-관측-취소-가드) 규칙 10·12) |
+| 멀티턴 재개(`processMultiTurnMessage`) | 없음. 엔진이 재개 턴에 신호를 넘기지 않는다(`ResumableMessageOptions.signal` 이 늘 `undefined`) | 사용자 실행 중지는 엔진이 턴 경계에서 실행 행을 다시 읽어 알아챈다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#db-관측-취소-가드) 규칙 10·12) |
 
-사용자 실행 중지는 어느 경로에서도 신호를 만들지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 이 절의 판정은 Parallel 분기 취소에만 걸린다.
+사용자 실행 중지는 어느 경로에서도 신호를 만들지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 이 절의 판정은 첫 실행 경로에서 규칙 9 의 신호가 켜졌을 때만 걸리고 재개 턴에는 걸리지 않는다.
 
 ## 에이전트 메모리 사용
 
@@ -162,5 +162,6 @@ stateDiagram-v2
 
 멀티턴도 같다. 취소된 멀티턴은 부분 결과(`output.result`)를 내지 않고 대화 스레드와 메모리에 누적하지 않는다. 입력 대기 중에는 누적하지 않아 미완성 결과가 스레드와 메모리에 쌓이지 않게 한 결정([멀티턴 종결 누적을 함께 들인 이유](#멀티턴-종결-누적을-함께-들인-이유))과 같은 이유다. 취소된 대화는 끝나지 않았으므로 그때까지의 추출 결과도 미완성이다. 취소에도 부분 결과를 남기는 대안은 기각했다. [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 에 따라 엔진은 취소된 노드 실행의 `output_data` 를 쓰지 않는다. 쓰게 하더라도 하류 노드가 미완성 결과를 읽게 된다.
 
-취소 판정은 에러 이름이 아니라 노드 취소 신호로 한다. provider SDK 마다 끊긴 요청에 던지는 에러의 이름이 다르기 때문이다. 판정 기준의 근거는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#rationale) Rationale 의 2026-10-31 항목에 있다. 프로바이더 SDK 요청 타임아웃은 노드 취소 신호를 켜지 않으므로 지금처럼 노드 자신의 실패(`LLM_CALL_FAILED`, `retryable: true`)다. 멀티턴 재개 경로에는 전파할 신호가 없어 이 판정이 걸리지 않는다. 그 경로의 사용자 실행 중지는 턴 경계 DB 관측이 맡는다([노드 취소 신호 처리](#노드-취소-신호-처리)).
+취소 판정은 에러 이름이 아니라 노드 취소 신호로 한다. provider SDK 마다 끊긴 요청에 던지는 에러의 이름이 다르기 때문이다. 판정 기준의 근거는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#rationale) Rationale 의 2026-10-31 항목에 있다. 프로바이더 SDK 요청 타임아웃은 노드 취소 신호를 켜지 않으므로 지금처럼 노드 자신의 실패(`LLM_CALL_FAILED`, `retryable: true`)다. 멀티턴 재개 경로에는 엔진이 신호를 넘기지 않아 이 판정이 걸리지 않는다. 그 경로의 사용자 실행 중지는 턴 경계 DB 관측이 맡는다([노드 취소 신호 처리](#노드-취소-신호-처리)).
+
 

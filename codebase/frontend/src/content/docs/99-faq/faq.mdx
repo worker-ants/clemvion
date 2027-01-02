@@ -19,9 +19,9 @@ code: []
 
 실행하면 캔버스 하단에 **Run Results 드로어**가 열려요. 실패한 노드는 빨간 테두리로 표시되고, 해당 노드를 클릭하면 `Error` 탭이 우선 선택돼 에러 메시지·스택·직전 입력을 보여줘요. 더 긴 이력을 보려면 [실행 결과 보기](/docs/05-run-and-debug/run-results)와 [에러 다루기](/docs/05-run-and-debug/error-handling)를 참고해요.
 
-## Q3. 표현식에서 `undefined is not an object` 같은 에러가 떠요.
+## Q3. 표현식에서 `Cannot read property 'title' of null` 같은 에러가 떠요.
 
-이전 노드의 결과 구조가 예상과 달라서 나오는 에러예요. `{{ $input.data.title }}`처럼 **경로 전체가 항상 존재**하는지 확인해요. 안전하게 쓰려면 삼항 조건 `{{ $input.data ? $input.data.title : "기본값" }}`을 써요. 문법과 함수 목록은 [표현식 치트시트](/docs/04-expression-language/cheatsheet)에 있어요.
+이전 노드의 결과 구조가 예상과 달라서 나오는 에러예요. `{{ $input.data.title }}`처럼 **경로 전체가 항상 존재**하는지 확인해요. 없을 수도 있는 값 뒤에는 `{{ $input.data?.title }}`처럼 `?.`를 써요. 값이 없으면 에러 대신 `null`이 돼요. 기본값을 넣으려면 삼항 조건 `{{ $input.data ? $input.data.title : "기본값" }}`을 써요. 문법과 함수 목록은 [표현식 치트시트](/docs/04-expression-language/cheatsheet)에 있어요.
 
 ## Q4. 노드를 잠시 꺼 두고 싶어요.
 

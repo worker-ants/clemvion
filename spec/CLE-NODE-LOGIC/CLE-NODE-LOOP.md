@@ -2,19 +2,19 @@
 id: "CLE-NODE-LOOP"
 title: "Loop 노드"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-LOOP-001", "REQ-LOOP-002", "REQ-LOOP-003", "REQ-LOOP-004", "REQ-LOOP-005", "REQ-LOOP-006", "REQ-LOOP-007", "REQ-LOOP-008", "REQ-LOOP-009", "REQ-LOOP-010", "REQ-LOOP-011", "REQ-LOOP-012", "REQ-LOOP-013", "REQ-LOOP-014", "REQ-LOOP-015", "REQ-LOOP-016", "REQ-LOOP-017", "REQ-LOOP-018", "REQ-LOOP-019", "REQ-LOOP-020"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "ba13e7df4bbaadc2cb9b0b0105c04438eb2018bc54cf8c97692f47be06e36cf4"
+content_hash: "92549ee30456a63f7c81f88f26313471f5ef7a59fc98edcd7cb5b9c73df45f01"
 read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/4-nodes/1-logic/3-loop.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "e212cc66dbbbb46118dfcc45f042bf95f3c241d11362270d82616ece4817f8f7"
-etag: "sha256-31da32acaa6d5fe37c3048216877e2821b79d3f471ccd563ae79e6eb9c2e5d9a"
+mirror_sha256: "855a4c3d8ba8dd3959e41f721af70c82ad8f9001b3f6b1cce62f23d72cb619a0"
+etag: "sha256-67757b5c68cc818944783a8113adb78057f6d8951aa8122c9a3a123b10ff91bc"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/1-logic/3-loop.md`, `spec/4-nodes/_product-overview.md` (§4.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -114,7 +114,7 @@ flowchart TD
 | `$loop.isLast` | boolean | 마지막 회차 여부(`index === count - 1`) |
 
 1. 반복 컨텍스트(`$loop`) 표현식 뷰는 위 4개 키만 노출한다. 반복 변수의 표현식 표면은 [표현식 언어 §`$loop` 속성](../CLE-WF/CLE-WF-EXPR.md#loop-속성) 이 정한다. 현재 구현도 같다(`expression-resolver.service.ts` 의 `$loop` 매핑).
-2. `$loop.count` 는 표현식에 없다. 엔진 내부 `loopContext` 에는 `count` 가 있지만(`loop-executor.ts`) 표현식 컨텍스트로 넘기지 않는다. 그래서 본문에서 `$loop.count` 는 `undefined` 다.
+2. `$loop.count` 는 표현식에 없다. 엔진 내부 `loopContext` 에는 `count` 가 있지만(`loop-executor.ts`) 표현식 컨텍스트로 넘기지 않는다. 그래서 본문에서 `$loop.count` 는 `null` 이다.
 3. 총 반복 횟수가 필요하면 `$node["Loop"].config.count` (설정값)나 완료 뒤의 `$node["Loop"].output.iterations.length` 를 쓴다.
 4. Loop 가 중첩되면 `$loop` 은 가장 가까운 Loop 의 컨텍스트를 가리킨다. 바깥 컨테이너 컨텍스트를 읽는 규칙은 [컨테이너 실행 §중첩 컨테이너 스코프](../CLE-EXEC/CLE-EXEC-CONTAINER.md#중첩-컨테이너-스코프) 가 정한다.
 5. 한 단계 바깥 컨테이너를 가리키는 `$parent` 변수는 없다. 경위는 [Rationale](#loop-는-네-키만-두고-parent-를-두지-않는다) 에 적었다.
@@ -286,3 +286,4 @@ Loop 에는 노드 경고 규칙이 없다(`warningRules: []`). 이유는 [Ratio
 이 문서는 노드 실행 기록과 `execution.node.completed` 이벤트의 실행 시간이 핸들러 실행 시간이고 반복 회차 시간은 들어 있지 않다고 적었다. NERV Task `CLE-T-JXD0W5` 가 노드 실행 행을 본문이 끝난 뒤 한 번 마감하게 고쳐서 두 값이 반복 회차까지 포함한 노드 전체 시간이 됐다. 그래서 그 문장을 고쳤다. 결정과 기각한 대안은 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#노드-실행-행은-본문이-끝난-뒤-한-번-마감한다) 의 Rationale 에 있다.
 
 기존 워크플로우 영향: 결과 값과 다음 노드 표현식은 바뀌지 않는다. 실행 내역 · 통계에 보이는 Loop 의 실행 시간은 노드 전체 기준으로 길어진다.
+

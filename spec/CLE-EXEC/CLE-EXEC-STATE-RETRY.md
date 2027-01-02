@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "b95a90fcb0e43c24b6f8b8c3c038b84927bf67ede436852a5cd39cb0fd186816"
+content_hash: "81b3ef3c45c65c05b2f7802c6fed21c1cfa35ead7e58212b6e17b31fdb37ca6b"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "1afeeaba92bf15e097177962d1b6e02097d059c41bdd17c788e75d26738e8aef"
-etag: "sha256-68dea55aa78d52c90ccb567c245c5abb3036717144e7b2d1752cb80f361f6864"
+mirror_sha256: "20981aa7aae5b8a7c4c6e3d15dfdf4881812cfbad59e8dc4b572618e47c80475"
+etag: "sha256-d316cb19052f8ee34ba74bb1cf754f146c6b5069ffe0c576aca12ea6ba96c6b0"
 ---
 ## 개요
 
@@ -112,18 +112,18 @@ sequenceDiagram
 
 ### 서브 워크플로우 안의 노드
 
-동기로 부른 서브 워크플로우 안의 노드를 재시도하면 그 노드를 부른 워크플로우 호출 노드를 따라 맨 바깥 그래프까지 이어 간다. 진행은 입력 대기 뒤 재개와 같은 코드(`driveCalledFrames`)가 맡는다([중첩 서브 워크플로우 재개](CLE-EXEC-RECOVERY-REHYDRATE.md#중첩-서브-워크플로우-재개)).
+동기로 부른 서브 워크플로우 안의 노드를 재시도하면 그 노드를 부른 워크플로우 호출 노드를 따라 맨 바깥 그래프까지 이어 간다. 입력 대기 뒤 재개와 같은 `driveCalledFrames` 가 맡는다([중첩 서브 워크플로우 재개](CLE-EXEC-RECOVERY-REHYDRATE.md#중첩-서브-워크플로우-재개)).
 
 - **호출 경로**: 새 행에서 `parent_node_execution_id` 를 따라 올라가며 호출 노드를 찾는다. `resume_call_stack` 은 실행을 마감할 때 비우므로 쓰지 않는다.
-- **거절**: 부모 사슬에 워크플로우 호출 노드가 아닌 행이 끼었거나(병렬 분기에서 부르면 Parallel 행이 낀다), 노드나 호출 노드가 컨테이너 본문에 있거나, 행이나 노드가 지워졌으면 이어 갈 수 없다. 실행 단위 claim 전에 확인해 새 행을 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 실행은 건드리지 않는다. 컨테이너 본문과 병렬 분기에서 부른 서브 워크플로우 안의 노드는 입력을 기다리지 못해 `_retryState` 가 생기지 않는다([본문 제약](CLE-EXEC-CONTAINER.md#본문-제약)). 그래서 이 규칙이 생기기 전의 행만 여기 걸린다. 부모 사슬에 호출 노드가 없고 노드가 실행의 워크플로우에 있으면 맨 바깥 그래프의 노드라 걸리지 않는다.
+- **거절**: 부모 사슬에 워크플로우 호출 노드가 아닌 행이 끼었거나(병렬 분기에서 부르면 Parallel 행이 낀다), 노드나 호출 노드가 컨테이너 본문에 있거나, 행이나 노드가 지워졌으면 이어 갈 수 없다. 실행 단위 claim 전에 확인해 새 행을 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 실행은 건드리지 않는다. 컨테이너 본문과 병렬 분기에서 부른 서브 워크플로우에는 `_retryState` 가 생기지 않으므로([본문 제약](CLE-EXEC-CONTAINER.md#본문-제약)) 이 규칙이 생기기 전의 행만 여기 걸린다. 부모 사슬에 호출 노드가 없고 노드가 실행의 워크플로우에 있으면 맨 바깥 그래프의 노드라 걸리지 않는다.
 - **호출 깊이**: 실패한 턴을 저장할 때 엔진이 `_retryState.callDepth` 에 호출 깊이를 적는다. 이 값이 실행의 재귀 깊이와 찾은 호출 경로의 길이를 더한 값과 다르면 위와 같이 거절한다. 값이 없는 옛 행은 견주지 않는다.
-- **호출 노드의 새 행**: 실행 단위 claim 을 얻고 실행 컨텍스트를 되살린 뒤 호출 노드마다 `running` 행을 새로 만든다. 옛 `failed` 행은 그대로 둔다. 새 행끼리 부모로 잇고 재시도할 노드의 새 행도 그 아래로 옮긴다. 명령이 거절되거나 작업을 버리면 만들지 않는다.
+- **호출 노드의 새 행**: 실행 단위 claim 을 얻고 실행 컨텍스트를 되살린 뒤 호출 노드마다 `running` 행을 새로 만든다. 옛 `failed` 행은 그대로 둔다. 새 행끼리 부모로 잇고 재시도할 노드의 새 행도 그 아래로 옮긴다. 명령이 거절되거나 작업을 버리면 만들지 않는다. 호출의 시간은 [0 부터 다시 센다](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#마지막-턴-재시도).
 - **마감**: 서브 워크플로우가 끝나면 호출 노드의 새 행을 `completed` 로 닫는다. 재시도 턴이 다시 실패하면 호출 노드의 에러 포트로 보낸다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#실행-로직)). 턴이 다시 입력을 기다리면 호출 노드의 새 행은 `running` 으로 두고 다음 재개가 닫는다.
 - 앞선 실패 때 호출 노드의 에러 포트 뒤 노드가 이미 돌았어도 따로 막지 않는다. 전제는 맨 바깥 노드의 재시도와 같다.
 
 ### 재시도 턴 중 취소
 
-- 재시도 턴이 도는 동안 도착한 취소는 **진행 중인 턴을 바로 끊지 않는다**. 재개·재시도 턴 구동에는 깨울 메모리 코루틴이 없기 때문이다.
+- 재시도 턴이 도는 동안 도착한 취소는 **진행 중인 턴을 바로 끊지 않는다**. 깨울 메모리 코루틴이 없기 때문이다.
 - 취소 **기록은 늦어지지 않는다**. 턴이 도는 동안 실행은 `failed` 이고 `finished_at` 이 비어 있다. `stop()` 은 이 상태도 `running`·`pending` 처럼 받아 조건부 UPDATE 로 `cancelled` 와 `finishedAt`·`durationMs` 를 바로 커밋한다. `finished_at` 이 있는 `failed` 실행은 끝난 실행이라 거절한다.
 - 재시도 턴은 다음 **턴 경계**의 `assertExecutionNotCancelled` 에서 취소를 보고 끝난다. park 에 닿으면 `cancelParkedExecution` 의 `status = WAITING_FOR_INPUT` 가드가 짝 노드 실행까지 `cancelled` 로 표시한다.
 - park 없이 그 턴에서 끝나도 취소가 우선한다. 종결 경로가 모두 조건부 UPDATE(`status IN (비종결)`)를 거치므로 이미 `cancelled` 인 행은 `completed`·`failed` 로 덮이지 않고 종결 이벤트도 나가지 않는다. 취소 시각(`finishedAt`·`durationMs`)은 `stop()` 이 쓴 값이 기준이다. 가드 규칙은 [노드 취소](CLE-EXEC-CANCEL.md) 에 있다.
@@ -243,3 +243,4 @@ sequenceDiagram
 - **컨테이너와 병렬 분기 한가운데로는 이어 가지 않는다**: 회차와 분기 상태를 저장하지 않아 다시 들어갈 수 없다.
 - **호출 깊이를 적어 둔다**(2026-12-31, NERV Task `CLE-T-0PKK78`): 호출 노드가 지워지면 부모 링크가 비어 사슬이 짧아진다. 남은 사슬만 보면 그 사실을 알 수 없다. 실행 문맥 일부만 비우고 잇는 안은 기각했다. 엉뚱한 그래프로 이어질 수 있다.
 - **다시 실패하면 호출 노드의 에러 포트로 보낸다**: 대기 뒤 재개와 [같은 규칙](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#재개한-호출의-실패도-같은-에러-출력으로-보낸다)이다. 에러 연결선이 있으면 실행이 `failed` 로 끝나지 않아 더 재시도할 수 없다. 앞서 돈 에러 처리 노드가 다시 돌거나 성공 경로와 함께 돌 수 있다. 에러 처리를 연결한 쪽의 결과를 따른다.
+

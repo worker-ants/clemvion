@@ -9,7 +9,7 @@ This page lists the **built-in reference variables** you can use inside expressi
   { name: "$execution", type: "Object", description: "Current execution context — ID, start time, execution mode, and more." },
   { name: "$now", type: "String", description: "Current timestamp as an ISO 8601 string. Always in UTC (`...Z`)." },
   { name: "$env", type: "Object", description: "Environment variable object. Exposed via an allow-list in self-hosted deployments." },
-  { name: "$trigger", type: "Object", description: "Trigger payload — webhook body, schedule context, etc." },
+  { name: "$trigger", type: "Object", description: "Webhook request data: `body`, `headers`, `query`, and `method`." },
   { name: "$loop", type: "Object", description: "Loop-node inner context — index, iteration count, first/last flags." },
   { name: "$item", type: "Any", description: "The current item inside a ForEach/Map container." },
   { name: "$itemIndex", type: "Number", description: "Current ForEach index, 0-based." },
@@ -126,13 +126,15 @@ Available only inside the **body region** of container nodes — Loop, ForEach, 
 
 ## `$trigger`: trigger payload
 
-Access the raw data provided by Webhook, Schedule, or Manual triggers.
+Read the body, headers, query, and method of the webhook request.
 
 <Example title="Read an event type from a webhook body">
 ```ts
 {{ $trigger.body.event }}
 ```
 </Example>
+
+Executions started manually or on a schedule have no `$trigger.body`, so this expression fails there. If a workflow can start in more than one way, write `{{ $trigger.body?.event }}`, which gives `null` when there is no value.
 
 Executions started from the web chat widget also carry `$trigger.identity`, the customer identity the server verified. Its shape is `{ userId, verified, method, source, reason }`. Use `userId` for permission checks only when `verified` is `true`. `identity.method` is the verification method (`hmac`), not the HTTP method. Executions that did not start from web chat have no `identity`, so read it with `?.`. It holds the same value as the Manual Trigger node's `output.identity`.
 

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "abf99d5df5ae4f9906cbd29e0041411bb2c00faf62f8f617ff77ec678c016225"
+content_hash: "d3db55728ea81c20ff39160f9dc0b5bebbf04ff0361294cc57d91a6f9431bdff"
 read_as: "approved_fallback"
-task: "CLE-T-652X3A"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "109c321ec24f189884fa3f97bbb3ec92b124b6c9bf01739acd0ae67ca2be736a"
-etag: "sha256-215b35c6fa23d180fda4b8137754c36bd66bce7320f737de04924f49c1969699"
+mirror_sha256: "c1c7c447de3e35b816de6bb2b093f1abbcb3a6153dab183bf81dc78eeed1a6cd"
+etag: "sha256-b394d2778b963a15883ebc26989e8910d5a6f3f3ace1e169c7fa43d8630a88de"
 ---
 ## 개요
 
@@ -77,7 +77,7 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 | 규약 신설 | ✅ | 2026-07-28 | [노드 취소](CLE-EXEC-CANCEL.md) |
 | HTTP 노드 신호 전파(fetch 연쇄) | ✅ | 2026-12-05 | 노드가 실행 층에 넘긴 취소 신호를 HTTP 전송 경로(`_ops/http-operation.ts`)가 공용 헬퍼 `linkUpstreamAbort` 로 잇는다. 리다이렉트 홉(`followRedirectsSafely`)과 응답 본문 읽기도 같은 controller 신호를 쓴다. 자체 타임아웃 타이머와 리스너는 응답 본문까지 읽은 뒤 `finally` 에서 함께 정리한다. 본문을 읽다가 자체 타임아웃이 지나면 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 단위 테스트 `http-operation.spec.ts` · `http-request.handler.spec.ts` |
 | HTTP 노드 취소 에러 분류(handler 가 `AbortError` 를 엔진까지 전달) | ✅ | 2026-10-10 | catch 가 `isUpstreamAbort` 이면 `AbortError` 를 다시 던진다. 활동 로그는 남기지 않는다(규칙 3). JSON 본문을 읽는 중에 노드 취소 신호로 끊긴 것도 `null` 로 삼키지 않고 다시 던진다. 노드 자체 타임아웃은 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 2026-10-10 결정(아래 Rationale) |
-| AI 노드 신호 전파 | ✅ | 2026-11-14 | AI 에이전트(`ai-turn-executor.ts`)·텍스트 분류기(`text-classifier.handler.ts`)·정보 추출기(`information-extractor.handler.ts`)가 `llmService.chat` 에 `context.abortSignal` 을 넘긴다. AI 에이전트 단일 턴의 롤링 요약 호출도 노드 취소 신호를 받는다. 단일 턴은 `context.abortSignal` 을 `injectMemoryContext`(`ai-memory-manager.ts`)에 넘기고 이 신호는 요약 `chat` 의 `signal` 옵션으로 간다(`agent-memory-injection.ts`). 단서: 멀티턴 재개는 같은 자리에 `ResumableMessageOptions.signal` 을 넘기지만 이 값은 지금 늘 `undefined` 다. 재개 경로에는 신호 소스가 없어서 재개 턴의 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다. 단위 테스트가 세 노드에서 `context.abortSignal` 이 `llmService.chat` 으로 가는지 확인한다. 정보 추출기는 단일 턴과 멀티턴 첫 경로를 모두 확인한다. 롤링 요약 호출은 `ai-agent.memory.spec.ts` 가 확인한다. 단일 턴은 `context.abortSignal` 이 요약 `chat` 까지 가는지 보고, 멀티턴 재개는 `options.signal` 이 있을 때 요약 `chat` 까지 가는지만 본다 |
+| AI 노드 신호 전파 | ✅ | 2026-11-14 | AI 에이전트(`ai-turn-executor.ts`)·텍스트 분류기(`text-classifier.handler.ts`)·정보 추출기(`information-extractor.handler.ts`)가 `llmService.chat` 에 `context.abortSignal` 을 넘긴다. AI 에이전트 단일 턴의 롤링 요약 호출도 노드 취소 신호를 받는다. 단일 턴은 `context.abortSignal` 을 `injectMemoryContext`(`ai-memory-manager.ts`)에 넘기고 이 신호는 요약 `chat` 의 `signal` 옵션으로 간다(`agent-memory-injection.ts`). 단서: 멀티턴 재개는 같은 자리에 `ResumableMessageOptions.signal` 을 넘기지만 이 값은 지금 늘 `undefined` 다. 엔진이 재개한 턴에 신호를 넘기지 않아 재개 턴의 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다. 단위 테스트가 세 노드에서 `context.abortSignal` 이 `llmService.chat` 으로 가는지 확인한다. 정보 추출기는 단일 턴과 멀티턴 첫 경로를 모두 확인한다. 롤링 요약 호출은 `ai-agent.memory.spec.ts` 가 확인한다. 단일 턴은 `context.abortSignal` 이 요약 `chat` 까지 가는지 보고, 멀티턴 재개는 `options.signal` 이 있을 때 요약 `chat` 까지 가는지만 본다 |
 | AI 노드 취소 에러 분류(handler 가 `AbortError` 를 엔진까지 전달) | ✅ | 2026-10-31 | 세 노드가 LLM 호출의 catch 첫 줄에서 공용 헬퍼 `rethrowIfNodeCancelled`(`shared/llm-cancellation.ts`)를 부른다. 헬퍼는 노드 취소 신호가 켜져 있으면 규칙 3 대로 `AbortError` 를 던지고 신호가 열려 있으면 아무것도 하지 않는다. 부르는 곳은 텍스트 분류기의 chat 호출, 정보 추출기의 단일 턴 호출과 멀티턴 첫 경로(`runTurnWithCollectionRetries`), AI 에이전트 `executeSingleTurn` 의 첫 chat 과 도구 루프 chat 이다. 정보 추출기는 부분 결과를 돌려주기 전에 던지므로 취소된 멀티턴은 스레드 누적과 메모리 추출을 만들지 않는다. 멀티턴 재개 경로에는 신호가 없어 헬퍼가 아무것도 하지 않는다. 앱 수준 타임아웃은 노드 취소 신호를 켜지 않으므로 노드 자신의 실패로 남는다. 대응 요구사항은 [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md) 와 [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 에 있다. 단위 테스트 `llm-cancellation.spec.ts`·`text-classifier.handler.spec.ts`·`information-extractor.handler.spec.ts`·`ai-turn-executor.spec.ts` |
 | AI 에이전트 통합 도구 호출 신호 전파·취소 에러 분류 | ✅ | 2026-12-05 | Cafe24 · MakeShop 브리지가 도구 호출을 실행 층으로 보낼 때 `ProviderExecCtx.signal` 을 `OpContext.signal` 로 넘긴다(`integration-operation-tool-call.ts`). 신호는 단일 턴이면 `context.abortSignal` 이고 멀티턴 재개 턴이면 `ResumableMessageOptions.signal` 이다. 재개 턴의 신호는 지금 늘 `undefined` 라서 재개 턴의 도구 호출은 이 판정에 닿지 않는다. 브리지는 실행 층이 다시 던진 `AbortError` 를 잡지 않는다. `runProviderTool`(`ai-turn-executor.ts`)은 노드 취소 신호가 켜져 있고 에러가 `isAbortErrorLike` 이면 도구 결과로 바꾸지 않고 다시 던진다. 신호가 열려 있을 때의 `AbortError`(provider 자신의 시간 한도 등)는 도구 실패로 LLM 에 넘긴다. 신호를 쓰는 provider 는 지금 두 브리지뿐이다. 2026-12-05 결정(아래 Rationale). 단위 테스트 `ai-turn-executor.spec.ts` · `integration-tool-bridge.pin.spec.ts` |
 | Parallel `cancel-others-on-fail` 통합 | ✅ | 2026-07-28 | `parallel-executor.ts` |
@@ -154,7 +154,7 @@ Cafe24 · MakeShop 브리지가 실행 층을 거치면서 노드 취소 신호�
 - 채택: `runProviderTool` 이 노드 취소 신호가 켜져 있고 에러 이름 판정(`isAbortErrorLike`)이 참일 때만 다시 던진다. 실행 층과 Cafe24 · MakeShop API 클라이언트는 노드 취소를 이름이 `AbortError` 인 에러로 던지므로 이름 판정으로 충분하다. 신호가 열려 있을 때의 `AbortError` 는 provider 자신의 시간 한도일 수 있어 도구 실패로 둔다.
 - 기각: LLM 호출처럼 신호가 켜진 뒤 catch 에 닿은 예외를 모두 `AbortError` 로 감싼다(`rethrowIfNodeCancelled`). LLM 호출은 SDK 가 취소를 이름이 `'Error'` 인 에러로 던져서 감싸야 했다(위 「AI 노드는 노드 신호로 취소를 판정한다」). 브리지 쪽은 취소가 이미 `AbortError` 로 온다. 브리지의 호출 실패는 예외가 아니라 도구 결과로 돌아와 catch 에 닿지 않으므로 넓혀도 취소로 잡히는 실패가 늘지 않는다.
 
-판정의 경계는 이렇다. 신호가 켜진 뒤 다른 원인으로 끝난 도구 호출은 도구 결과로 LLM 에 간다. 도구 루프가 이어지면 다음 LLM 호출의 판정이 노드를 취소로 끝낸다. 멀티턴 재개 턴은 신호 소스가 없어 이 판정에 닿지 않는다.
+판정의 경계는 이렇다. 신호가 켜진 뒤 다른 원인으로 끝난 도구 호출은 도구 결과로 LLM 에 간다. 도구 루프가 이어지면 다음 LLM 호출의 판정이 노드를 취소로 끝낸다. 멀티턴 재개 턴은 엔진이 신호를 넘기지 않아 이 판정에 닿지 않는다.
 
 ### 응답 본문을 다 읽을 때까지 연쇄를 유지한다
 
@@ -190,3 +190,4 @@ in-process 갱신은 노드 취소 신호와 함께 기다리지 않는다.
 결정일: 2026-10-10
 
 2026-10-10 개정과 2026-10-31 AI 노드 취소 판정에 맞춰 이웃 문서를 고치는 일은 NERV Task `CLE-T-GZRYQ3` 가 맡았다. 2026-11-19 차수에 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) · [노드 출력 규약 — 포트 · 흐름 상태 · 에러](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md) · [에러 코드 카탈로그 — 워크플로우 실행](../CLE-API/CLE-API-ERRCODES-EXEC.md) · [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) · [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md) · [MakeShop 노드](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md) · [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) · [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) · [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) 를 이 규약에 맞췄다.
+

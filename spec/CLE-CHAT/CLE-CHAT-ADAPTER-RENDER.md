@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 12
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "d82c1550920acc55a6104226ed133240d088c756a46f0ee20a8f490396ba74c1"
+content_hash: "bb07f905e13d075a5003581cdfb6274299370347a6fef67ec35edcf83bb54b59"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "012667927242b457637b15d13441c45ca5e06dd6f5a741a445c39d2d9ed8ce44"
-etag: "sha256-ec144696a0c67358e13cfb0b603d278d417995369177dace1f98c8a151a44398"
+mirror_sha256: "2ab182a0508e179d287e15cb66869a0e9489097e9861bbed27ead970b234eaf0"
+etag: "sha256-788abf2ef8219a2801677ec18224fe81175dd9a66af31e7fecf71a0cfca6300c"
 ---
 ## 개요
 
@@ -116,13 +116,13 @@ function classifyExecutionFailure(event: Extract<EiaEvent, { type: "execution.fa
 | `LLM_RATE_LIMIT` | 없음 | `executionFailedRateLimit` | `{}` |
 | `LLM_CALL_FAILED` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` | 없음 | `executionFailedThirdParty` | `{}` |
 | `EMAIL_SEND_FAILED` | 없음 | `executionFailedThirdParty` | `{}` |
-| `EXECUTION_TIMEOUT`(Code 노드 스크립트) · `EXECUTION_TIME_LIMIT_EXCEEDED`(엔진 누적 실행 시간) · `CODE_TIMEOUT` | 없음 | `executionFailedTimeout` | `{}` |
+| `EXECUTION_TIME_LIMIT_EXCEEDED`(엔진 누적 실행 시간) · `CODE_TIMEOUT` | 없음 | `executionFailedTimeout` | `{}` |
 | `CODE_EXECUTION_FAILED` · `CODE_MEMORY_LIMIT` · `HTTP_BLOCKED`(SSRF 차단) · `SUB_WORKFLOW_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE`(워크스페이스 격리 차단) · `DB_*` · `ERROR_PORT_FALLBACK` | 없음 | `executionFailedInternal` | `{}` |
 | `WORKER_HEARTBEAT_TIMEOUT` | 분류 미정([미결 사항](CLE-CHAT-ADAPTER.md#미결-사항)) | 현재는 아래 행과 같이 `executionFailedInternal` | `{}`(백엔드 `warn` 로그) |
 | 그 밖의 모든 code(`error.code === null` 포함) | 알 수 없음 | `executionFailedInternal` | `{}`(백엔드 `warn` 로그. 요구사항은 [채팅 채널 「실행 실패 안내」](CLE-CHAT-CORE.md#실행-실패-안내)) |
 
 - **실행 엔진이 코드로 내지 않는 이름**: 표에 두지 않는다. 들어오면 마지막 행대로 안내한다. HTTP Request 노드는 timeout 을 `HTTP_TRANSPORT_FAILED` 로 낸다. LLM 타임아웃은 `LLM_CALL_FAILED` 나 `ERROR_PORT_FALLBACK` 행으로 안내된다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md). 경로별 결과는 [AI 노드 공통 「LLM 호출 경로별 타임아웃」](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)). 근거는 [에러 코드 카탈로그 — 워크플로우 실행](../CLE-API/CLE-API-ERRCODES-EXEC.md#rationale) 과 이 문서 Rationale 에 있다.
-- **timeout 행의 층 구분**: 입력은 엔진 수준의 `execution.failed.error.code` 다. Code 노드 스크립트 시간 초과를 엔진은 `EXECUTION_TIMEOUT` 으로, 노드 출력 층(`output.error.code`)은 `CODE_TIMEOUT` 으로 낸다(구분 기준은 에러 코드 카탈로그). `CODE_TIMEOUT` 이 EIA 페이로드로 오는 경우까지 방어적으로 함께 매핑한다. 세 코드 모두 `executionFailedTimeout` 이라 사용자 영향은 같다.
+- **timeout 행의 층 구분**: 입력은 엔진 수준의 `execution.failed.error.code` 다. 엔진이 내는 시간 초과 코드는 `EXECUTION_TIME_LIMIT_EXCEEDED` 하나다. Code 노드 스크립트의 시간 초과는 노드 출력에 `CODE_TIMEOUT` 으로 남고 `error` 포트에 연결선이 없으면 `ERROR_PORT_FALLBACK` 으로 실행이 실패한다. `CODE_TIMEOUT` 은 노드 수준의 코드지만 이 페이로드로 오는 경우에 대비해 앞 규칙의 예외로 함께 매핑한다.
 - **`statusCode` 생략**: `details.statusCode` 가 없거나 정수가 아니면 4xx·5xx 분기는 `error.code` 만으로 정한다(HTTP Request 노드 핸들러는 두 값을 일관되게 넣는다고 가정한다). 자리표시자가 빠지면 채널 어댑터는 `{statusCode}` 를 `"?"` 로 바꾸거나 `({statusCode})` 괄호 구간을 통째로 지운다(채널 어댑터 재량). 사용자 영향은 거의 없다.
 - **위치**: `codebase/backend/src/modules/chat-channel/shared/execution-failure-classifier.ts` 한 파일이다.
 - **locale**: 함수는 `key` 만 정한다. locale 별 기본 문구 조회는 채널 어댑터 책임이고 순서는 `languageHints[key]` → `languageLocale` 기본값 → `ko` 다([채팅 채널 데이터와 흐름](CLE-CHAT-DATA.md) 의 기본 문구 표).
@@ -217,3 +217,4 @@ Telegram 은 2026-11-15 사람 결정으로 현행 방식을 유지한다(NERV �
 
 NERV Task `CLE-T-P0W82J` 에서 사람이 정했다. 발행처가 없는 이름이 표에 있으면 실제로 나가는 코드처럼 읽히고 enum 과 다른 문서로 다시 번진다. 그런 이름은 모르는 코드와 같이 안내한다. 실제로 나가는 코드의 안내는 바뀌지 않는다.
 
+Code 노드의 분류 이름 `EXECUTION_TIMEOUT` 도 같은 기준으로 2027-01-02 에 뺐다(NERV Task `CLE-T-BHBXYK`).

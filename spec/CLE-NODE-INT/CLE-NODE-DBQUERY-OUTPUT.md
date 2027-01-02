@@ -2,19 +2,19 @@
 id: "CLE-NODE-DBQUERY-OUTPUT"
 title: "Database Query 노드 — 출력 구조와 에러 코드"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-DBQUERY"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-DBQUERY"]
 area: "CLE-NODE-INT"
-content_hash: "d0cf92417c4687add26ff68fe90f78e7ee4cd0a5646baa1cf1772b0cbde634f0"
+content_hash: "6abd37d235ed5cef9c68f83c93b8351c48c59bcc3724d8d22127cf429a853db1"
 read_as: "approved_fallback"
-task: "CLE-T-652X3A"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "a6cec3870eb5338efa70aeff93394b6eaf65b4a9e6d3534453ed04009db319a4"
-etag: "sha256-ac6db5505d6520927cfad6b69cbade68d532c9d1ad7062522ff3ca3a9ff310e2"
+mirror_sha256: "0d98b4be63ab75fe36dfea4972effcfd10dc989ea5bf54cf89255aa43b3bbd74"
+etag: "sha256-f8415ef42ccc59730a22ba77919b2c809cc8d4bc85347fb0c0972dc91488697f"
 ---
 ## 개요
 
@@ -155,7 +155,7 @@ INSERT(MySQL `ResultSetHeader`):
 
 - `$node["X"].output.error.code === "<코드>"` → 코드별 분기. `DB_QUERY_FAILED` 일반 쿼리 실패, `DB_CONNECTION_ERROR` 연결 끊김·타임아웃(재시도 후보), `DB_CONSTRAINT_VIOLATION`·`DB_PERMISSION_DENIED` 영구 에러, `INTEGRATION_NOT_CONNECTED` 통합 상태
 - `$node["X"].output.error.details.driverCode` → 드라이버 원본 코드(예: `"23505"`, `"ER_DUP_ENTRY"`)
-- `$node["X"].output.rows` → `undefined` (에러 포트에는 없다)
+- `$node["X"].output.rows` → `null` (에러 포트에는 없다)
 
 ## 에러 코드
 
@@ -218,3 +218,4 @@ NERV Task `CLE-T-691T4G` 에서 연결할 때 푼 주소도 판정하게 했다.
 결정일: 2026-11-27
 
 MySQL 의 `$N` · `?` 혼용 판정은 mysql2 가 실제로 값을 채우는 자리를 따른다(PR #1833, NERV Task `CLE-T-WR52C8`). 채우지 않는 자리의 `?` 까지 세면 정상 쿼리를 거절한다. 채우는 자리를 빼면 `$N` 과 `?` 가 섞여 바인딩이 어긋난다.
+

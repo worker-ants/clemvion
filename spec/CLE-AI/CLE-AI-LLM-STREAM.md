@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-STREAM"
 title: "LLM 클라이언트 — 에러 처리와 스트리밍"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "9db5c7ba2e19006fbaefc6038f5397d309141b50490d2076b796e2f23a916204"
+content_hash: "82e244eeadf2aca106a141838a8decb754b3bb8dbd2f5de017353cf372287cac"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "8067f75db078d09785d04096db9cf1d32dac01137c418bbd59917f9351687cf9"
-etag: "sha256-7e971ad9fa108d6346115acae429b33d26fbb4be394c9bce31bac27741baf757"
+mirror_sha256: "0666ea98e3a36b99d0b6c108efae6e80beecbfe580a63dea4042eccdda1af1a0"
+etag: "sha256-058464504b546374b9ed3125fc4a5eafbc61bbe329b57f7a386a4cd1beb99a88"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-7e971ad9fa108d6346115acae429b33d26fbb4be394c9bce31bac27741baf757"
 | 스트리밍 미지원 | 없음 | `LLM_STREAMING_UNSUPPORTED`. 클라이언트에 `stream()` 이 없을 때 `LlmService.chatStream` 이 스트림을 열기 전에 던지는 `BadRequestException` 의 응답 본문 `code` 다. `chatStream` 을 부르는 곳이 어시스턴트 스트림뿐이라 이 예외는 HTTP 응답으로 나가지 않는다. 어시스턴트가 대체 경로 없이 SSE `error` 이벤트로만 넘긴다([에러 코드 §6.17](../CLE-API/CLE-API-ERRCODES-LLM.md#617-llm-클라이언트-도메인-문서-참조)) |
 
 - 세분화 코드 `LLM_AUTH_ERROR`(401), `LLM_MODEL_NOT_FOUND`(404), `LLM_CONTEXT_EXCEEDED`(400)는 미구현(Planned)이다. 지금은 모두 `LLM_CONNECTION_ERROR` 로 모인다.
-- 타임아웃은 `withTimeout` 이 `AbortController` 로 진행 중인 요청을 취소하고 "Request timed out after {ms}ms" 에러를 던진다. 전용 `LLM_TIMEOUT` 코드로 옮기지 않는다. 노드 실행 계층(`nodes/core/error-codes.ts`)의 `LLM_TIMEOUT` 은 어느 호출 경로도 내지 않는다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)).
+- 타임아웃은 `withTimeout` 이 `AbortController` 로 진행 중인 요청을 취소하고 "Request timed out after {ms}ms" 에러를 던진다. 시간 초과 전용 에러 코드는 없다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)).
 - 노드 계층 에러 분류와 이 표의 대응은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 과 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에서 다룬다.
 
 ### harmony 제어 토큰 거르기
@@ -72,7 +72,7 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 |--------|------|
 | `text_delta` | assistant 텍스트의 부분 증분 |
 | `tool_call_delta` | tool_call 인자의 부분 증분. 같은 `id` 로 여러 번 나온 뒤 `tool_call_end` 로 끝난다 |
-| `tool_call_end` | tool_call 한 건 완성. 완성된 `name`·`arguments`(+`signature?`)를 싣는다. 호출하는 쪽은 `done` 의 종료 사유를 보고 실행할지 정한다([라운드 이어가기](../CLE-WF/CLE-WF-ASSIST-LOOP.md#라운드-이어가기)) |
+| `tool_call_end` | tool_call 한 건 완성. 완성된 `name`·`arguments`(+`signature?`)를 싣는다. `length` · `content_filter` 로 끝난 답의 인자는 잘렸을 수 있다. 호출하는 쪽은 `done` 의 종료 사유를 보고 실행할지 정한다([라운드 이어가기](../CLE-WF/CLE-WF-ASSIST-LOOP.md#라운드-이어가기)) |
 | `done` | 스트림 전체 종료. usage 는 LLM 응답에 들어 있을 때만 정확하고, 없으면 `0` 으로 보고한다 |
 | `error` | 스트림 중단 사유. `code` 는 `LlmStreamErrorCode` 세 값 중 하나다. `message` 는 서버 로그용 진단 문구라 화면에 그대로 보이지 않는다. 대개 프로바이더나 SDK 의 원문이라 요청 내용이나 모델 출력이 섞일 수 있고, `LLM_OUTPUT_MALFORMED` 만 고정 영문 문장이다. 호출하는 쪽은 사용자에게 보일 문구를 `code` 로 고른다. 클라이언트는 이후 이벤트를 받지 않는다 |
 
@@ -102,7 +102,7 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 
 ### chat() 과의 관계
 
-- `chat()` 은 모든 프로바이더가 반드시 구현한다. 어시스턴트 밖의 AI 노드·임베딩·연결 테스트는 계속 `chat()` 을 쓴다.
+- `chat()` 은 모든 프로바이더가 반드시 구현한다. 어시스턴트 밖의 모델 호출(AI 노드 · SOP · 지식 저장소의 그래프 추출 등)은 `chat()` 을 쓴다. 임베딩은 `embed()` 를 쓴다.
 - `stream()` 은 워크플로우 AI 어시스턴트 전용이다. AI 에이전트 노드의 스트리밍 응답 요구사항(`ND-AG-09`)이 필수가 되면 그때 넓혀 적용한다.
 
 ## Rationale

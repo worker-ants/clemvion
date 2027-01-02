@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTNODE"
 title: "에러 코드 카탈로그 — 통합 노드 · MCP"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "da7739a8f26641de650bede7c201595f4250c3bd33d37d9670f8392443f66e93"
+content_hash: "f3615bc8a43d3fe604ae0214a14b6488c8783d12cc3bce4ff617c734bbc55ca4"
 read_as: "approved_fallback"
-task: "CLE-T-652X3A"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "07148ed532d74276caeaf8ccc35dd7752f978df043d45686b15f6a63cf35bade"
-etag: "sha256-2ee35fd57a6984b088e4981fb153ed1a60dd5438156419a3715f4697335b2ba1"
+mirror_sha256: "957883cbb00668323f1f3a9eff31fa8969c0837f76dcff6efe8572b929517d2d"
+etag: "sha256-c42027e8a3a1bbfbe2c48ffc172fba02a9b7647686dc3ff1010178d8102620bb"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-2ee35fd57a6984b088e4981fb153ed1a60dd5438156419a3715f4697335b2ba1"
 | `INTEGRATION_AUTH_UNSUPPORTED` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) | HTTP 통합의 인증 방식을 지원하지 않음 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) |
 | `HTTP_ORIGIN_MISMATCH` | 없음 (실행 층 결과 `code`) | 실행 층의 HTTP 호출이 `baseUrlOnly` 인데 이은 URL 의 origin 이 연결 `base_url` 의 origin 과 다르거나 연결에 `base_url` 이 없어 보내지 않음(`requestSent: false`). `baseUrlOnly` 는 SOP 도구 실행기의 HTTP 바인딩만 쓰므로 노드 출력에는 나오지 않는다. 통합이 붙어 있으면 활동 로그와 통합의 `last_error.code` 에 남는다. `HTTP_BLOCKED`(§6.6)는 사설망 · 리다이렉트 차단 판정에 쓰고 이 코드는 연결 범위를 벗어난 구성 문제에 쓴다 | [통합 operation 실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러), [통합 노드 에러 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) |
 | `INTEGRATION_CREDENTIALS_UNREADABLE` | 200 (연결 테스트 결과 `code`) · 400 (MCP 도구 목록 조회) | 저장된 자격 증명을 지금 키로 복호화하지 못함. 다시 연결해야 한다 | [통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트) |
-| `HTTP_AUTH_FAILED` · `HTTP_SERVER_ERROR` · `HTTP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | HTTP 통합 연결 테스트가 401 · 403 을 받음 / 5xx 를 받음 / `base_url` 이 URL 이 아니거나 연결 · 타임아웃으로 실패함. 웹훅 통합 연결 테스트도 연결 · 타임아웃 실패에 `HTTP_CONNECT_FAILED` 를 낸다. 노드의 `HTTP_*`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) · [「Webhook」](../CLE-INT/CLE-INT-AUTH.md#webhook-outbound) |
+| `HTTP_AUTH_FAILED` · `HTTP_SERVER_ERROR` · `HTTP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | HTTP 통합 연결 테스트가 401 · 403 을 받음 / 5xx 를 받음 / `base_url` 이 URL 이 아니거나 사용자 정보가 들어 있거나 연결 · 타임아웃으로 실패함. 웹훅 통합 연결 테스트도 연결 · 타임아웃 실패에 `HTTP_CONNECT_FAILED` 를 낸다. 노드의 `HTTP_*`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) · [「Webhook」](../CLE-INT/CLE-INT-AUTH.md#webhook-outbound) |
 | `DB_AUTH_FAILED` · `DB_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | Database 통합 연결 테스트가 인증 거부를 받음 / 그 밖의 이유로 연결하지 못함. 노드의 `DB_CONNECTION_ERROR`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「Database」](../CLE-INT/CLE-INT-AUTH.md#database) |
 | `EMAIL_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | SMTP 통합 연결 테스트가 서버에 연결하거나 인증하지 못함 | [서비스별 인증 방식과 자격 증명 「Email (SMTP)」](../CLE-INT/CLE-INT-AUTH.md#email-smtp) |
 | `CAFE24_INSUFFICIENT_SCOPE` | 200 (연결 테스트 결과 `code`) | Cafe24 연결 테스트가 403 을 받음(권한 범위 부족 · 앱 미설치). 통합 상태는 바꾸지 않는다. 노드는 같은 403 을 `CAFE24_AUTH_FAILED` 로 낸다(§6.21 표 아래) | [서비스별 인증 방식과 자격 증명 「Cafe24」](../CLE-INT/CLE-INT-AUTH.md#cafe24) |
@@ -136,3 +136,4 @@ NERV Task `CLE-T-86SBWH` 다. 실행 층을 부르는 쪽이 429 재전송을 �
 결정일: 2026-12-05
 
 NERV Task `CLE-T-MBCGZ6` 에서 실행 층의 HTTP 전송 경로가 이 코드를 내기 시작해 §6.22 에 올렸다. 등재 전에는 표 아래에 「아직 발행하지 않는다」 고 적어 두었다. 새 코드를 만든 이유와 `HTTP_BLOCKED` 를 다시 쓰는 안을 기각한 이유는 [통합 operation 실행 층 「origin 이탈에는 새 코드를 둔다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#origin-이탈에는-새-코드를-둔다) 에 있다.
+

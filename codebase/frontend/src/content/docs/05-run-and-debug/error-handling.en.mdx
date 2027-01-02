@@ -4,7 +4,7 @@ This page covers the **five error policies** that decide how a workflow continue
 
 <FieldTable rows={[
   { name: "Stop Workflow", type: "Default", description: "Immediately stops the entire run and records it as failed." },
-  { name: "Skip Node", type: "Skip", description: "Skips the failing node and moves on. The skipped node writes no output, so the next node receives an empty value (`undefined`) as input." },
+  { name: "Skip Node", type: "Skip", description: "Skips the failing node and moves on. The skipped node writes no output, so the next node receives an empty input." },
   { name: "Use Default Output", type: "Default output", description: "Emits a preset default value as if the node succeeded." },
   { name: "Retry", type: "Retry", description: "Auto-retries up to a configurable number of times. If all fail, falls back to Stop Workflow." },
   { name: "Route to Error Port", type: "Error port", description: "Sends the error payload out through a dedicated error port so a recovery branch can take over." }
@@ -25,7 +25,7 @@ The default policy. Execution halts the moment an error occurs.
 The failing node is ignored; execution continues.
 
 - `NodeExecution.status = "skipped"`; error info is preserved on `NodeExecution.error`.
-- The skipped node writes no output. The next node receives an empty value (`undefined`) as input.
+- The skipped node writes no output. If it is the only previous node, `$input` is an empty object `{}` in the next node's expressions. A missing field reads as `null`, so going one level deeper, as in `{{ $input.data.title }}`, fails.
 - Because no port is picked, every outgoing edge except `error` is followed.
 
 <Callout type="warn">If the next node can't handle an empty input, you might chain a failure. Check that the value exists, or pair it with `||` default values.</Callout>
@@ -126,7 +126,7 @@ When a workflow's **accumulated active execution time** exceeds the limit (defau
 - A workflow that spans multiple days waiting for user input will work fine as long as the accumulated active execution time stays under 30 minutes.
 
 <Callout type="info">
-This is separate from `EXECUTION_TIMEOUT` (Code node script timeout, per-node). `EXECUTION_TIME_LIMIT_EXCEEDED` measures the entire workflow's accumulated active execution time.
+This is separate from `CODE_TIMEOUT`, which a Code node sends to its `error` port when its script runs too long. `EXECUTION_TIME_LIMIT_EXCEEDED` measures the entire workflow's accumulated active execution time.
 </Callout>
 
 **Adjusting the limit**: set the server environment variable `EXECUTION_MAX_ACTIVE_RUNNING_MS` (in milliseconds). Set to `0` to disable the limit. A server restart is required after changing this value.

@@ -2,19 +2,19 @@
 id: "CLE-NODE-CODE"
 title: "Code 노드"
 type: "feature"
-version: 4
+version: 6
 status: "approved"
 requirements: ["REQ-CODE-001", "REQ-CODE-002", "REQ-CODE-003", "REQ-CODE-004", "REQ-CODE-005", "REQ-CODE-006", "REQ-CODE-007", "REQ-CODE-008", "REQ-CODE-009", "REQ-CODE-010", "REQ-CODE-011", "REQ-CODE-012", "REQ-CODE-013", "REQ-CODE-014", "REQ-CODE-015", "REQ-CODE-016", "REQ-CODE-017", "REQ-CODE-018", "REQ-CODE-019", "REQ-CODE-020", "REQ-CODE-021", "REQ-CODE-022", "REQ-CODE-023", "REQ-CODE-024", "REQ-CODE-025", "REQ-CODE-026", "REQ-CODE-027", "REQ-CODE-028", "REQ-CODE-029", "REQ-CODE-030"]
 basis_superseded: false
 parent: "CLE-NODE-DATA"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-DATA"]
 area: "CLE-NODE-DATA"
-content_hash: "2c619f5806e9baa6d6e999ecec2c84a17aa4b2e7be1709676762517a40ef2560"
+content_hash: "2047fa361e433d05131faa63bcd3dc3660b446bf3d2229f6c5928d8349c88f7f"
 read_as: "approved_fallback"
-task: "CLE-T-1GJKB2"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/4-nodes/5-data/2-code.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3e114929ddf679405d55ad2abda5aecc39048a2e71d2e346b5cc45e21bff6847"
-etag: "sha256-a11012ae5b5eb57ea01b3e12b4f855a20e6fd782c19adad6b23bff76fedb4aa9"
+mirror_sha256: "400f05c3880ec8553555c02b3f94c65e4e78ddf53b4ab587fdf9c33f4712c479"
+etag: "sha256-ec6ef43150b4641c65537d801234b7fabd3b1f8fd9d510d60b396a50e707fde7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/5-data/2-code.md`, `spec/4-nodes/_product-overview.md` (§8.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -140,7 +140,7 @@ Code 노드(`code`)는 사용자가 쓴 JavaScript 로 데이터를 자유롭게
    - **런타임 에러 줄 오프셋**: 래퍼가 사용자 코드 앞에 머리 3줄(`(async () => {` · `"use strict";` · `const __user = async () => {`)을 붙이므로 isolated-vm 이 보고하는 런타임 에러 줄은 사용자 원본 기준 **+3** 이다. 표시 층이 3을 빼서 사용자 실제 줄로 바꾼다.
 3. `isolated-vm` isolate(`memoryLimit` 기본 128MB, `CODE_NODE_MEMORY_LIMIT_MB` 로 조정)와 context 를 dayjs 힙 스냅샷에서 만든다(스냅샷을 쓸 수 없으면 dayjs 를 매번 컴파일한다. [샌드박스](CLE-NODE-CODE-SANDBOX.md#격리-방식)). 그다음 `script.run(..., { promise: true, timeout })` 으로 실행하며 타임아웃을 두 겹으로 건다.
 4. 정상 종료하면 사용자 `return` 값을 `output` 에 그대로 담고 `port: 'success'` 를 돌려준다.
-5. 런타임 throw·타임아웃이면 `port: 'error'` 와 `output.error`([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 3.2)를 돌려준다.
+5. 런타임 throw·타임아웃이면 `port: 'error'` 와 `output.error`([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 3.2)를 돌려준다. `error` 포트에 연결선이 없으면 엔진이 실행을 `ERROR_PORT_FALLBACK` 으로 끝낸다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)).
 6. 정상 종료하면 **isolate 안의 최종 `$vars` 를 읽어(`copy: true`) `context.variables` 를 통째로 한 번에 바꾼다**. 꺼내 오기에 실패하면(사용자가 직렬화할 수 없는 값을 `$vars` 에 넣은 경우 등) 실행 전 스냅샷 `varsClone` 으로 되돌린다. 읽기에 실패하면 변수를 바꾸지 않으므로 원본이 남는다. 실행이 throw 해도 원본이 남는다(롤백).
 
 ### 코드 작성 규칙
@@ -186,7 +186,7 @@ Code 노드(`code`)는 사용자가 쓴 JavaScript 로 데이터를 자유롭게
 |------|------|------|------|
 | `config.language` | `'javascript'` | 설정 에코 | 사용자가 고른 언어(기본 `javascript`) |
 | `config.code` | string | 설정 에코 | 사용자 코드 원본. 표현식 평가에서 빠지므로 `{{ }}` 가 있어도 평가하지 않는다. 길이 제한 없음 |
-| `config.timeout` | number? | 설정 에코 | 사용자가 정한 타임아웃(초). 없으면 기본 `30` |
+| `config.timeout` | number? | 설정 에코 | 설정에 적은 원본 값(초). 값이 없어도 실행에는 기본 `30` 을 쓴다 |
 | `output` | any | 런타임(사용자 `return` 값) | 원시값(`42`)·객체·배열·`undefined`(`return` 없음) 모두 가능. 모양은 사용자 코드가 정한다(Principle 8 의 `output.result` 감싸기를 쓰지 않는다) |
 | `meta.success` | `true` | 핸들러 반환 | Code 노드 전용 편의 필드(Principle 2) |
 | `meta.logs` | string[] | 핸들러 반환 | `console.log/warn/error` 캡처. `[level] payload` 형식, 최대 100줄 |
@@ -207,7 +207,7 @@ Code 노드(`code`)는 사용자가 쓴 JavaScript 로 데이터를 자유롭게
 }
 ```
 
-`return` 이 없는 예(코드 `const x = 1;`). `output` 이 `undefined` 라서 생략하고, 뒤쪽 노드에서 `$node["X"].output` 은 `undefined` 로 평가된다.
+`return` 이 없는 예(코드 `const x = 1;`). `output` 이 `undefined` 라서 생략하고, 뒤쪽 노드에서 `$node["X"].output` 은 `null` 로 평가된다([null 안전 접근](../CLE-WF/CLE-WF-EXPR-SYNTAX.md#null-안전-접근)).
 
 ```json
 {
@@ -339,7 +339,7 @@ isolate 생성·부트스트랩의 세부는 [Code 노드 — 샌드박스](CLE-
 
 결정일: 2026-06-03
 
-Code 노드의 `output` 은 사용자 `return` 값을 **루트에 그대로** 담고 `output.result` 로 감싸지 않는다. `output.result` 감싸기는 노드 출력 규약 Principle 8.2 의 **AI 노드(`ai_agent`·`text_classifier`·`information_extractor`) 한정** 규칙이다. Code(와 Transform)는 사용자 코드·연산이 출력 모양을 정하므로 인위적인 `result` 감싸기는 뒤쪽 표현식만 길게 만든다(`$node["X"].output.result.foo` 대 `$node["X"].output.foo`). Principle 8.2 표는 이를 "루트 직접 배치(Code·Transform 예외)" 로 적는다.
+Code 노드의 `output` 은 사용자 `return` 값을 **루트에 그대로** 담고 `output.result` 로 감싸지 않는다. `output.result` 감싸기는 노드 출력 규약 Principle 8.2 의 **AI 노드(`ai_agent`·`text_classifier`·`information_extractor`·`sop_agent`) 한정** 규칙이다. Code(와 Transform)는 사용자 코드·연산이 출력 모양을 정하므로 인위적인 `result` 감싸기는 뒤쪽 표현식만 길게 만든다(`$node["X"].output.result.foo` 대 `$node["X"].output.foo`). Principle 8.2 표의 코드 실행 결과 행은 둘 곳을 `output` 최상위로 적는다.
 
 기각한 대안: Code 출력을 `output.result` 로 감싸기. AI 노드와 겉모습은 맞지만, 사용자가 `return { result: ... }` 를 쓰면 `output.result.result` 로 이중 중첩되고 원시값 반환(`return 42`)이 `output.result: 42` 로 어색해진다. 사용자 코드의 자유로운 모양이 핵심 가치이므로 루트 배치를 유지한다.
 

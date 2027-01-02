@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-OUTPUT"
 title: "워크플로우 호출 노드 — 출력 구조"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "68839dc24ec71a13df0386eb09ea63076fe9ef1a6b584768b7b03ca52b811be6"
+content_hash: "70c959fe450b9dfa9ff314dbe93ceb23862a2be0b0c7d9c5b93f959f0dc6cd7d"
 read_as: "approved_fallback"
-task: "CLE-T-HPCQMC"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "a24eee6a947d43bc31710c5cf63614955b11a43ce2c927d54e4c76eecb09a84d"
-etag: "sha256-3275bb0b32924659b7a97a360010c9e27d7f89b41571d23b8f0f6f925a68a16a"
+mirror_sha256: "c1497a21c0fc0ec076dacf458f2f25947d6367dd89fd986d51adb449a6e26844"
+etag: "sha256-0a07d6ea2d7bbd57ba80df62433d84a54b284bebc9626da0b2fdd81dd80c7caa"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-3275bb0b32924659b7a97a360010c9e27d7f89b41571d23b8f0f6f925a68a16a"
 | `meta.durationMs` | number | 핸들러가 채움. 재개한 호출은 엔진이 채움 | `executeInline` 호출 직전부터 반환까지의 실제 시간(ms). 안쪽 노드가 입력을 기다렸다 재개했거나 [재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)한 호출은 이 노드의 실행 행이 시작된 때부터 서브 워크플로우가 끝날 때까지다. 입력을 기다린 시간도 들어간다 |
 | `port` | 생략(= `'out'`) | 핸들러 반환 | 단일 성공 출력 |
 
-표현식 접근 예: `$node["X"].output.result.data` → `[1, 2, 3]`, `$node["X"].output.result` → 최종 노드 출력 전체, `$node["X"].port` → `undefined`(= 기본 `'out'`).
+표현식 접근 예: `$node["X"].output.result.data` → `[1, 2, 3]`, `$node["X"].output.result` → 최종 노드 출력 전체, `$node["X"].port` → `null`(= 기본 `'out'`).
 
 최종 노드 출력에 `result` 키가 있으면 경로가 `output.result.result` 가 된다(위 예시는 `'success'`).
 
@@ -188,4 +188,5 @@ Parallel 노드가 병렬 분기 결과를 「출력을 쓴 노드 가운데 위
 기각한 대안은 Parallel 처럼 출력을 쓴 노드로 좁히는 안이다. 반환값이 바뀌어 기존 워크플로우 동작이 달라지고 엔진 코드를 바꿔야 한다. 기존 워크플로우 영향은 없다.
 
 2026-11-19 에 이 값을 마지막 노드의 핸들러 `output` 으로 정했다(NERV Task `CLE-T-JDYHCF`). 근거와 기각한 대안은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#실행-결과와-서브워크플로-결과도-핸들러-output-을-싣는다)에 있다.
+
 

@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-IFACE"
 title: "LLM 클라이언트 — 인터페이스와 프로바이더 매핑"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "5c405397394b9c359008fba70ab5c5deadd0f4023afa753eacbaa532916028a6"
+content_hash: "b40c61de0592cc29d4db9240014f297e5fc6137302b7ec0e48763fbcd7fa0f60"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "ce8e50488d464631a94e5163a6747ea38b7039962ab4609d62f8176f48b0d594"
-etag: "sha256-72fb8968e7cc89f440b29068d9a3d93a0a75d5e996b49f7267b3605175d90825"
+mirror_sha256: "bb04dd556931d0d70befb23c80bfaa598afeb40e12297f521ad59d470c115e68"
+etag: "sha256-8fe9ac4a899cd1618db7ad91f48894a2ed2cfe7aa98b80cca3514eedeaa17fc8"
 ---
 ## 개요
 
@@ -30,8 +30,9 @@ interface LLMClient {
    * 채팅 완료 (Chat Completion).
    * `signal` 은 진행 중인 HTTP 요청을 abort 한다
    * (cancel-others-on-fail / 워크플로우 타임아웃 / 사용자 취소 정리).
+   * `options.disableSdkRetry` 는 호출하는 쪽이 재시도를 맡을 때 SDK 재전송을 끈다
    */
-  chat(params: ChatParams, signal?: AbortSignal): Promise<ChatResult>;
+  chat(params: ChatParams, signal?: AbortSignal, options?: LlmRequestOptions): Promise<ChatResult>;
 
   /** 텍스트 임베딩 생성. 입력 텍스트 배열 → 벡터 배열만 반환 (메타데이터 없음).
    *  `inputType` 은 비대칭 임베딩 모델에서 query/document 를 구분한다 */
@@ -39,6 +40,7 @@ interface LLMClient {
     texts: string[],
     model?: string,
     inputType?: "query" | "document",
+    options?: LlmRequestOptions,
   ): Promise<number[][]>;
 
   /** 사용 가능한 모델 목록 (`signal` 로 abort 가능) */
@@ -388,3 +390,4 @@ Claude 는 도구 결과를 받은 뒤 내용 없이 턴을 끝낼 수 있다(An
 - 환경 변수 `GOOGLE_GENAI_API_VERSION` 으로 정한다. SDK 2.32 는 이 변수를 읽지 않는다. 그러면 어느 API 버전을 부를지가 SDK 버전과 배포 설정에 달린다. 코드에 고정하면 SDK 2.32 와 3.0 어느 쪽에서도 같은 엔드포인트를 부른다. 그래서 기각했다.
 
 `v1` 로 옮길지는 실제 키로 위 기능을 확인한 뒤 정한다. 확인은 NERV Task `CLE-T-752NN3` 에서 한다([미결 사항](CLE-AI-LLM.md#미결-사항)).
+

@@ -2,19 +2,19 @@
 id: "CLE-SOP-INBOX"
 title: "SOP 보강함"
 type: "feature"
-version: 5
+version: 7
 status: "approved"
 requirements: ["REQ-SOPINBOX-001", "REQ-SOPINBOX-002", "REQ-SOPINBOX-003", "REQ-SOPINBOX-004", "REQ-SOPINBOX-005", "REQ-SOPINBOX-006", "REQ-SOPINBOX-007", "REQ-SOPINBOX-008", "REQ-SOPINBOX-009", "REQ-SOPINBOX-010", "REQ-SOPINBOX-011", "REQ-SOPINBOX-012", "REQ-SOPINBOX-013", "REQ-SOPINBOX-014"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "f8d35df182ce6d95e4f02fb267e252f4225342c408efb9384bd8c056b6c0b8d6"
+content_hash: "390d367660610ec65ff1bad44f2e746016456c88b2f34e8f18c5b1f54499cb4d"
 read_as: "approved_fallback"
-task: "CLE-T-NYFE78"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "2d48e75bea0d953e9f4ff6c220258ecc4f0e08060e00b04bf79069f524fd3f66"
-etag: "sha256-7b28c48b4ca39d27e0a12fbe6318ae3621b65cc1400fc41752d331aac3628a1b"
+mirror_sha256: "512abf21fd6c7366de3e4cbc194f6a83c37f966e610098c04ff6b6d2fd4754e6"
+etag: "sha256-07cd18924eb21320c77f3028f0e2f499871578fe8e5b0ee9b42734f2a49689a4"
 ---
 ## 개요
 
@@ -146,7 +146,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 ### 임베딩
 
 - 최신 승인 버전에 적힌 임베딩 설정과 모델로 만든다. 실행 중 고객 발화를 임베딩하는 설정과 같다([임베딩 저장](CLE-SOP-BOOK-DATA.md#임베딩-저장)).
-- 목록 조회는 임베딩을 만들지 않는다. 편집자 이상이 화면을 열었을 때 임베딩이 없는 항목이 있으면 화면이 임베딩 계산을 요청한다. 한 번에 100건이고 남은 항목이 있으면 이어서 요청한다.
+- 목록 조회는 임베딩을 만들지 않는다. 편집자 이상이 화면을 열었을 때 임베딩이 없는 항목이 있으면 화면이 임베딩 계산을 요청한다. 한 번에 100건이고 남은 항목이 있으면 이어서 요청한다. 모델 호출이 일시적인 오류로 실패하면 두 번까지 다시 부른다. 다시 부른 시간까지 더해 10초가 지나면 그만둔다.
 - 정리한 글이 같은 항목은 한 번만 계산해 함께 저장한다.
 - 저장된 설정 ID 나 모델이 최신 승인 버전과 다르면 없는 것으로 본다. 다시 계산해 덮어쓴다.
 - 설정과 모델이 같아도 프로바이더나 Base URL 이 바뀌면 벡터 길이가 다를 수 있다([SOP 절차집이 쓰는 설정](../CLE-AI/CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)). 길이가 다른 벡터끼리는 유사도를 계산하지 않고 비슷하지 않은 글로 본다.

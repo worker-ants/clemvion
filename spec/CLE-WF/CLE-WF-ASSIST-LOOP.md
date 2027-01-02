@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-LOOP"
 title: "워크플로우 AI 어시스턴트 — 대화 루프와 턴 가드"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST"]
 area: "CLE-WF"
-content_hash: "b78bb1e19bfab4e3b855df5f2a63495014a7e95db73572ab5c5042f8d7937419"
+content_hash: "e075fc90d3bea96a6fedf116b4240ba406287e41867dd3ed25dbd937b3424bfb"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "a2e4e793bdd7336c98a0fa35b56e2e7bb63e05759ca803918e5d6277ce181e42"
-etag: "sha256-79e009a1f412f232834c78a2d86e2d3902f6cde183b4d82766dea072f030d628"
+mirror_sha256: "9b56e0a55575d74c8964bc1a0642a1640b1dcba1da709ff3692560f74e35c6de"
+etag: "sha256-4af1f5153eab2a8a970e7a263c92d84eedaf90b3e50b6db068cfa4c236481be3"
 ---
 ## 개요
 
@@ -100,7 +100,7 @@ AI 어시스턴트는 세 단계를 자유롭게 오간다. 단계는 상태 기
 
 ### 라운드 이어가기
 
-서버는 스트림에서 받은 도구 호출을 모아 두고 `done` 으로 종료 사유를 안 뒤 받은 순서대로 실행한다. 스트림이 에러나 취소로 끝나면 모아 둔 호출을 실행하지 않는다. 그다음 다음 라운드를 열지 정한다.
+서버는 스트림에서 받은 도구 호출을 모아 두고 `done` 으로 종료 사유를 안 뒤 받은 순서대로 실행한다. 스트림이 에러나 취소로 끝나면 모아 둔 호출을 실행하지 않는다. `done` 없이 끝난 스트림은 불완전한 답으로 본다. 도구를 실행하는 사이에 취소되면 남은 호출을 실행하지 않고 다음 라운드 없이 `aborted` 로 끝낸다. 이미 받아들인 `finish` 로 끝나는 턴은 그사이 취소돼도 정상 종료다. 그다음 다음 라운드를 열지 정한다.
 
 - 도구 결과가 있고 프로바이더가 `finishReason: 'tool_calls'` 로 끝냈으면 이어 간다.
 - [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)(`length`·`content_filter`·`other`)에 실린 도구 호출은 하나도 실행하지 않는다. 호출마다 [AI 에이전트](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴)와 같은 모양(`{ error, message }`)의 `TOOL_CALL_INCOMPLETE` 결과를 LLM 에 돌려주고 라운드를 하나 더 연다. 이런 답이 연달아 두 번 오면 다시 부르지 않고 프로바이더의 종료 사유로 턴을 끝낸다. 실행하지 않은 호출은 화면과 세션 기록에 남기지 않고 도구 호출 한도에도 세지 않는다. 도구 호출이 없는 불완전한 답은 그 사유로 턴을 끝낸다.
@@ -284,3 +284,4 @@ flowchart TD
 - `stripHarmonyTokens` 가 새 제어 토큰을 만나면 `HARMONY_STANDALONE_TOKEN_REGEX` union 에 더한다.
 - 계획 전용 가드(`planProposedPendingApproval`)의 조건을 바꾸면 위 세 경우가 회귀 테스트로 고정돼 있는지 확인한다. `finishReason=stop` 을 기대하는 기존 계획 관련 테스트가 이 가드에 영향받지 않아야 한다.
 - `MAX_STALL_ROUNDS` 나 멈춤 가드 조건을 바꾸면 "auto-continue on stall with pending plan" 묶음의 세 테스트와 행 분리·`auto_resume` 이벤트 단언을 함께 고친다.
+

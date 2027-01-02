@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF"
 title: "워크플로우 호출 노드"
 type: "feature"
-version: 21
+version: 22
 status: "approved"
 requirements: ["REQ-SUBWF-001", "REQ-SUBWF-002", "REQ-SUBWF-003", "REQ-SUBWF-004", "REQ-SUBWF-005", "REQ-SUBWF-006", "REQ-SUBWF-007", "REQ-SUBWF-008", "REQ-SUBWF-009", "REQ-SUBWF-010", "REQ-SUBWF-011", "REQ-SUBWF-012", "REQ-SUBWF-013", "REQ-SUBWF-014", "REQ-SUBWF-015", "REQ-SUBWF-016", "REQ-SUBWF-017", "REQ-SUBWF-018", "REQ-SUBWF-019", "REQ-SUBWF-020", "REQ-SUBWF-021", "REQ-SUBWF-022", "REQ-SUBWF-023", "REQ-SUBWF-024", "REQ-SUBWF-025", "REQ-SUBWF-026", "REQ-SUBWF-027", "REQ-SUBWF-028", "REQ-SUBWF-029", "REQ-SUBWF-030", "REQ-SUBWF-031", "REQ-SUBWF-032", "REQ-SUBWF-033"]
 basis_superseded: false
 parent: "CLE-NODE-FLOW"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW"]
 area: "CLE-NODE-FLOW"
-content_hash: "ba2e6a0a97d208bed6b9d4e8791059e0dbc6c625dc453ab80328129c13c358d6"
+content_hash: "b51fce9623a2afbfcf17404bdc614a1bb423f96b388c4a40a17752e2140e57f7"
 read_as: "approved_fallback"
-task: "CLE-T-HPCQMC"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/4-nodes/2-flow/1-workflow.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "25f9368fa2011345307b33469de7885987469ec5a0975b8653d1a1976d94ef62"
-etag: "sha256-0963ea29d4e68ece83a7deef109c7cd8d59d5ec33f3ef86489690280e3e7135f"
+mirror_sha256: "4dd51e4eef6705192691ac97bab66c4cb2d29187c78b85442e08d4417af0b97b"
+etag: "sha256-4230b0ec606605e4defb93443e9b84c8387d3291130a608141a107acce750ad6"
 ---
 > 구현 상태: 부분 구현(메타 노출 일부 미구현) · 원문: `spec/4-nodes/2-flow/1-workflow.md`, `spec/4-nodes/_product-overview.md` (§5.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -157,7 +157,7 @@ flowchart TD
      - 노드 취소(`AbortError`): 엔진이 이 노드 실행을 `cancelled` 로 마감한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19 · 20).
      - 서버 쪽 중단(`ExecutionInterruptedError`): 엔진이 이 노드 실행을 `failed` 로 마감한다(같은 문서 규칙 23).
      - 사용자 실행 중지(`ExecutionCancelledError`): 엔진이 실행을 `cancelled` 로 마감한다(같은 문서 규칙 21).
-   - park 뒤 재개하거나 안쪽 노드를 [재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)한 동기 호출도 대기 없는 호출과 같이 끝난다. 엔진(`driveCalledFrames`)이 출력과 노드 이벤트를 남기고 이 노드 실행을 `completed` 나 `failed` 로 닫는다. 실패했을 때 에러 연결선이 없으면 이 노드가 있는 프레임이 `ERROR_PORT_FALLBACK` 으로 실패하고(REQ-SUBWF-030) 그 프레임이 서브 워크플로우면 바깥 호출 노드의 에러 출력이 된다. 다시 던지는 에러에는 재개 절차 실패(`RehydrationError`)가 더해진다.
+   - park 뒤 재개하거나 안쪽 노드를 [재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)한 동기 호출도 대기 없는 호출과 같이 끝난다. 엔진(`driveCalledFrames`)이 출력과 노드 이벤트를 남기고 이 노드 실행을 `completed` 나 `failed` 로 닫는다. 바깥 호출의 시간 한도로 끊긴 호출은 `cancelled` 로 닫고 에러 포트로 보내지 않는다([겹친 호출](CLE-NODE-SUBWF-TIMEOUT.md#겹친-호출)). 실패했을 때 에러 연결선이 없으면 이 노드가 있는 프레임이 `ERROR_PORT_FALLBACK` 으로 실패하고(REQ-SUBWF-030) 그 프레임이 서브 워크플로우면 바깥 호출 노드의 에러 출력이 된다. 다시 던지는 에러에는 재개 절차 실패(`RehydrationError`)가 더해진다.
 5. 재귀 깊이(`recursionDepth`)는 자식을 부를 때 1 을 더해 넘긴다(동기는 실행 컨텍스트, 비동기는 `Execution` 행). 최대 깊이는 10 이고 자기 호출(A→A)도 한도 안에서 허용한다.
 6. 동기 호출한 서브 워크플로우의 진입점 트리거는 `manual_trigger` 만 허용한다. 다른 트리거 카테고리 노드를 만나면 엔진이 `INVALID_SUB_WORKFLOW_TRIGGER:` 로 시작하는 메시지를 throw 한다.
 7. 동기 호출한 서브 워크플로우 안의 Parallel 도 엔진의 Parallel 실행 경로를 탄다(`PARALLEL_ENGINE=v1`, 코드 기본값). 병렬 분기를 동시에 실행하고 완료 시점 엔진 덮어쓰기(`{ branches, count, skipped? }`, `port: 'done'`)를 받는다. 실행 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
@@ -301,3 +301,4 @@ flowchart TD
 
 - 매핑이 바뀐 노드만 거부한다: 저장할 때마다 저장된 노드와 비교해야 하고, 손대지 않은 매핑은 계속 말없이 빠진다.
 - 데이터 이전으로 지운다: 작성자 모르게 설정이 바뀌고, 버전 스냅샷과 내보낸 파일에는 그대로 남는다.
+

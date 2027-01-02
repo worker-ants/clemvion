@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER-BG"
 title: "컨테이너 실행 — Background 본문"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CONTAINER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CONTAINER"]
 area: "CLE-EXEC"
-content_hash: "14a0255209a7711e9902246a518c7da74df272b3efc0dc155c839764c4440669"
-read_as: "approved"
-task: null
+content_hash: "fbcd61257861160f7fa8b913ff9050ffd1e2d2aa48ef20d61422cf30934d8a7a"
+read_as: "approved_fallback"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "ef97e50d1859b75661f55ff7337cf6579ee5637340e4430fea587a0ea0eefa8d"
-etag: "sha256-414eb6b722db609bfe975338cc7b271594095247e6d3f0906f11259d05e479b0"
+mirror_sha256: "559e26f8a21ed7be61d49892c4ef2cc25f4423673cdba4e2df2802cda55a29cf"
+etag: "sha256-3342947337e562083f02886c3d46e4c4f7397f66636c9d85cc404c8cb06cc9b7"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4 중 Background 본문) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -51,7 +51,7 @@ sequenceDiagram
 - 본문의 Parallel 도 엔진의 Parallel 실행 경로를 탄다(`PARALLEL_ENGINE=v1`). 본문은 격리된 새 컨텍스트에서 실행되므로 Parallel 중첩 깊이를 1부터 센다. 병렬 분기 본문이나 컨테이너 본문에 둔 Background 의 본문도 저장 규칙 `parallel:nested-depth-exceeded` 와 실행 사전 검사 모두 깊이 1 부터 센다. 병렬 분기 안 Background 본문의 블로킹 노드는 사전 검사가 `PARALLEL_INVALID_CHILD` 로 막지 않고 본문이 그 지점에서 에러 없이 끝난다([Parallel 노드 — 놓인 위치와 중첩 §저장 규칙과 실행 검사의 범위](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL-NEST.md#저장-규칙과-실행-검사의-범위), [본문 안 Parallel](CLE-EXEC-CONTAINER.md#본문-안-parallel)).
 - 본문 실패는 메인 실행 상태에 영향을 주지 않는다.
 - 본문의 Workflow 노드도 메인 흐름에서처럼 서브 워크플로우를 동기 · 비동기로 부른다. 동기로 부른 서브 워크플로우는 본문의 격리된 컨텍스트에서 돈다.
-- 본문의 시간 한도(`maxDurationMs`)와 본문이 동기로 부른 [서브 워크플로우의 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#동기-호출-시간-한도)는 따로 잰다. 먼저 지난 쪽이 결과를 정한다. `maxDurationMs` 가 먼저 지나면 본문이 실패로 끝난다. 서브 워크플로우 한도가 먼저 지나면 호출 노드가 `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트를 타고 본문은 에러 연결선을 따라 이어진다.
+- 본문의 시간 한도(`maxDurationMs`)와 본문이 동기로 부른 [서브 워크플로우의 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md)는 따로 잰다. 먼저 지난 쪽이 결과를 정한다. `maxDurationMs` 가 먼저 지나면 본문이 실패로 끝난다. 서브 워크플로우 한도가 먼저 지나면 호출 노드가 `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트를 타고 본문은 에러 연결선을 따라 이어진다.
 - 재귀 깊이는 Background 노드가 놓인 깊이에서 이어 센다. 서브 워크플로우 안의 Background 는 작업에 그 깊이(`recursionDepth`)를 싣고 워커가 본문 컨텍스트에 되살린다. 맨 바깥 Background 의 작업과 필드를 넣기 전에 큐에 들어간 작업은 0 부터 센다.
 - 동기로 부른 서브 워크플로우 안의 Background 는 작업에 자기 노드가 있는 워크플로우 ID(`bodyWorkflowId`)를 싣고 워커는 그 워크플로우의 그래프에서 본문을 찾는다. 작업의 `workflowId` 는 맨 바깥 워크플로우이고 실패 알림이 이 값을 쓴다. `bodyWorkflowId` 가 없는 작업은 `workflowId` 의 그래프에서 본문을 찾는다.
 - 본문 진입 노드가 그래프에 없으면 워커는 경고 로그를 남기고 그 진입점에서는 아무 노드도 실행하지 않는다. 에러로 다루지 않는다.
@@ -158,4 +158,5 @@ Background 본문은 여전히 `background` 포트 연결선으로 찾는다([Ba
 작업의 `workflowId` 를 본문이 있는 워크플로우로 바꾸는 대신 `bodyWorkflowId` 를 따로 둔 이유는 실패 알림이 `workflowId` 로 맨 바깥 워크플로우를 가리키기 때문이다.
 
 **호환**: 개정 전에 `waiting_for_input` 으로 남은 본문 노드의 실행 기록은 고치지 않는다. 그런 본문은 조회 API 에서 계속 `running` 으로 보인다. 개정 전에는 동기로 부른 서브 워크플로우 안 Background 의 본문이 한 노드도 실행되지 않았다. 워커가 맨 바깥 워크플로우의 그래프에서 본문을 찾았기 때문이다. 개정 뒤에는 실행된다. `bodyWorkflowId` 를 넣기 전에 큐에 들어간 작업과 롤링 배포 중에 옛 워커가 꺼낸 작업은 개정 전처럼 실행되지 않는다.
+
 

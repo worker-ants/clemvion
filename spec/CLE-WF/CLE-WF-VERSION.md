@@ -2,19 +2,19 @@
 id: "CLE-WF-VERSION"
 title: "버전 기록"
 type: "feature"
-version: 9
+version: 11
 status: "approved"
 requirements: ["REQ-WFVER-001", "REQ-WFVER-002", "REQ-WFVER-003", "REQ-WFVER-004", "REQ-WFVER-005", "REQ-WFVER-006", "REQ-WFVER-007", "REQ-WFVER-008", "REQ-WFVER-009", "REQ-WFVER-010", "REQ-WFVER-011", "REQ-WFVER-012", "REQ-WFVER-013", "REQ-WFVER-014", "REQ-WFVER-015", "REQ-WFVER-016", "REQ-WFVER-017", "REQ-WFVER-018", "REQ-WFVER-019", "REQ-WFVER-020", "REQ-WFVER-021", "REQ-WFVER-022", "REQ-WFVER-023", "REQ-WFVER-024", "REQ-WFVER-025", "REQ-WFVER-026", "REQ-WFVER-027"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "6f1f6ceb37f196644da9c3139894a425ad233c01f3c89584627c32cbcd4cfda7"
+content_hash: "5691203e892c4c3dd99b2ff8d18fe7c502729183ed8aaa4fb2ac245cd1e34a82"
 read_as: "approved_fallback"
-task: "CLE-T-J89K3F"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/3-workflow-editor/0-canvas.md", "spec/3-workflow-editor/5-version-history.md", "spec/3-workflow-editor/_product-overview.md", "spec/data-flow/11-workflow.md"]
-mirror_sha256: "6c2eeaa4d9cdeb41c4e5c91e5a98b82aedb8772bac8a84c8e389f2c8ef4de6f3"
-etag: "sha256-7146915f564a975d6d0a5e888b68b9e167d8d2e73858ed380842267864183e2a"
+mirror_sha256: "a1cbd68c600ed65df036c0f8f728465b415525ec8e9ff6b796cbba288e613159"
+etag: "sha256-019bfbee0a42a5dee294f6f60f422c0082462494aa53026685a5d6edc33113ea"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/3-workflow-editor/5-version-history.md`, `spec/3-workflow-editor/_product-overview.md` (§6 ED-SV-03·04), `spec/3-workflow-editor/0-canvas.md` (§8.1, R-5), `spec/data-flow/11-workflow.md` (§1.1 버전 복원) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -65,11 +65,11 @@ etag: "sha256-7146915f564a975d6d0a5e888b68b9e167d8d2e73858ed380842267864183e2a"
 
 ## 진입점
 
-에디터 오른쪽 위 더보기(⋯) 드롭다운에서 **Version History** 를 누르면 오른쪽에 사이드 패널이 열린다.
+에디터 오른쪽 위 더보기(⋮) 드롭다운에서 **Version History** 를 누르면 오른쪽에 사이드 패널이 열린다.
 
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 | --- | --- | --- | --- |
-| 에디터 툴바 | 맨 위 | Save, Run(▾), 더보기(⋯) | 더보기에서 Version History 를 고른다. |
+| 에디터 툴바 | 맨 위 | Save, Run(▾), 더보기(⋮) | 더보기에서 Version History 를 고른다. |
 | 노드 팔레트·캔버스 | 왼쪽·가운데 | 평소 에디터 화면 | 그대로 쓴다. |
 | 버전 기록 패널 | 오른쪽 | Compare versions 토글, 버전 목록(`v3 · 2026-04-14 ...` 형태) | [사이드 패널](#사이드-패널) 참조 |
 
@@ -153,7 +153,7 @@ sequenceDiagram
 
 `GET /workflows/:wfId/versions/:versionId`
 
-응답은 `WorkflowVersion` 한 건이고 `snapshot` 을 포함한다. 스냅샷 형식은 아래와 같다.
+응답은 `WorkflowVersionDto` 이고 `snapshot` 을 포함한다. 스냅샷 형식은 아래와 같다.
 
 ```ts
 interface VersionSnapshot {
@@ -263,3 +263,4 @@ NERV Task `CLE-T-MG0EQZ` 에서 사용자는 노드의 통합 참조를 저장�
 - **경고 목록을 다시 불러오기 너머로 넘기는 이유** (2026-10-25 구현): 복원이 성공하면 에디터는 페이지를 다시 불러온다(REQ-WFVER-016). 다시 불러오면 에디터의 메모리 상태가 모두 사라진다. 그래서 응답의 `clearedIntegrationRefs` 를 경고를 띄울 때까지 들고 갈 수단이 따로 있어야 한다. 비운 참조를 알리지 않으면 사용자는 실행해 보고 나서야 노드가 비었다는 것을 안다. 이것은 복제 · 가져오기가 비운 참조를 경고로 알리는 이유와 같다([워크플로우 목록과 폴더](CLE-WF-LIST.md) 의 「가져오기·복제는 쓸 수 없는 통합 참조를 비우고 경고한다」 Rationale).
 - **같은 탭 `sessionStorage` 를 쓰는 이유**: 키는 `clemvion.restoreClearedIntegrationRefs:<workflowId>` 다(`cleared-integration-refs.ts`). `sessionStorage` 는 같은 탭에서만 읽히고 탭을 닫으면 사라진다. 그래서 다른 탭이나 다음 방문에 지난 경고가 뜨지 않는다. 키를 워크플로우마다 따로 두므로 다른 워크플로우의 에디터가 그 목록을 꺼내지 않는다. 다시 불러온 에디터가 꺼내면서 바로 지우므로 경고는 한 번만 뜬다. 넘기는 값은 `nodeId` · `nodeLabel` · `field` 뿐이다. 구현할 때 다른 전달 수단(다시 불러오지 않고 상태만 새로 고치는 안, URL 쿼리, 서버에 남기는 안)을 견준 기록은 남아 있지 않다. 다시 불러오기를 없애는 안은 REQ-WFVER-016 의 동작을 바꾸므로 이 문서의 결정을 다시 열어야 한다.
 - **경고 전달의 받아들인 잔여**: 사생활 보호 모드처럼 브라우저 저장소를 막은 환경에서는 넣지도 꺼내지도 못해 경고만 빠진다. 다시 불러오기가 끝나기 전에 탭을 닫아도 경고만 빠진다. 다시 불러오기가 끝나기 전에 같은 탭에서 다른 화면으로 옮기면 그 워크플로우 에디터를 다음에 열 때 경고가 뜬다. 어느 경우든 비운 결과는 복원 응답과 저장된 노드 상태에 남는다. 비워진 노드는 통합을 고르지 않은 상태로 보이므로 사용자는 그 노드를 열면 알 수 있다.
+

@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXCEPT"
 title: "에러 코드 — 예외 · 내부 분류 · 은퇴 코드"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "08d161e3d0a6294e1cd492f03eacc20d6789e1b0e7499f528c7191688764b8d2"
+content_hash: "7c2cba1fb6040f45d397eb7c0fe9c0025816d44190c70ed2e0d6820f73e99648"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "ef058fdf023cad4385f7eb5d8e3dc0bf6c99dbecafc97f0c2e72be36070a3fee"
-etag: "sha256-b6afedc0ef3110455fd76e310859093edc570123f427679411a6c9b163afa6ae"
+mirror_sha256: "ce0c69fb38e7cdc2629ec0ff290833245b134c28bda55378e92a177ed6db53f9"
+etag: "sha256-6bc4487e048656ebe7a9ec5ac72e4cc0b5abec06cc6e9eca941109d7c7ab1799"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ etag: "sha256-b6afedc0ef3110455fd76e310859093edc570123f427679411a6c9b163afa6ae"
 | `EXECUTION_MEMORY_EXCEEDED` | `CODE_MEMORY_LIMIT` | isolate 메모리 하드 리밋 초과 (기본 128MB, `CODE_NODE_MEMORY_LIMIT_MB` 로 조정. isolated-vm 강제 종료) | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | `CODE_RUNTIME_ERROR` | `CODE_EXECUTION_FAILED` | 그 밖의 사용자 코드 런타임 throw | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 
-**층 주의: 같은 이름 `EXECUTION_TIMEOUT`.** 이 표의 `EXECUTION_TIMEOUT` 은 Code 노드 핸들러 내부 분류 층 한정이고 노드 출력으로는 `CODE_TIMEOUT` 이 된다. 이와 별개로 엔진 수준의 EIA `execution.failed.error.code` 에는 같은 이름 `EXECUTION_TIMEOUT` 이 나온다(§6.5, [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md)). 그 엔진 수준 코드는 `LEGACY_TO_NORMALIZED` 관할이 아니다. 엔진 수준 누적 실행 시간 초과는 또 다른 코드 `EXECUTION_TIME_LIMIT_EXCEEDED` 다.
+**`EXECUTION_TIMEOUT` 은 실행 에러 코드로 나가지 않는다.** Code 노드 스크립트가 시간을 넘기면 노드는 `error` 포트로 `CODE_TIMEOUT` 을 낸다. `error` 포트에 연결선이 없으면 실행이 `failed` 가 되고 실행 에러 코드는 `ERROR_PORT_FALLBACK` 이다(§6.5). 실행의 누적 시간 초과는 다른 코드 `EXECUTION_TIME_LIMIT_EXCEEDED` 다.
 
 ### 4.2 트리거 파라미터 검증 사유 → 봉투 `error.details[].code`
 

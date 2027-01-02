@@ -2,19 +2,19 @@
 id: "CLE-NODE-MERGE-OUTPUT"
 title: "Merge 노드 — 실행 로직과 출력 구조"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-MERGE"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-MERGE"]
 area: "CLE-NODE-LOGIC"
-content_hash: "d6434841eb7ffb5f3ecedd9767cd744a79956f115d69f25366437e6a1457737a"
+content_hash: "d1d87b5f5b9a1b0debd32bd72f8bc35c9f87dbd52dbce8499ef7bb58687b6436"
 read_as: "approved_fallback"
-task: "CLE-T-6R7VRR"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "ad7a198b39115a6a46c274878504168f9b0ae94b474a77828b75db89c9bfb8f8"
-etag: "sha256-5247555e9c93266024db86a254b1b59dcb60e4fe3d562156bdfe0b1124709572"
+mirror_sha256: "a61c2ef887c590a11689ba0e0bcabc62151e4cade6769c6dbe0dac909410fa4c"
+etag: "sha256-ac7510a8a048f6393b0a50b902b73581b582aeba27f3599c04ccb0359be7eb02"
 ---
 > 구현 상태: 구현됨 · 상위: [Merge 노드](CLE-NODE-MERGE.md)
 
@@ -171,9 +171,10 @@ Merge 는 단일 출력 데이터 노드라서 정상 케이스 하나뿐이다.
 
 **결정**: `meta.strategy` · `meta.outputFormat` 을 지우지 않는다. 두 값은 `config.strategy` · `config.outputFormat` 과 같다. [노드 출력 규약 Principle 2](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-2-실행-메트릭에는-관측-값만-둔다) 는 `meta` 에 관측 값만 둔다고 정한다. Merge 는 그 예외로 남기고 규약의 Principle 2 표에 Merge 행을 두었다. `meta.dormantFields` 는 설정 값을 옮긴 것이 아니라 핸들러가 무시한 필드를 모은 값이라 그대로 둔다(NERV Task `CLE-T-3XGCYA`).
 
-**근거**: `$node["X"].meta.outputFormat` 으로 출력 모양을 나누는 워크플로우가 이미 있을 수 있다. 지우면 그 표현식이 `undefined` 를 받아 분기가 조용히 바뀐다. 같은 정보를 두 곳에 두던 `output.view` 판별자는 중복이라 폐기했다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#outputview-판별자를-폐기한-이유)). 그 판별자는 초안 단계에서 폐기했고 Merge 의 두 `meta` 필드는 이미 출력에 실려 있다는 점이 다르다.
+**근거**: `$node["X"].meta.outputFormat` 으로 출력 모양을 나누는 워크플로우가 이미 있을 수 있다. 지우면 그 표현식이 `null` 을 받아 분기가 조용히 바뀐다. 같은 정보를 두 곳에 두던 `output.view` 판별자는 중복이라 폐기했다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#outputview-판별자를-폐기한-이유)). 그 판별자는 초안 단계에서 폐기했고 Merge 의 두 `meta` 필드는 이미 출력에 실려 있다는 점이 다르다.
 
 **기각한 대안** (2026-11-12 사용자 선택):
 
 - `meta.strategy` · `meta.outputFormat` 을 지운다: 위 호환이 깨진다.
 - `meta.dormantFields` 까지 셋 다 지운다: 같은 이유로 호환이 깨진다. `dormantFields` 는 설정 에코와 겹치는 값도 아니다.
+

@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM"
 title: "LLM 클라이언트"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "a3af0da2872a65be885437084f2153070ab0ad787c0f5d1a7fc1db3560153116"
+content_hash: "ef58e530ad05066d4e002cd9b2e8ce9c9c45d6260a2c3cbf1d635116bb18eef7"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/3-workflow-editor/4-ai-assistant.md", "spec/4-nodes/3-ai/1-ai-agent.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/5-system/7-llm-client.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "a61317ca1b165ff817454001b82bd5450e3e7cc993bae148785ead8a32485b28"
-etag: "sha256-7169d0f23384bae23e24bd8bf63ff1d6f331b49efc38e598dc281a354e0f166c"
+mirror_sha256: "14f336197ece6cf2415579e2f6327113eb4e3ea67e49dcf6680cb2cd6277d22f"
+etag: "sha256-53dec1b97cba584c8638b2862bedecca14b5c718bfec69b5eab18179acddc56f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/7-llm-client.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.1), `spec/data-flow/7-llm-usage.md` (§1.1·§1.2 호출 계약), `spec/3-workflow-editor/4-ai-assistant.md` (harmony 제어 토큰 대응), `spec/4-nodes/3-ai/1-ai-agent.md` (§12.16 SDK 타임아웃과의 관계) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -224,7 +224,7 @@ OpenAI 계열(OpenAI · Azure · Local) 클라이언트의 `stream()` 은 스트
 
 - 세 클라이언트(OpenAI 계열 · Anthropic · Google) 모두 스트림을 열 때의 실패를 `error` 이벤트로 낸다. OpenAI 계열은 도중 실패와 같은 분류를 쓴다.
 - 스트림을 여는 중에 취소되면 도중 취소와 같은 `done`(finishReason=`aborted`)으로 끝낸다. 전에는 Anthropic · Google 이 이 경우를 `LLM_CONNECTION_ERROR` 로 냈다.
-- `chatStream` 에는 앱 재시도를 두지 않는다.
+- `chatStream` 에는 앱 재시도를 두지 않는다. 이 문서의 첫 판은 스트림을 시작하기 전에 백오프로 재시도한다고 적었지만 구현된 적이 없어 2026-10-23 에 그 문장을 지웠다.
 - OpenAI · Anthropic SDK 생성자에 `maxRetries` 2 를 적는다. SDK 기본값과 같은 값이다. 생성자에 적어 두면 SDK 기본값이 바뀌어도 재전송 횟수가 그대로다.
 - 어시스턴트 턴의 시간 제한은 이 결정에서 다루지 않는다. 2026-10-10 에 기각한 안이다([AI 노드 공통 Rationale](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-타임아웃을-호출-경로별-현행-값으로-적는다)).
 
@@ -255,3 +255,4 @@ OpenAI 계열(OpenAI · Azure · Local) 클라이언트의 `stream()` 은 스트
 - **Google SDK 에 개별 타임아웃을 건다**: `chat` 의 공통 기본값으로 Google `chat` 호출에도 상한이 생긴다. 그래서 따로 걸 필요가 없다.
 
 AI 에이전트의 앱 기본값 10분을 120초로 낮추는 안과 어시스턴트 턴에 시간 제한을 두는 안은 2026-10-10 에 기각했다. 근거는 [AI 노드 공통 Rationale](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-타임아웃을-호출-경로별-현행-값으로-적는다) 에 있다.
+

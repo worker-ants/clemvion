@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-SYNTAX"
 title: "표현식 언어 — 문법 · 타입 · 함수"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "1f22aa5b694a52d304c60cc962232d5a829a64a67df3c9fa0e0b3410cc38ffc9"
+content_hash: "b9d3f36afa850509ed0389ace6ea70b42ee121073d594c6ef507150bcaa33695"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "72970214ad1d304225492f5fcd4d00f41f32fa8b39da788297f9985ba7bedba5"
-etag: "sha256-4ef734fb62d7e2eb12027842f3bcc9a81e275d15bc2fe62a1e98acda31c55f10"
+mirror_sha256: "c00f9af92d1c472270f48acbd9e752291dd2ca8e0a0761fd8d560d9af151cc18"
+etag: "sha256-3df18b17a0bf01d8b04d41ed8a4ef1e6bbac4cce3fef2c6c031235bfddbc8607"
 ---
 ## 개요
 
@@ -139,6 +139,7 @@ etag: "sha256-4ef734fb62d7e2eb12027842f3bcc9a81e275d15bc2fe62a1e98acda31c55f10"
 
 ### null 안전 접근
 
+- **없는 멤버는 `null` 이다.** 객체에 없는 속성, 배열 범위를 벗어난 인덱스, 값이 `undefined` 인 멤버를 읽으면 결과는 `null` 이다. 필드 값이 표현식 하나뿐이면 `null` 이 그대로 넘어가고 다른 글자와 섞이면 빈 문자열이 된다.
 - `$input.user.name` 에서 `$input.user` 가 `null` 이면 **에러가 난다**.
 - **Optional chaining `?.` 을 지원한다.** 중간 값이 `null`·`undefined` 면 체인 전체가 `null` 로 끝난다.
     - 멤버: `{{ $input.user?.name }}`. `user` 가 `null` 이면 결과는 `null`.
@@ -284,3 +285,11 @@ etag: "sha256-4ef734fb62d7e2eb12027842f3bcc9a81e275d15bc2fe62a1e98acda31c55f10"
 ## 구현 위치
 
 - `codebase/packages/expression-engine/src/**/*.ts` (토크나이저·파서·평가기·함수)
+
+## Rationale
+
+### 없는 멤버와 범위 밖 인덱스는 `null` 이다
+
+결정일: 2027-01-02
+
+평가기는 객체에 없는 키와 배열 범위 밖 인덱스를 읽으면 `null` 을 돌려준다. 문서에는 `undefined` 로 적혀 있어서 코드에 맞췄다. `null` 이나 `undefined` 인 값에서 다시 멤버를 읽으면 에러가 난다. 그럴 수 있는 자리에는 `?.` 를 쓴다.

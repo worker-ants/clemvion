@@ -8,9 +8,9 @@ Workflow structure, node configuration, and execution history live in the produc
 
 When you run a workflow, the **Run Results drawer** opens at the bottom. Failed nodes are outlined red; clicking one auto-selects the `Error` tab with the error message, stack, and the input that triggered it. For deeper dives, see [Run results](/docs/05-run-and-debug/run-results) and [Error handling](/docs/05-run-and-debug/error-handling).
 
-## Q3. I'm seeing `undefined is not an object` in an expression.
+## Q3. I'm seeing `Cannot read property 'title' of null` in an expression.
 
-This means the previous node's output shape differs from expectations. Double-check that the **entire access path** exists, e.g. `{{ $input.data.title }}`. For safety, use a ternary: `{{ $input.data ? $input.data.title : "default" }}`. Syntax and function list: [Expression cheatsheet](/docs/04-expression-language/cheatsheet).
+This means the previous node's output shape differs from expectations. Double-check that the **entire access path** exists, e.g. `{{ $input.data.title }}`. After a value that may be missing, use `?.` as in `{{ $input.data?.title }}`, which gives `null` instead of an error. To supply a default, use a ternary: `{{ $input.data ? $input.data.title : "default" }}`. Syntax and function list: [Expression cheatsheet](/docs/04-expression-language/cheatsheet).
 
 ## Q4. I want to temporarily disable a node.
 
