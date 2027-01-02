@@ -14,7 +14,7 @@ code: ["codebase/backend/src/nodes/integration/cafe24/cafe24-api.client.ts", "co
 ## Cafe24 통합은 어떤 가치를 주나요?
 
 - **하나의 인증으로 두 가지 사용처** — Cafe24 통합 한 개를 만들면 (a) 워크플로 캔버스의 `Cafe24` 노드와 (b) AI Agent 노드의 MCP 도구 양쪽에서 그대로 사용할 수 있어요. 두 경로의 토큰 갱신·요청 한도(leaky bucket)·활동 로그가 모두 통합돼 일원화됩니다.
-- **18개 카테고리 전체 커버** — 상품·주문·회원·카테고리·프로모션·적립금 등 Cafe24 Admin API 18개 카테고리의 모든 endpoint 를 메타데이터 기반 단일 노드로 호출해요. 자주 쓰는 작업은 Resource → Operation 두 번의 드롭다운으로 끝나요.
+- **18개 카테고리 전체 커버** — 상품·주문·회원·카테고리·프로모션·적립금 등 Cafe24 Admin API 18개 카테고리를 메타데이터 기반 단일 노드로 호출해요. 자주 쓰는 작업은 Resource → Operation 두 번의 드롭다운으로 끝나요. 아직 지원하지 않는 작업은 Operation 목록에 `(지원 예정)` 으로 표시되고 고를 수 없어요.
 - **AI Agent 자연어 호출** — Internal MCP Bridge 라는 in-process 방식을 통해 LLM 이 `"지난주 미발송 주문 가져와줘"` 같은 자연어 명령을 자동으로 적절한 endpoint 호출로 변환해 실행해요.
 
 ## Cafe24 통합 만들기

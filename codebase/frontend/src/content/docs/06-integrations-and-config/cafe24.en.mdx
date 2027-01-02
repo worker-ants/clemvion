@@ -3,7 +3,7 @@ This page walks you through registering a Korean e-commerce SaaS **Cafe24** mall
 ## Why use the Cafe24 integration?
 
 - **One credential, two surfaces** — a single Cafe24 integration is reused by (a) the `Cafe24` workflow node and (b) the AI Agent's MCP tool list. Token refresh, leaky-bucket rate limits, and activity logs are unified across both call paths.
-- **All 18 Admin API categories** — Product, Order, Customer, Category, Promotion, Mileage, ... every endpoint of Cafe24 Admin API is reachable through a single metadata-driven node. Most operations are two dropdowns away (Resource → Operation).
+- **All 18 Admin API categories** — Product, Order, Customer, Category, Promotion, Mileage, and the rest of the 18 Cafe24 Admin API categories are reachable through a single metadata-driven node. Most operations are two dropdowns away (Resource → Operation). Operations that are not supported yet appear in the Operation list as `(coming soon)` and cannot be selected.
 - **Natural-language AI calls** — through an in-process Internal MCP Bridge, the LLM can translate commands like *"give me last week's unshipped orders"* into the right endpoint call automatically.
 
 ## Create the integration
