@@ -3131,6 +3131,37 @@ describe("useExecutionEvents", () => {
         expect(mockToast.warning).not.toHaveBeenCalled();
       });
 
+      it("실시간 수신이 돌아오면 멈춤 안내를 닫는다", () => {
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        stop("exec-1");
+        expect(mockToast.dismiss).not.toHaveBeenCalled();
+
+        act(() =>
+          getHandler("execution.snapshot")({
+            executionId: "exec-1",
+            execution: createMockExecution({ status: "running" }),
+          }),
+        );
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+
+      it("멈춘 뒤 실행이 끝나면 안내를 닫고 지연 안내도 띄우지 않는다", () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        stop("exec-1");
+        mockToast.warning.mockClear();
+
+        act(() => {
+          useExecutionStore.getState().completeExecution();
+          useExecutionStore.getState().setPollingStoppedFor(null);
+        });
+        act(() => vi.advanceTimersByTime(15000));
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+        expect(mockToast.warning).not.toHaveBeenCalled();
+      });
+
       it("실행이 바뀌면 멈춤 안내를 닫는다", () => {
         const { rerender } = renderHook(
           ({ id }: { id: string }) => useExecutionEvents({ executionId: id }),

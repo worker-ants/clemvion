@@ -295,12 +295,17 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
     return isWorkflowOpen(workflowId);
   }, [workflowId, isRunning, isDirty, saveAndInvalidate]);
 
-  /** 실행을 시작하고 결과를 이 화면에 띄운다. 응답을 기다리는 동안 다른 워크플로우로 옮겼으면 띄우지 않는다. */
+  /**
+   * 실행을 시작하고 결과를 이 화면에 띄운다. 응답을 기다리는 동안 다른 워크플로우로 옮겼으면 띄우지 않는다.
+   * 띄웠는지를 돌려준다.
+   */
   const executeAndShow = useCallback(
-    async (id: string, body?: Parameters<typeof workflowsApi.execute>[1]) => {
+    async (id: string, body?: Parameters<typeof workflowsApi.execute>[1]): Promise<boolean> => {
       const response = await workflowsApi.execute(id, body);
       const { executionId } = (response.data as { data: { executionId: string } }).data;
-      if (isWorkflowOpen(id)) startExecution(executionId);
+      if (!isWorkflowOpen(id)) return false;
+      startExecution(executionId);
+      return true;
     },
     [startExecution],
   );
@@ -325,7 +330,12 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
       const parameterValues =
         (parsedInput.parameterValues as Record<string, unknown> | undefined) ??
         (parsedInput.parameters as Record<string, unknown> | undefined);
-      await executeAndShow(workflowId, { input: parsedInput, parameterValues });
+      const shown = await executeAndShow(workflowId, {
+        input: parsedInput,
+        parameterValues,
+      });
+      // 옮겨 간 워크플로우의 입력 창이 떠 있을 수 있다.
+      if (!shown) return;
       setRunWithInputOpen(false);
       setHistoryPickerOpen(false);
       setJsonInput("{}");

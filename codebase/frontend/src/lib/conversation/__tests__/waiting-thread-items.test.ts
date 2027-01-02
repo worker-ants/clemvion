@@ -221,6 +221,36 @@ describe("itemsOfWaitingThread — LLM 호출 기록 (CLE-T-QEAJ4P)", () => {
     ]);
   });
 
+  it("스레드에 없는 답의 기록을 앞 노드의 같은 답에 붙이지 않는다", () => {
+    const items = waitingItems({
+      turns: [
+        turn("b", "ai_user", "질문", 4),
+        turn("b", "ai_assistant", "네", 5),
+      ],
+      messages: [user("첫 질문"), answer("네"), user("질문"), answer("네")],
+      turnRecords: [record(1, "첫째"), record(2, "둘째 턴")],
+    });
+
+    expect(recordsOf(items)).toEqual([
+      ["네", undefined],
+      ["네", "둘째 턴"],
+    ]);
+  });
+
+  it("앞 메시지가 지워진 대화에서 마지막 질문에 답이 없으면 기록을 그 앞 답에 붙인다", () => {
+    const items = waitingItems({
+      turns: [...twoTurns, turn("b", "ai_user", "질문 3", 8)],
+      messages: [...twoTurnMessages.slice(2), user("질문 3")],
+      turnRecords: [record(2, "둘째 턴")],
+    });
+
+    expect(recordsOf(items)).toEqual([
+      ["네", undefined],
+      ["답 1", undefined],
+      ["답 2", "둘째 턴"],
+    ]);
+  });
+
   it("기록이 없으면 답에 빈 기록을 붙이지 않는다", () => {
     const items = waitingItems({ turns: twoTurns, messages: twoTurnMessages });
 

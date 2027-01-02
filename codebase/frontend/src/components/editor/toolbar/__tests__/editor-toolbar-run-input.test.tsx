@@ -194,6 +194,8 @@ describe("EditorToolbar — Run with Input (§2.2)", () => {
 
       expect(executeMock).toHaveBeenCalledTimes(1);
       expect(executionState.startExecution).not.toHaveBeenCalled();
+      // 지금 연 워크플로우에서 쓰던 입력은 그대로 둔다.
+      expect(screen.getByTestId("run-with-input-submit")).toBeInTheDocument();
     });
   });
 

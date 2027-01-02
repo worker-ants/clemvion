@@ -5,6 +5,7 @@ import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-
 import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import {
+  selectShouldPoll,
   shouldUpdateStatus,
   useExecutionStore,
   type ConversationItem,
@@ -50,6 +51,9 @@ import { assertNever } from "@/lib/utils/exhaustive";
 import { sopTraceEventsFromPayload } from "@/lib/sop-trace/sop-trace-events";
 import { useSopTraceStore } from "../stores/sop-trace-store";
 import { useT } from "@/lib/i18n";
+
+/** 연결 지연 안내와 멈춤 안내가 함께 쓰는 토스트 */
+const CONNECTION_TOAST_ID = "ws-connection-warning";
 
 interface UseExecutionEventsOptions {
   executionId: string | null;
@@ -1292,6 +1296,9 @@ export function useExecutionEvents({
   const pollingStopped = useExecutionStore(
     (s) => executionId !== null && s.pollingStoppedFor === executionId,
   );
+  const nothingToReceive = useExecutionStore(
+    (s) => s.executionId === executionId && !selectShouldPoll(s),
+  );
 
   // 10초 무수신 → 폴링 대체. 기다리는 동안(`awaiting`)만 잰다. 실행이 바뀌거나 연결이 끊겨
   // 다시 기다리기 시작하면 처음부터 잰다. 구독 실패로 이미 폴링 중이면 잴 것이 없다.
@@ -1321,6 +1328,7 @@ export function useExecutionEvents({
   //    토스트는 그대로 10초 뒤에 뜬다(만료 토큰 재연결처럼 곧 회복되는 실패에서 깜빡이지 않게)
   //  - 폴링도 회복할 수 없는 실패로 멈춤(에디터): 기다리지 않고 「갱신이 멈췄다」로 바꾼다. 같은
   //    id 라 지연 안내가 남지 않는다. 실행이 바뀌거나 실시간 수신이 돌아오면 바로 닫는다
+  //  - 실행이 끝남: 더 받을 것이 없으므로 띄우지 않고 떠 있던 안내도 닫는다
   //
   // 10초는 느린 dev · cold-start 환경을 고려한 값이다(예전 5초).
   useEffect(() => {
@@ -1331,27 +1339,31 @@ export function useExecutionEvents({
       // 않도록, 짧은 지연 후 dismiss 한다. 지연 내에 다시 미수신되면(effect 재실행)
       // cleanup 이 이 타이머를 취소해 warning 이 유지된다.
       const dismissTimer = setTimeout(() => {
-        toast.dismiss("ws-connection-warning");
+        toast.dismiss(CONNECTION_TOAST_ID);
       }, 1000);
       return () => clearTimeout(dismissTimer);
+    }
+    if (nothingToReceive) {
+      toast.dismiss(CONNECTION_TOAST_ID);
+      return;
     }
     if (pollingStopped) {
       toast.warning(t("executions.realtimeStopped"), {
         duration: Infinity,
-        id: "ws-connection-warning",
+        id: CONNECTION_TOAST_ID,
       });
       return () => {
-        toast.dismiss("ws-connection-warning");
+        toast.dismiss(CONNECTION_TOAST_ID);
       };
     }
     const warnTimer = setTimeout(() => {
       toast.warning(t("executions.realtimeFallback"), {
         duration: Infinity,
-        id: "ws-connection-warning",
+        id: CONNECTION_TOAST_ID,
       });
     }, REALTIME_TIMEOUT_MS);
     return () => clearTimeout(warnTimer);
-  }, [executionId, receivingRealtime, pollingStopped, t]);
+  }, [executionId, receivingRealtime, nothingToReceive, pollingStopped, t]);
 
   return {
     isConnected,

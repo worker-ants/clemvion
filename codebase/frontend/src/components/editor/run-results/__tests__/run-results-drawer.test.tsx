@@ -310,8 +310,6 @@ describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
   });
 });
 
-// CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」: `render_form` 폼.
-// 요약 화면(SummaryView)과 대화 항목을 고른 화면(SelectedItemDetail) 모두 `promptRender` 로 값을 채운다.
 // CLE-T-FQS5KV — 실시간 연결이 이어진 에디터는 폴링하지 않으므로 실패를 알면 실행을 한 번 조회한다.
 describe("RunResultsDrawer — 버튼 응답 실패", () => {
   const buttonConfig = {
@@ -395,6 +393,8 @@ describe("RunResultsDrawer — 버튼 응답 실패", () => {
   });
 });
 
+// CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」: `render_form` 폼.
+// 요약 화면(SummaryView)과 대화 항목을 고른 화면(SelectedItemDetail) 모두 `promptRender` 로 값을 채운다.
 describe("RunResultsDrawer — render_form 폼 제출 실패", () => {
   const FORM_PRESENTATION = {
     type: "form",
