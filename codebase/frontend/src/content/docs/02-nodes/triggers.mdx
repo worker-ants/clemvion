@@ -318,7 +318,7 @@ Idempotency-Key: <client-uuid>   // 권장
 지원하는 `command` 5종이에요.
 
 <FieldTable rows={[
-  { name: "submit_form", required: false, type: "Form 노드", description: "`nodeId` 와 `data: { [field]: value }` 동봉. 검증 실패는 `400 VALIDATION_ERROR` + `error.details[{ field, message, code }]` 로 돌아오며 실행 상태는 그대로 유지돼서 재제출이 가능해요.", default: "-" },
+  { name: "submit_form", required: false, type: "Form 노드 · AI Agent", description: "`nodeId` 와 `data: { [field]: value }` 동봉. 검증 실패는 `400 VALIDATION_ERROR` + `error.details[{ field, message, code }]` 로 돌아오며 실행 상태는 그대로 유지돼서 재제출이 가능해요. AI Agent 가 `render_form` 으로 띄운 폼도 이 명령으로 답해요(`submit_message` 도 가능). 이때 `interactionType` 은 `ai_conversation` 이고 폼은 `nodeOutput.conversationConfig.pendingFormToolCall`(`toolCallId` · `formConfig`)에 실려요. `400 VALIDATION_ERROR` 필드 검증은 Form 노드에만 적용돼요. AI Agent 가 띄운 폼의 값은 서버가 검증하지 않으니, 필수 값이나 형식이 중요하면 그 값을 쓰는 다음 단계에서 확인하세요.", default: "-" },
   { name: "click_button", required: false, type: "Carousel / Table / Chart / Template (버튼)", description: "`nodeId`, `buttonId` 동봉. 특정 버튼이 눌린 효과를 줘요.", default: "-" },
   { name: "submit_message", required: false, type: "AI Agent · Information Extractor (Multi Turn)", description: "`nodeId`, `message` 동봉. 사용자 메시지를 보내고 다음 어시스턴트 응답을 기다려요.", default: "-" },
   { name: "end_conversation", required: false, type: "AI Agent · Information Extractor (Multi Turn)", description: "`nodeId`, `reason?` 동봉. 대화 세션을 명시 종료해 워크플로우를 다음 단계로 진행시켜요.", default: "-" },

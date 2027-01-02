@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND"
 title: "EIA 수신 API와 SSE"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-EIAIN-001", "REQ-EIAIN-002", "REQ-EIAIN-003", "REQ-EIAIN-004", "REQ-EIAIN-005", "REQ-EIAIN-006", "REQ-EIAIN-007", "REQ-EIAIN-008", "REQ-EIAIN-009", "REQ-EIAIN-010", "REQ-EIAIN-011", "REQ-EIAIN-012", "REQ-EIAIN-013", "REQ-EIAIN-014", "REQ-EIAIN-015", "REQ-EIAIN-016", "REQ-EIAIN-017", "REQ-EIAIN-018", "REQ-EIAIN-019", "REQ-EIAIN-020", "REQ-EIAIN-021", "REQ-EIAIN-022", "REQ-EIAIN-023", "REQ-EIAIN-024", "REQ-EIAIN-025", "REQ-EIAIN-026", "REQ-EIAIN-027", "REQ-EIAIN-028", "REQ-EIAIN-029", "REQ-EIAIN-030", "REQ-EIAIN-031", "REQ-EIAIN-032", "REQ-EIAIN-033", "REQ-EIAIN-034", "REQ-EIAIN-035", "REQ-EIAIN-036", "REQ-EIAIN-037", "REQ-EIAIN-038", "REQ-EIAIN-039", "REQ-EIAIN-040", "REQ-EIAIN-041", "REQ-EIAIN-042", "REQ-EIAIN-043", "REQ-EIAIN-044", "REQ-EIAIN-045", "REQ-EIAIN-046", "REQ-EIAIN-047", "REQ-EIAIN-048", "REQ-EIAIN-049"]
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "a529692697d7f38b531199f3e4c7f6d5c9a2063eb1e7b4ef74dbef583f8f1090"
+content_hash: "2d69f0b834c8afb3d630227b22945a0e42f9d9ec57ccc5d77245cebcfd5153e3"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/5-system/14-external-interaction-api.md"]
-mirror_sha256: "7b1316199b807b776465b1dca8d38b30d2f575e81ecccf8c97b1a75ec5e08e7f"
-etag: "sha256-9a3fe976426852d731bc4ef17a8b14d642d031ab6247a47984c9f29972aca324"
+mirror_sha256: "ffa43773df6c3c9264e321a765335dfad501d540897550413e4bab42144cbfbb"
+etag: "sha256-33e32e0e50bdce00a0b8e985a0e86233cb9ca7d4f56ea47f40125778a41f55b6"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/14-external-interaction-api.md` (§3.2, §5, §11, Rationale R3·R5·R8·R11·R13·R14·R16·R17 앞부분·R18·R-replay-unavailable) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -146,7 +146,6 @@ etag: "sha256-9a3fe976426852d731bc4ef17a8b14d642d031ab6247a47984c9f29972aca324"
 ## 미결 사항
 
 - **종료된 실행에 명령을 보냈을 때의 정상 응답 코드**: EIA-IN-12 는 `410 Gone` 이라 적는다. 한편 실행이 끝나면 실행 단위 토큰을 즉시 블랙리스트에 올리고(종료 시 폐기), 가드는 핸들러 전에 블랙리스트 토큰을 `401 TOKEN_REVOKED` 로 막는다. 그래서 실행 단위 토큰의 정상 경로는 `401` 이고 `410` 은 폐기가 빠졌을 때나 트리거 단위 토큰(종료 때 폐기되지 않음)일 때 나온다. [웹채팅 인증과 세션](../CLE-WEBCHAT/CLE-WEBCHAT-SESSION.md) 은 명령 응답 `410` 만 종료 신호로 다루고 명령 `401` 처리를 정하지 않는다. 정상 경로 코드를 하나로 정할지, 두 코드를 모두 종료 신호로 문서화할지 결정 필요.
-- **`ai_form_render` 가 외부에서 어떻게 보이는가**: [인터랙션 타입 레지스트리](CLE-IX-TYPES.md#미결-사항) 참조.
 
 ## 구현 위치
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "1bc13340a0fb8abc176c6cfcdf843429c175c908d5381ac92271f180d8a84629"
+content_hash: "445508af1c93b088d6aee2361f9e7d12e4e5cd9fc4b00cd49048ab9c48d045f2"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "2bea1d08a16a5693ccfa8bece47375a4c2dedc025737ca4bc2fcd128f845afd2"
-etag: "sha256-7fc08d7d248863f1d48cfa168a189b2f5ff93876176a5f42f31900c9ee80974f"
+mirror_sha256: "f1b797b6fbf0892a2b52ba415c15cf77831c9c975a757a628128126a85241597"
+etag: "sha256-6fa8bb6837602c36b3403f611bfe7b0c3722d797d56b3f15c118700a0fb6c68e"
 ---
 ## 개요
 
@@ -121,7 +121,7 @@ interface SopPendingChoice {
 - `codebase/frontend/src/lib/conversation/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`
 - `codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx` 편집기 카드와 선택지 버튼, `codebase/frontend/src/lib/stores/execution-store.ts` 카드 응답 뒤 카드만 내리는 `resumeFromSopConfirmation`
 - `codebase/frontend/src/lib/i18n/dict/ko/editor.ts` · `codebase/frontend/src/lib/i18n/dict/en/editor.ts` 편집기 카드 문구 `sopCard`
-- `codebase/channel-web-chat/src/lib/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`, `codebase/channel-web-chat/src/widget/use-eia-session.ts` 카드 응답 `respondToSopCard`
+- `codebase/channel-web-chat/src/lib/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`, `codebase/channel-web-chat/src/widget/use-session-commands.ts` 카드 응답 `respondToSopCard`
 - `codebase/channel-web-chat/src/widget/components/sop-card.tsx` 위젯 카드, `codebase/channel-web-chat/src/lib/i18n/catalog.ts` 카드 문구 `sop.*`
 
 ## Rationale

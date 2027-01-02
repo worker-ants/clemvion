@@ -1,4 +1,4 @@
-// EIA 클라이언트 — 위젯이 EIA 외부 표면(webhook + REST + SSE)을 호출. SoT: spec/5-system/14, 7-channel-web-chat/0-architecture §3.
+// EIA 클라이언트 — 위젯이 EIA 외부 표면(webhook + REST + SSE)을 호출. 스펙: CLE-IX, CLE-WEBCHAT-ARCH.
 // 브라우저 fetch + EventSource 사용. 테스트 위해 DI 가능.
 
 import type { BootIdentity, ExecutionStatus, HookStartResponse, InteractCommand, InteractionEndpoints } from "./eia-types";
@@ -198,6 +198,19 @@ export function isIdentityInvalidError(err: unknown): boolean {
   if (!(err instanceof EiaError) || err.status !== 401) return false;
   const body = err.detail as { error?: { code?: unknown } } | undefined;
   return body?.error?.code === "WEBCHAT_IDENTITY_INVALID";
+}
+
+/** 시작을 받지 않는 상태의 서버 코드. 인스턴스(트리거)가 꺼졌거나 연결 워크플로우가 비활성이다. */
+const START_UNAVAILABLE_CODES: ReadonlySet<unknown> = new Set(["TRIGGER_INACTIVE", "WORKFLOW_INACTIVE"]);
+
+/**
+ * 시작 요청이 「지금은 받지 않는다」로 거부됐는가. `410` 이고 본문 `error.code` 가 `TRIGGER_INACTIVE` 나
+ * `WORKFLOW_INACTIVE` 면 참이다(REQ-WCWIDGET-057). 둘 중 어느 쪽인지는 돌려주지 않는다. 방문자에게 알리지 않기 때문이다.
+ */
+export function isStartUnavailableError(err: unknown): boolean {
+  if (!(err instanceof EiaError) || err.status !== 410) return false;
+  const body = err.detail as { error?: { code?: unknown } } | undefined;
+  return START_UNAVAILABLE_CODES.has(body?.error?.code);
 }
 
 /**

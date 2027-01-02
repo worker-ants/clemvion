@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isActiveConversationPhase,
   isTextInputSurface,
   type WidgetState,
 } from "@/lib/widget-state";
+import { pendingAiFormOf } from "@/lib/ai-form";
+import { classifyPresentation } from "@/lib/presentation";
+import type { DisplayMessage } from "@/lib/conversation";
 import type { BootMessage } from "../host-bridge";
 import { useTranslation, type WidgetTranslationKey } from "@/lib/i18n";
 import { Composer } from "./composer";
@@ -60,9 +63,18 @@ function buttonsOf(config: Record<string, unknown> | undefined): ButtonDef[] {
   return Array.isArray(raw) ? (raw as ButtonDef[]) : [];
 }
 
+/**
+ * 그릴 것이 있는 메시지인지. AI 가 글 없이 폼만 띄운 턴의 메시지에는 폼 표시물만 있고, 폼은 말풍선이 아니라
+ * 대기 표면에 그리므로 빈 말풍선이 남는다.
+ */
+function hasBubble({ text, presentations }: DisplayMessage): boolean {
+  return text !== "" || !presentations || presentations.some((p) => classifyPresentation(p) !== null);
+}
+
 export function Panel({ state, config, actions }: PanelProps) {
   const t = useTranslation();
-  const { messages, pending, phase, error, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen } = state;
+  const { messages, pending, phase, error, unavailable, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen, aiFormSent } = state;
+  const aiForm = pendingAiFormOf(pending);
   const isEnded = phase === "ended";
   const fresh = messages.length === 0;
   const welcomeSuggestions = config.welcome?.suggestions ?? config.launcher?.suggestions ?? [];
@@ -70,6 +82,12 @@ export function Panel({ state, config, actions }: PanelProps) {
   const showSessionControls = isActiveConversationPhase(phase);
   // 새 대화/종료 실행 전 가벼운 확인(2단계) — 진행 중 대화·히스토리 유실 오조작 방지(§3.1).
   const [confirming, setConfirming] = useState<ConfirmKind | null>(null);
+
+  // 실패 안내는 본문 맨 아래에 뜬다. 긴 폼을 제출하다 실패하면 화면 밖이라 안내가 보이는 자리로 옮긴다.
+  const commandFailedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (commandFailed) commandFailedRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [commandFailed]);
 
   return (
     <section className="wc-panel" aria-label={t("panel.ariaLabel")}>
@@ -134,14 +152,17 @@ export function Panel({ state, config, actions }: PanelProps) {
         )}
 
         <ul className="wc-messages">
-          {messages.map((m, i) => (
-            <li key={i} className={`wc-bubble-msg wc-${m.role}`} data-source={m.source}>
-              {m.text}
-              {m.presentations && (
-                <PresentationList presentations={m.presentations} onButton={actions.clickButton} />
-              )}
-            </li>
-          ))}
+          {messages.map(
+            (m, i) =>
+              hasBubble(m) && (
+                <li key={i} className={`wc-bubble-msg wc-${m.role}`} data-source={m.source}>
+                  {m.text}
+                  {m.presentations && (
+                    <PresentationList presentations={m.presentations} onButton={actions.clickButton} />
+                  )}
+                </li>
+              ),
+          )}
         </ul>
 
         {/* SOP 확인 카드 · 선택지 — 마지막 응답 아래. 텍스트 입력 표면(ai_conversation)의 conversationConfig 에
@@ -153,6 +174,19 @@ export function Panel({ state, config, actions }: PanelProps) {
             generation={sopWaitGen}
             onRespond={actions.respondToSopCard}
             onChoose={actions.submitMessage}
+          />
+        )}
+
+        {/* AI 가 띄운 폼. 폼 대신 글로 답해도 되므로 입력창을 열어 둔다(CLE-NODE-PRES-COMMON-TOOLS). key 가 폼마다
+            달라(도구 호출 ID 가 있을 때) 다음 폼에 앞 폼에 쓴 값이 남지 않고, 같은 폼이 이어지는 동안은 쓰던 값이 남는다.
+            글을 보내 폼이 사라졌다가 전송 실패로 돌아오면 새로 그려서 값이 비어 있다. */}
+        {aiForm && (
+          <DynamicForm
+            key={aiForm.key}
+            config={aiForm.config}
+            fieldErrors={fieldErrors}
+            disabled={aiFormSent !== undefined}
+            onSubmit={actions.submitForm}
           />
         )}
 
@@ -169,8 +203,14 @@ export function Panel({ state, config, actions }: PanelProps) {
           </div>
         )}
 
+        {/* key 가 노드마다 달라 Form 노드가 잇따라 와도 앞 폼에 쓴 값이 남지 않는다. */}
         {pending?.type === "form" && (
-          <DynamicForm config={pending.config} fieldErrors={fieldErrors} onSubmit={actions.submitForm} />
+          <DynamicForm
+            key={pending.nodeId}
+            config={pending.config}
+            fieldErrors={fieldErrors}
+            onSubmit={actions.submitForm}
+          />
         )}
 
         {fresh && welcomeSuggestions.length > 0 && (
@@ -185,11 +225,15 @@ export function Panel({ state, config, actions }: PanelProps) {
           </div>
         )}
 
-        {/* 렌더되는 에러는 항상 generic(use-widget ERROR 경로) — BLOCKED 코드는 blocked phase 라 미렌더. */}
-        {error && <div className="wc-error" role="alert">{t("error.generic")}</div>}
+        {/* 렌더되는 에러는 ERROR 경로뿐이고 문구는 catalog 두 가지다. BLOCKED 코드는 blocked phase 라 보이지 않는다. */}
+        {error && (
+          <div className="wc-error" role="alert">
+            {t(unavailable ? "error.unavailable" : "error.generic")}
+          </div>
+        )}
         {/* 명령 실패는 대화를 끝내지 않는다 — 같은 표면에서 다시 보낸다(REQ-WCWIDGET-053). 서버 원문은 보이지 않는다. */}
         {commandFailed && !isEnded && (
-          <div className="wc-error" role="alert">
+          <div ref={commandFailedRef} className="wc-error" role="alert">
             {t("error.commandFailed")}
           </div>
         )}

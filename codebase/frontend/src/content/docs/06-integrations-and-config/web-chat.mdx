@@ -12,6 +12,7 @@ spec:
 code:
   - codebase/frontend/src/app/(main)/w/[slug]/web-chat/page.tsx
   - codebase/frontend/src/components/web-chat/identity-verification-card.tsx
+  - codebase/frontend/src/components/web-chat/workflow-inactive.tsx
 ---
 
 이 페이지에서는 웹채팅 콘솔을 사용해 임베드 위젯을 만들고, 외형을 설정하고, 자기 웹사이트에 삽입하는 방법을 설명해요.
@@ -172,8 +173,19 @@ CDN 스니펫이나 npm 패키지로 위젯을 직접 통합하거나 자체 UI(
 
 **더보기 → 활성화** 또는 **비활성화**를 선택해 인스턴스를 켜고 끌 수 있어요.
 
-- **활성** 상태면 설치 스크립트를 통해 대화가 가능해요.
-- **비활성** 상태면 목록에 **비활성** 배지가 표시되고, 위젯은 응답하지 않아요.
+- 인스턴스와 연결된 워크플로우가 모두 **활성**이면 설치 스크립트를 통해 대화할 수 있어요.
+- 인스턴스가 **비활성**이면 목록에 **비활성** 배지가 표시되고, 새 대화가 시작되지 않아요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/web-chat/workflow-inactive.tsx"
+  symbol="WorkflowInactiveNotice"
+  describes="연결된 워크플로우가 비활성일 때 보이는 안내와 워크플로우 열기 링크"
+/>
+
+인스턴스가 활성이어도 연결된 워크플로우가 비활성이면 새 대화가 시작되지 않아요. 이때 목록 행과 상세 화면 머리글에 **워크플로우 비활성** 배지가 표시돼요. 상세 화면 위쪽에는 **새 대화가 시작되지 않아요** 안내와 **워크플로우 열기** 링크가 나와요. 워크플로우를 활성화하면 배지와 안내가 사라져요.
+
+인스턴스나 워크플로우가 비활성일 때 방문자가 새 대화를 시작하려고 하면 **지금은 채팅을 이용할 수 없어요.** 라는 문구가 보여요. 어느 쪽이 비활성인지는 위젯 화면에 구분해서 보여 주지 않아요. 런처 버튼은 그대로 보여요.
 
 <Callout type="note">
 활성·비활성 전환은 **편집자(editor) 이상** 역할이 필요해요.

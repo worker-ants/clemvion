@@ -1012,7 +1012,12 @@ describe('TriggersService.findAll — schedule 목록 enrichment (V-10)', () => 
         name: 'hook',
         notificationSecretV2: 'wsk_should_not_leak',
         chatChannelTokenV2: 'secret://triggers/w-trig/bot-token.v2',
-        workflow: { id: 'wf-1', name: 'WF', description: 'internal' },
+        workflow: {
+          id: 'wf-1',
+          name: 'WF',
+          isActive: false,
+          description: 'internal',
+        },
       } as unknown as Trigger,
     ]);
 
@@ -1021,8 +1026,8 @@ describe('TriggersService.findAll — schedule 목록 enrichment (V-10)', () => 
 
     expect(row).not.toHaveProperty('notificationSecretV2');
     expect(row).not.toHaveProperty('chatChannelTokenV2');
-    // 조인된 workflow 는 참조 2필드로 좁혀진다 — `description` 은 남지 않는다.
-    expect(Object.keys(row.workflow as object).sort()).toEqual(['id', 'name']);
+    // 조인된 workflow 는 참조 3필드로 좁혀진다. `description` 은 남지 않는다.
+    expect(row.workflow).toEqual({ id: 'wf-1', name: 'WF', isActive: false });
   });
 
   // 목록 경로도 같은 관문을 지난다(`findOneDetail` 과 다른 코드 경로). NERV Task `CLE-T-H0GF4K`.

@@ -126,7 +126,7 @@ function asTotalCount(v: unknown): number | undefined {
 }
 
 // AI render_* 의 PresentationPayload 유효 종류 — classifyPresentation fast-path guard.
-// (form 제외: form 은 presentations[] 가 아니라 waiting_for_input(ai_form_render) 경로로 오며 별도 UI 가 렌더.)
+// (form 제외: 입력할 폼은 대기 표면의 pendingFormToolCall 로 그린다(ai-form.ts). presentations[] 에 실린 form 은 그리지 않는다.)
 const PRESENTATION_KINDS = new Set<PresentationKind>(["carousel", "table", "chart", "template"]);
 
 // PresentationPayload.truncation 의 허용 키 (AI Agent §7.10 의 type block). output 병합은 이 4개로 한정한다 —

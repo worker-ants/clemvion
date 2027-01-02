@@ -37,6 +37,9 @@ export interface BootConfig {
  * 회원이 바뀐 재부팅(로그아웃 · 로그인 · 다른 회원)은 이전 대화를 버리고 새로 시작한다. 같은 `userId` 의
  * 재부팅은 대화를 유지하고 새 서명을 다음 시작에 쓴다. 서명 유효 기간은 24시간이라 SPA 는 그 전에 새 서명으로
  * `boot` 를 다시 보낸다.
+ *
+ * 위젯의 `BootIdentity`(`codebase/channel-web-chat/src/lib/eia-types.ts`)와 짝이다. 필드를 바꾸면 함께 바꾼다.
+ * 위젯의 `boot-decision.test.ts` 가 두 선언의 타입을 대조한다.
  */
 export interface BootIdentity {
   /** 바뀌지 않는 회원 ID. 1~128자. 숫자 회원 번호도 문자열로 보낸다. 이메일 · 전화번호는 넣지 않는다. */

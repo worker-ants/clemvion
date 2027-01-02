@@ -36,7 +36,7 @@ export { refreshDelayMs, TOKEN_REFRESH_LEAD_MS, TOKEN_REFRESH_MIN_DELAY_MS } fro
  *
  * 거절 시 **그 필드만 버린다**(부팅 자체를 막지 않는다) — 쿼리 경로의 기존 동작과 대칭이다.
  *
- * 거절한 필드는 여기서 `console.warn` 으로 남긴다. `apiBase` 가 결국 없으면 `applyBootConfig`(`use-eia-session.ts`) 가
+ * 거절한 필드는 여기서 `console.warn` 으로 남긴다. `apiBase` 가 결국 없으면 `applyBootConfig`(`use-boot-config.ts`) 가
  * 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다
  * (부팅은 계속한다. 이유는 `applyBootConfig` JSDoc, CLE-T-6AFCCP).
  *

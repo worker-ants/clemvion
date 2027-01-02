@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE-API"
 title: "트리거 관리 — API 와 PATCH 계약"
 type: "design"
-version: 12
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-MANAGE"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-MANAGE"]
 area: "CLE-TRIG"
-content_hash: "72a24ccef12ae51a77f9fa76703149295031a1f29c105278f8eb303797b155f4"
+content_hash: "cb4d8e47ae94dc61e79d71f16ab088f2febcf934747f45acd54940e4df6ea953"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-XVDRT1"
 source_paths: []
-mirror_sha256: "cb9929e77a55b5390519a5309fe06badaa7238895205136c7efd07ab13447555"
-etag: "sha256-8c3bb2b463a54f63cf48abe5f80b6946f519353c59ba02e330bf5e1b03978802"
+mirror_sha256: "eeb4386611f627f57ec46368e7584702f24d647273fcdf8b6f49ee0813ac0521"
+etag: "sha256-0d450a2b3d0bb69a1008af66f2a0801f409c4cd198eb93dccff0d5e494c1941d"
 ---
 ## 개요
 
@@ -90,7 +90,8 @@ etag: "sha256-8c3bb2b463a54f63cf48abe5f80b6946f519353c59ba02e330bf5e1b03978802"
 - PATCH 는 일반 경로와 `chatChannel` 이 실린 경로 모두 `workflow` 를 채운다. `chatChannel` 재조회는 `workflow` 관계를 함께 싣는다.
 - e2e 가 네 반환 경로를 다섯 케이스(양성 4, 생성 음성 1)로 고정한다. PATCH 는 일반과 `chatChannel` 두 케이스다. 스케줄 쪽 자매 참조도 같은 방식으로 고정한다([스케줄](CLE-TRIG-SCHEDULE.md)).
 - 이 캐너리가 고정하는 것은 계약이 아니라 현재 구현이다([Rationale](#rationale) «응답 형태 캐너리가 고정하는 것은 구현이다»).
-- 이 참조는 `id` 와 `name` 을 담는다. 스케줄 응답의 자매 참조는 `name` 하나만 담는다. 이 차이는 의도한 것이다(스케줄 화면은 이름만 표시한다). 한쪽을 다른 쪽으로 바꾸지 않는다.
+- 이 참조는 `id` · `name` · `isActive`(연결 워크플로우의 활성 여부)를 담는다. 스케줄 응답의 참조는 `name` 만 담는다. 스케줄 화면은 이름만 표시하므로 의도한 차이다.
+- `isActive` 는 [웹채팅 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md)이 쓴다. 늘 싣고 필수로 선언한다(§5.5). 콘솔은 값이 없으면 모르는 것으로 다룬다.
 
 `secrets` 도 키 생략형이다([HTTP API 규약 §5.5](../CLE-API/CLE-API-CONV.md#55-부재-표현-null-과-키-생략) 기준 (b)). 그 응답에서만 생기는 일회성 값이기 때문이다. 서버가 첫 비밀을 발급한 생성 · PATCH 응답에만 `secrets` 가 있다. 안의 `notificationSigningSecret` · `interactionToken` 도 키 생략형이고 그 응답이 실제로 발급한 것만 실린다. 응답 DTO 는 `TriggerIssuedSecretsDto` 다. 평문이 놓이는 자리는 [API](#api) 표 아래 문단이 정한다.
 
@@ -107,7 +108,7 @@ etag: "sha256-8c3bb2b463a54f63cf48abe5f80b6946f519353c59ba02e330bf5e1b03978802"
 - `codebase/backend/src/repo-guards/__tests__/fixtures/endpoint-path-save*.ts` (위 가드가 잡아야 하는 미래핑 형태의 대조군)
 - `codebase/backend/test/trigger-workflow-ref.e2e-spec.ts` (응답 형태의 다섯 케이스)
 - `codebase/backend/test/schedule-trigger.e2e-spec.ts` (스케줄 유형에 대한 `TriggerDto.workflow` 계약. 목록·PATCH)
-- `codebase/backend/src/shared/testing/trigger-workflow-ref*.ts` (단언의 정본: 키셋 `['id','name']`·비밀 컬럼 목록)
+- `codebase/backend/src/shared/testing/trigger-workflow-ref*.ts` (단언의 정본: 키셋 `['id','name','isActive']`·비밀 컬럼 목록)
 - `codebase/backend/test/trigger-config-internal-fields.e2e-spec.ts` (원시 `config` 에 다른 트리거의 봇 토큰 참조를 심고 재발급해도 그 트리거의 비밀이 그대로인지)
 - `codebase/backend/test/trigger-raw-config-contract.e2e-spec.ts` (원시 `config` 계약. 타입 키 · `secret://` 값의 거부와 검사 순서, PATCH 의 `config` 바로 아래 키 단위 병합, 외부 인터랙션 카드가 응답의 `signing` 을 되보내도 저장된 `secretRef` 와 알림 서명 시크릿이 그대로인지)
 

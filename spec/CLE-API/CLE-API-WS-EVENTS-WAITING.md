@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-WAITING"
 title: "WebSocket 이벤트와 명령 — 입력 대기 이벤트"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "378ecdf8813cac4c14e4c97a0af7f3d5d16ce6b27761598eca760234e6500245"
+content_hash: "e85cb392031b78a59d2ebebee639d86d3fb200694ad6c95842618bbe25446dc5"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "dd0bcc5fe50559ba604bd647ce1bad6f5f572cf9d0a261a539375e3ea5a0950c"
-etag: "sha256-91c43c70540b146d4cdbf03a4aaeed9db600b2904d8ce87d2c724bfb23cb413e"
+mirror_sha256: "2745db7c2cb0ff9127a2c61488dc39938c4cd1acfa519e60183e88cd7ecd14ad"
+etag: "sha256-8342f1b3cc50cbba579b98ce9ac9acb7f4bb3f4b9c2eec57efaa78e6f645a28a"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -26,7 +26,7 @@ etag: "sha256-91c43c70540b146d4cdbf03a4aaeed9db600b2904d8ce87d2c724bfb23cb413e"
 
 원문 §4 의 번호를 그대로 쓴다. §4.1~§4.4 와 §4.6 은 [WebSocket 이벤트와 명령 — AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) 에 있다.
 
-`interactionType`(대기 표면, `WaitingInteractionType`) 필드로 Form 노드, 버튼 Presentation 노드, AI 에이전트 멀티턴, SOP 에이전트 노드를 가른다. 엔진 값은 다섯 개다. `sop_confirmation` 은 외부 세 경로(상태 조회 · SSE · 알림 웹훅)에서 `ai_conversation` 으로 합친다([엔진 다섯 값과 외부 세 값](../CLE-IX/CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). `ai_form_render` 의 외부 표현은 [인터랙션 타입 레지스트리 「미결 사항」](../CLE-IX/CLE-IX-TYPES.md#미결-사항)을 따른다.
+`interactionType`(대기 표면, `WaitingInteractionType`) 필드로 Form 노드, 버튼 Presentation 노드, AI 에이전트 멀티턴, SOP 에이전트 노드를 가른다. 엔진 값은 다섯 개다. `ai_form_render` 와 `sop_confirmation` 은 외부 세 경로(상태 조회 · SSE · 알림 웹훅)에서 `ai_conversation` 으로 합친다([엔진 다섯 값과 외부 세 값](../CLE-IX/CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)).
 
 **실제 wire 필드 이름 주의 (fanout 봉투)**: 아래 JSON 은 논리 구조 표기다.
 
@@ -83,7 +83,7 @@ etag: "sha256-91c43c70540b146d4cdbf03a4aaeed9db600b2904d8ce87d2c724bfb23cb413e"
 
 | 필드 | 설명 |
 |------|------|
-| `interactionType` | `form`: Form 노드. `buttons`: 버튼이 설정된 Presentation 노드. `ai_conversation`: AI 에이전트 멀티턴 일반 대화와 SOP 에이전트 노드의 확인 카드 밖 대기. `ai_form_render`: AI 에이전트가 `render_form` 도구로 사용자 폼 제출을 기다림. `sop_confirmation`: SOP 에이전트 노드가 확인 카드를 보이고 기다림. `ai_form_render` 와 `sop_confirmation` 은 `ai_conversation` 의 하위 상태다. 외부 세 경로에서 `ai_conversation` 으로 합치는 하위 상태는 `sop_confirmation` 이다. `ai_form_render` 의 외부 표현은 [미결 사항](../CLE-IX/CLE-IX-TYPES.md#미결-사항)을 따른다. 값 집합의 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
+| `interactionType` | `form`: Form 노드. `buttons`: 버튼이 설정된 Presentation 노드. `ai_conversation`: AI 에이전트 멀티턴 일반 대화와 SOP 에이전트 노드의 확인 카드 밖 대기. `ai_form_render`: AI 에이전트가 `render_form` 도구로 사용자 폼 제출을 기다림. `sop_confirmation`: SOP 에이전트 노드가 확인 카드를 보이고 기다림. `ai_form_render` 와 `sop_confirmation` 은 `ai_conversation` 의 하위 상태이고 외부 세 경로에서는 `ai_conversation` 으로 합친다. 값 집합의 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
 | `formConfig` | **`interactionType = form` 한정** 최상위 필드. 그래프 Form 노드의 폼 설정. `ai_form_render` 는 최상위에 없고 `conversationConfig.pendingFormToolCall.formConfig` 에 중첩된다(아래 행). 화면이 폼 출처를 한 위치에서 읽게 한다 |
 | `buttonConfig` | `interactionType = buttons` 일 때 있다. 버튼 정의와 노드 렌더링 출력(`{ buttons, nodeOutput }`). 버튼을 누를 때까지 제한 없이 기다리며 타임아웃 필드가 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
 | `buttonConfig.nodeOutput` | 노드의 구조화 출력(노드 출력 `{ config, output, meta?, port?, status }`). 클라이언트가 콘텐츠와 버튼을 함께 보인다. 노드 종류는 상위 `payload.nodeType` 으로 식별하고 `nodeOutput` 에 `type` 판별자 래퍼를 두지 않는다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md)). `nodeOutput.nodeType` 도 이 금지 대상이다(아래) |

@@ -80,6 +80,14 @@ function installServer(opts: ServerOptions = {}) {
 
   const calls = (pred: (url: string, init?: RequestInit) => boolean) =>
     fetchMock.mock.calls.filter((c) => pred(String(c[0]), c[1] as RequestInit | undefined));
+  const commands = () =>
+    calls((u) => u.includes("/interact")).map((c) => {
+      const init = c[1] as RequestInit;
+      return {
+        authorization: (init.headers as Record<string, string>).authorization,
+        body: JSON.parse(String(init.body)) as { command: string; reason?: string },
+      };
+    });
   return {
     fetchMock,
     /** 시작 요청 본문들(보낸 순서). */
@@ -88,14 +96,11 @@ function installServer(opts: ServerOptions = {}) {
         JSON.parse(String((c[1] as RequestInit).body)),
       ),
     /** 명령 요청들 — 토큰과 본문. */
-    commands: () =>
-      calls((u) => u.includes("/interact")).map((c) => {
-        const init = c[1] as RequestInit;
-        return {
-          authorization: (init.headers as Record<string, string>).authorization,
-          body: JSON.parse(String(init.body)),
-        };
-      }),
+    commands,
+    /** 지금까지 보낸 `cancel` 명령 수. */
+    cancelCount: () => commands().filter((c) => c.body.command === "cancel").length,
+    /** 임베드 설정을 조회한 횟수. 부팅 시도가 조회까지 갔는지 본다. */
+    embedCheckCount: () => calls((u) => u.includes("/embed-config")).length,
     statusCalls: () => calls((u, i) => u.endsWith("/api/external/executions/e1") && (i?.method ?? "GET") === "GET"),
   };
 }
@@ -161,10 +166,13 @@ function stored(): Record<string, unknown> | null {
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
 }
 
-/** 대기 중인 비동기 체인을 모두 흘려보낸다(macrotask 한 틱). */
+/**
+ * 대기 중인 비동기 체인을 모두 흘려보낸다. 「일어나지 않았다」는 단언 앞에서도 쓰므로 macrotask 를 여러 틱 돌린다.
+ * 한 틱이면 그 사이 타이머를 거치는 늦은 요청을 놓친다.
+ */
 async function flushAsync() {
   await act(async () => {
-    await new Promise((r) => setTimeout(r, 0));
+    for (let tick = 0; tick < 5; tick += 1) await new Promise((r) => setTimeout(r, 0));
   });
 }
 
@@ -338,6 +346,39 @@ describe("회원이 바뀔 때 — wc:boot 재전송", () => {
     expect(opened).toHaveLength(1);
     expect(stored()?.userId).toBe("member-b");
   });
+
+  it("종료된 대화에서 회원이 바뀌어도 cancel 은 나가지 않는다", async () => {
+    const server = installServer();
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    await establish(result, opened, ID_A);
+    await act(async () => {
+      result.current.actions.endConversation();
+    });
+    await flushAsync();
+    const cancelsBefore = server.cancelCount();
+
+    boot({ identity: ID_B });
+    // 새 회원의 설정이 섰으니 회원 비교는 이미 지나갔다.
+    await waitFor(() => expect(result.current.config?.identity).toEqual(ID_B));
+    await flushAsync();
+
+    expect(server.cancelCount()).toBe(cancelsBefore);
+  });
+
+  it("패널이 접힌 채 회원이 바뀌면 이전 회원의 토큰을 저장소에 남기지 않는다", async () => {
+    installServer();
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    await establish(result, opened, ID_A);
+    act(() => result.current.actions.close());
+    expect(stored()?.userId).toBe("member-a");
+
+    boot({ identity: ID_B });
+    await flushAsync();
+
+    expect(stored()).toBeNull();
+  });
 });
 
 describe("회원이 바뀔 때 — 재로드 복원", () => {
@@ -353,6 +394,27 @@ describe("회원이 바뀔 때 — 재로드 복원", () => {
     expect(opened[0].url).toContain("iext_prev");
     expect(server.commands()).toEqual([]);
     expect(server.startBodies()).toEqual([]);
+  });
+
+  it("복원한 대화도 회원을 안다 — 이어서 다른 회원의 wc:boot 이 오면 cancel 을 보내고 화면을 비운다", async () => {
+    storeSession({ userId: "member-a" });
+    const server = installServer();
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    boot({ identity: ID_A });
+    await waitFor(() => expect(opened).toHaveLength(1));
+
+    boot({ identity: ID_B });
+
+    await waitFor(() => expect(server.commands()).toHaveLength(1));
+    await flushAsync();
+    expect(server.commands()[0]).toEqual({
+      authorization: "Bearer iext_prev",
+      body: { command: "cancel", reason: "identity_changed" },
+    });
+    expect(opened[0].closed).toBe(true);
+    expect(stored()).toBeNull();
+    expect(result.current.state.phase).toBe("collapsed");
   });
 
   it("다르면 복원하지 않고 저장 토큰으로 best-effort cancel 을 보낸 뒤 저장소를 비운다", async () => {
@@ -577,6 +639,24 @@ describe("차단 뒤 재진입과 부팅 경합", () => {
     expect(result.current.state.error).toBe("identity_required");
   });
 
+  it("identity_required 차단 뒤 identity 없는 wc:boot 재전송은 설정 조회도 하지 않는다", async () => {
+    const server = installServer({ identityRequired: true });
+    installEventSources();
+    const { result } = renderHook(() => useWidget());
+    boot();
+    await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
+    expect(server.embedCheckCount()).toBe(1);
+
+    boot();
+    await flushAsync();
+
+    // 조회 뒤의 차단 확인만으로도 화면은 그대로다. 조회 전 가드는 요청 수로만 드러난다.
+    expect(server.embedCheckCount()).toBe(1);
+    expect(server.startBodies()).toEqual([]);
+    expect(result.current.state.phase).toBe("blocked");
+    expect(result.current.state.error).toBe("identity_required");
+  });
+
   it("설정 조회를 기다리던 다른 회원의 부팅은 그 사이 시작이 401 을 받으면 설정을 바꾸지 않고 cancel · 새 시작도 내지 않는다", async () => {
     const gate: { current: Promise<void> | null } = { current: null };
     const server = installServer({ identityRequired: false, webhook: [async () => started(), invalid401], embedGate: gate });
@@ -614,24 +694,6 @@ describe("차단 뒤 재진입과 부팅 경합", () => {
     expect(result.current.state.error).toBe("identity_invalid");
   });
 
-  it("종료된 대화에서 회원이 바뀌어도 cancel 은 나가지 않는다", async () => {
-    const server = installServer();
-    const opened = installEventSources();
-    const { result } = renderHook(() => useWidget());
-    await establish(result, opened, ID_A);
-    await act(async () => {
-      result.current.actions.endConversation();
-    });
-    await flushAsync();
-    const cancelsBefore = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel").length;
-
-    boot({ identity: ID_B });
-    await flushAsync();
-
-    const cancels = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel");
-    expect(cancels).toHaveLength(cancelsBefore);
-  });
-
   it("identityRequired 차단은 이미 끝난 대화에 cancel 을 보내지 않는다", async () => {
     const server = installServer({ identityRequired: true });
     const opened = installEventSources();
@@ -641,26 +703,11 @@ describe("차단 뒤 재진입과 부팅 경합", () => {
       result.current.actions.endConversation();
     });
     await flushAsync();
-    const cancelsBefore = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel").length;
+    const cancelsBefore = server.cancelCount();
 
     boot();
     await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
 
-    const cancels = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel");
-    expect(cancels).toHaveLength(cancelsBefore);
-  });
-
-  it("패널이 접힌 채 회원이 바뀌면 이전 회원의 토큰을 저장소에 남기지 않는다", async () => {
-    installServer();
-    const opened = installEventSources();
-    const { result } = renderHook(() => useWidget());
-    await establish(result, opened, ID_A);
-    act(() => result.current.actions.close());
-    expect(stored()?.userId).toBe("member-a");
-
-    boot({ identity: ID_B });
-    await flushAsync();
-
-    expect(stored()).toBeNull();
+    expect(server.cancelCount()).toBe(cancelsBefore);
   });
 });

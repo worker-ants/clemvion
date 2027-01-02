@@ -31,7 +31,11 @@ export const widgetStyles = `
 .wc-action, .wc-suggestion { background: #fff; border: 1px solid #d1d5db; border-radius: 14px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
 .wc-form { display: flex; flex-direction: column; gap: 8px; }
 .wc-form-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.wc-form-row input, .wc-form-row select { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; }
+.wc-form-row input, .wc-form-row select, .wc-form-row textarea { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+.wc-form-row input[type="checkbox"] { align-self: flex-start; width: 16px; height: 16px; margin: 0; }
+.wc-form-title { margin: 0; font-size: 14px; font-weight: 600; }
+.wc-form-description { margin: 0; font-size: 13px; color: #6b7280; }
+.wc-form-submit:disabled { opacity: 0.5; cursor: default; }
 .wc-form-submit, .wc-newchat { align-self: flex-start; background: #5B4FE9; color: #fff; border: 0; border-radius: 10px; padding: 8px 14px; cursor: pointer; }
 .wc-error { color: #b91c1c; font-size: 13px; }
 .wc-form-row [aria-invalid="true"] { border-color: #b91c1c; }

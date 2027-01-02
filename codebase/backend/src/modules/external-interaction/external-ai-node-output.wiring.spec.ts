@@ -151,6 +151,40 @@ describe('외부 수신자가 받는 AI 노드의 출력', () => {
     }
   });
 
+  it('AI 가 띄운 폼의 대기는 외부에 ai_conversation 으로, 에디터와 채팅 채널에는 원래 값으로 간다', async () => {
+    const pendingFormToolCall = { toolCallId: 't1', formConfig: FORM_CONFIG };
+    const live = await subscribe();
+    await emitWaiting({
+      ...AI_WAITING,
+      interactionType: 'ai_form_render',
+      nodeOutput: {
+        ...AI_WAITING.nodeOutput,
+        interactionType: 'ai_form_render',
+        conversationConfig: { message: '적어 주세요', pendingFormToolCall },
+      },
+    });
+    const replayed = await subscribe(0);
+    for (const received of [live, replayed]) {
+      expect(received).toHaveLength(1);
+      expect(received[0].payload.interactionType).toBe('ai_conversation');
+      expect(received[0].payload.nodeOutput).toEqual({
+        interactionType: 'ai_conversation',
+        conversationConfig: { message: '적어 주세요', pendingFormToolCall },
+      });
+    }
+    const webhook = JSON.stringify(enqueue.mock.calls);
+    expect(webhook).not.toContain('ai_form_render');
+    expect(webhook).toContain('pendingFormToolCall');
+    expect(webhook).not.toContain('작성자 지시문');
+
+    expect(JSON.stringify(broadcastToChannel.mock.calls)).toContain(
+      'ai_form_render',
+    );
+    expect(events.map((e) => e.payload.interactionType)).toEqual([
+      'ai_form_render',
+    ]);
+  });
+
   it('SSE 재전송에도 폼의 `config` 는 남는다', async () => {
     await emitWaiting(FORM_WAITING);
     const replayed = await subscribe(0);

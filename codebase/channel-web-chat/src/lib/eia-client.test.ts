@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { classifyCommandError, EiaClient, EiaError, isIdentityInvalidError, isTerminalAuthError, redactToken, unwrapEnvelope, validationFieldErrors, type CommandErrorKind, type EventSourceLike } from "./eia-client";
+import { classifyCommandError, EiaClient, EiaError, isIdentityInvalidError, isStartUnavailableError, isTerminalAuthError, redactToken, unwrapEnvelope, validationFieldErrors, type CommandErrorKind, type EventSourceLike } from "./eia-client";
 import type { InteractionEndpoints } from "./eia-types";
 
 const endpoints: InteractionEndpoints = {
@@ -153,6 +153,21 @@ describe("isIdentityInvalidError — 고객 식별 거부 판정(REQ-WCIDENT-034
     ["EiaError 가 아님", new Error("WEBCHAT_IDENTITY_INVALID"), false],
   ])("%s → %s", (_name, err, expected) => {
     expect(isIdentityInvalidError(err)).toBe(expected);
+  });
+});
+
+describe("isStartUnavailableError — 꺼진 인스턴스 · 비활성 워크플로우의 시작 거부 판정(REQ-WCWIDGET-057)", () => {
+  const body = (code: string) => ({ error: { code, message: "서버 원문" } });
+  it.each<[string, unknown, boolean]>([
+    ["410 + TRIGGER_INACTIVE", new EiaError("x", 410, body("TRIGGER_INACTIVE")), true],
+    ["410 + WORKFLOW_INACTIVE", new EiaError("x", 410, body("WORKFLOW_INACTIVE")), true],
+    ["410 이지만 다른 코드(EXECUTION_TERMINATED)", new EiaError("x", 410, body("EXECUTION_TERMINATED")), false],
+    ["410 이지만 본문 없음", new EiaError("x", 410), false],
+    ["410 이지만 code 가 객체 프로토타입 이름", new EiaError("x", 410, body("constructor")), false],
+    ["같은 코드지만 410 이 아님", new EiaError("x", 409, body("TRIGGER_INACTIVE")), false],
+    ["EiaError 가 아님", new Error("TRIGGER_INACTIVE"), false],
+  ])("%s → %s", (_name, err, expected) => {
+    expect(isStartUnavailableError(err)).toBe(expected);
   });
 });
 

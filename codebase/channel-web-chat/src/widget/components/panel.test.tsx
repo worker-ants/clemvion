@@ -72,6 +72,21 @@ describe("Panel — 에러 렌더 (i18n error.generic, §4)", () => {
     expect(alert).toHaveTextContent("잠시 후 새 대화로 다시 시도");
     expect(alert).not.toHaveTextContent("raw-internal-signal");
   });
+
+  it("state.unavailable 이면 generic 대신 이용 불가 안내를 보이고 「새 대화 시작」은 남긴다(REQ-WCWIDGET-057)", () => {
+    render(
+      <Panel
+        state={makeState({ phase: "ended", error: "raw-internal-signal", unavailable: true })}
+        config={BASE_CONFIG}
+        actions={BASE_ACTIONS}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("지금은 채팅을 이용할 수 없어요.");
+    expect(alert).not.toHaveTextContent("일시적인 오류");
+    expect(alert).not.toHaveTextContent("raw-internal-signal");
+    expect(screen.getByRole("button", { name: "새 대화 시작" })).toBeInTheDocument();
+  });
 });
 
 describe("Panel — Composer disabled 게이팅 (W6, §R6)", () => {
@@ -339,6 +354,26 @@ describe("Panel — 명령 실패 안내 (error.commandFailed, REQ-WCWIDGET-053)
     expect(screen.getByRole("alert")).toHaveTextContent("We couldn't process that");
   });
 
+  it("안내가 새로 뜰 때만 보이는 자리로 스크롤한다(긴 폼 아래에 가려지지 않게)", () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const panel = (o: Partial<WidgetState>) => (
+        <Panel state={makeState(o)} config={BASE_CONFIG} actions={BASE_ACTIONS} />
+      );
+      const { rerender } = render(panel({}));
+      expect(scroll).not.toHaveBeenCalled();
+      rerender(panel({ commandFailed: true }));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(screen.getByRole("alert"));
+      rerender(panel({ commandFailed: true, unread: 1 }));
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it("phase=ended 면 commandFailed 가 남아 있어도 안내를 그리지 않는다", () => {
     render(
       <Panel
@@ -479,5 +514,90 @@ describe("Panel — SOP 확인 카드 · 선택지 (CLE-WEBCHAT-ARCH 「SOP 확�
   it("대기 표면이 없으면(응답 처리 중) 카드를 그리지 않는다", () => {
     render(<Panel state={makeState({ phase: "streaming", pending: null })} config={BASE_CONFIG} actions={BASE_ACTIONS} />);
     expect(screen.queryByRole("group", { name: /확인 요청/ })).toBeNull();
+  });
+});
+
+describe("Panel — AI 가 띄운 폼(pendingFormToolCall)", () => {
+  const aiForm = (toolCallId = "t1", type: "ai_conversation" | "ai_form_render" = "ai_conversation") => ({
+    type: type as "ai_conversation",
+    nodeId: "n1",
+    config: { pendingFormToolCall: { toolCallId, formConfig: { fields: [{ name: "email", label: "이메일" }] } } },
+  });
+  const panel = (state: Partial<WidgetState>, actions = BASE_ACTIONS) => (
+    <Panel
+      state={makeState({ phase: "awaiting_user_message", sopWaitGen: 1, ...state })}
+      config={BASE_CONFIG}
+      actions={actions}
+    />
+  );
+
+  it.each(["ai_conversation", "ai_form_render"] as const)("%s 대기에서 폼을 그리고 글 입력도 켜 둔다", (type) => {
+    const submitForm = vi.fn();
+    render(panel({ pending: aiForm("t1", type) }, { ...BASE_ACTIONS, submitForm }));
+    expect(screen.getByLabelText("메시지 입력")).not.toBeDisabled();
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    expect(submitForm).toHaveBeenCalledWith({ email: "a@b.c" });
+  });
+
+  it("필드 오류를 그 칸에 보인다", () => {
+    render(panel({ pending: aiForm(), fieldErrors: { email: "형식이 맞지 않아요" } }));
+    expect(screen.getByLabelText("이메일")).toHaveAccessibleDescription("형식이 맞지 않아요");
+  });
+
+  it("보낸 폼은 끄고 입력한 값을 남긴다. 실패하면 그대로 다시 켠다", () => {
+    const { rerender } = render(panel({ pending: aiForm() }));
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    rerender(panel({ pending: aiForm(), phase: "streaming", aiFormSent: "t1" }));
+    expect(screen.getByLabelText("이메일")).toBeDisabled();
+    expect(screen.getByLabelText("메시지 입력")).toBeDisabled();
+    rerender(panel({ pending: aiForm(), commandFailed: true }));
+    expect(screen.getByLabelText("이메일")).not.toBeDisabled();
+    expect(screen.getByLabelText("이메일")).toHaveValue("a@b.c");
+  });
+
+  it("다음 대기의 폼에는 앞 폼에 쓴 값이 남지 않는다", () => {
+    const { rerender } = render(panel({ pending: aiForm("t1") }));
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    rerender(panel({ pending: aiForm("t2"), sopWaitGen: 2 }));
+    expect(screen.getByLabelText("이메일")).toHaveValue("");
+  });
+
+  it("폼이 없는 다음 대기에서는 폼이 사라진다", () => {
+    const { rerender } = render(panel({ pending: aiForm() }));
+    rerender(panel({ pending: { type: "ai_conversation", nodeId: "n1", config: {} }, sopWaitGen: 2 }));
+    expect(screen.queryByLabelText("이메일")).toBeNull();
+  });
+
+  it("글 없이 폼만 띄운 턴에는 빈 말풍선을 그리지 않는다", () => {
+    const form = { type: "form", toolCallId: "t1", payload: { fields: [{ name: "email" }] } };
+    const messages = [
+      { role: "assistant" as const, text: "", source: "ai_assistant" as const, presentations: [form] },
+      { role: "assistant" as const, text: "적어 주세요", source: "ai_assistant" as const, presentations: [form] },
+    ];
+    render(panel({ pending: aiForm(), messages }));
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["적어 주세요"]);
+  });
+
+  it("글이 없어도 그릴 표시물이 있으면 말풍선을 그린다", () => {
+    const carousel = { type: "carousel", toolCallId: "t2", payload: { items: [{ title: "첫 상품" }] } };
+    const messages = [{ role: "assistant" as const, text: "", source: "ai_assistant" as const, presentations: [carousel] }];
+    render(panel({ pending: aiForm(), messages }));
+    expect(screen.getByRole("listitem")).toHaveTextContent("첫 상품");
+  });
+
+  it("Form 노드가 이어지면 앞 노드의 폼에 쓴 값이 남지 않고 체크 기본값이 새로 들어간다", () => {
+    const form = (nodeId: string, field: Record<string, unknown>) => ({
+      type: "form" as const,
+      nodeId,
+      config: { fields: [field] },
+    });
+    const submitForm = vi.fn();
+    const actions = { ...BASE_ACTIONS, submitForm };
+    const { rerender } = render(panel({ pending: form("f1", { name: "email", label: "이메일" }) }, actions));
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    rerender(panel({ pending: form("f2", { name: "agree", label: "동의", type: "checkbox" }) }, actions));
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    expect(submitForm).toHaveBeenCalledWith({ agree: false });
   });
 });

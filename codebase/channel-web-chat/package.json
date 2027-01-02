@@ -2,7 +2,7 @@
   "name": "channel-web-chat",
   "version": "0.1.0",
   "private": true,
-  "description": "임베드형 웹채팅 위젯 SPA (Next.js CSR 전용, output:export). spec/7-channel-web-chat.",
+  "description": "임베드형 웹채팅 위젯 SPA (Next.js CSR 전용, output:export). 스펙은 CLE-WEBCHAT.",
   "scripts": {
     "dev": "source .env 2>/dev/null; next dev --port ${PORT:-3013}",
     "build": "next build",

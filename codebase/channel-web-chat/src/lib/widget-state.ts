@@ -37,7 +37,7 @@ export function isTextInputSurface(pending: PendingInteraction | null): boolean 
  * `streaming`/`awaiting_user_message` 에서만 true. `booting`(webhook POST in-flight, 세션 미persist)은
  * **제외** — 이 구간에 컨트롤을 노출하면 (a) 대화 종료가 서버 취소 명령을 못 보낸다(sessionRef null).
  * ((b) 새 대화 재클릭이 in-flight `start()` 와 겹쳐 중복 webhook 을 쏘는 문제는 이제 UI 게이팅과 무관하게
- * `newChat` single-flight coalesce 가 원천 차단한다(§R9-A, `use-eia-session.ts` — booting 중 흡수). booting 제외는
+ * `newChat` single-flight coalesce 가 원천 차단한다(§R9-A, `use-conversation.ts` — booting 중 흡수). booting 제외는
  * host `resetSession` 도 UI 게이트 밖이라 UI 게이팅만으론 불충분한 걸 coalesce 로 완결한 것.) 세션이 확립된
  * 뒤(streaming = webhook 202 수신·persist 완료)에만 노출해 (a)를 차단한다(직전 start 정착 보장).
  * 대화 시작 전(`collapsed`/`panel`)·종료(`ended`)·차단(`blocked`)에서도 미노출. phase 파생 로직은 본 모듈에
@@ -61,6 +61,11 @@ export interface WidgetState {
   unread: number;
   executionId?: string;
   error?: string;
+  /**
+   * 시작이 「지금은 받지 않는다」로 거부됐는가(REQ-WCWIDGET-057). 켜지면 패널이 catalog `error.generic` 대신
+   * `error.unavailable` 을 보인다. `error` 와 함께 `ERROR` 가 세우고 다음 시작 · 복원에서 함께 지운다.
+   */
+  unavailable?: boolean;
   /**
    * 명령 실패 안내(catalog `error.commandFailed`)를 보일지. 명령이 실패했지만 종료가 확정되지 않았을 때
    * 켠다(REQ-WCWIDGET-053). 다음 명령을 보내거나 새 대기 표면을 받으면 끈다(REQ-WCWIDGET-056).
@@ -107,6 +112,15 @@ export interface WidgetState {
    */
   sopWaitGen?: number;
   /**
+   * 응답을 기다리는 AI 폼의 키(`pendingAiFormOf`). 폼은 응답이 올 때까지 끈 채로 남긴다. 서버는 폼 제출에 접수
+   * 이벤트를 내지 않는다. 제출이 실패하면 같은 폼을 다시 켜서 입력한 값을 잃지 않게 한다.
+   *
+   * 메시지를 보낼 때와 달리 AI 폼을 보내면 `pending` 을 비우지 않는다. 응답을 기다리는 동안에도 폼을 그려야 해서다.
+   * 그래서 둘은 함께 지운다. 지우는 때는 응답(`answerArrived`), 입력 대기 종료(`INPUT_TAKEN`), 새 대기(`WAITING`),
+   * 대화 종료 · 차단이다. 제출이 실패하면 이 값만 지우고 폼은 남긴다.
+   */
+  aiFormSent?: string;
+  /**
    * 지금까지 받은 대화 스레드의 마지막 위치(`threadPosition`). 새로고침 뒤 재전송된 지난 입력 대기를 가려낸다
    * (`isPastWaiting`).
    */
@@ -145,13 +159,15 @@ export type BlockedReason = "origin_not_allowed" | "identity_required" | "identi
 
 /**
  * 명령을 보낸 화면 요소. 명령이 실패하면 리듀서가 이 요소만 되돌린다(`COMMAND_FAILED`).
- * 보내는 쪽(`use-eia-session.ts` `sendCommand`)부터 리듀서까지 같은 객체로 넘긴다.
+ * 보내는 쪽(`use-session-commands.ts` `sendCommand`)부터 리듀서까지 같은 객체로 넘긴다.
  */
 export interface CommandOrigin {
   /** 낙관적으로 그린 말풍선의 `USER_MESSAGE.localId`. 다른 전송의 말풍선을 되돌리지 않으려고 일치할 때만 되돌린다. */
   localId?: string;
   /** 응답한 SOP 확인 카드의 키(`sopCardKey`). 그 카드의 버튼만 다시 켠다. */
   cardKey?: string;
+  /** 제출한 AI 폼의 키(`pendingAiFormOf`). 응답을 기다리던 그 폼만 다시 켠다. */
+  formKey?: string;
 }
 
 export type WidgetAction =
@@ -196,8 +212,10 @@ export type WidgetAction =
       /** 실패한 명령을 보낸 화면 요소. 없으면 되돌릴 요소 없이 안내만 보인다. */
       origin?: CommandOrigin;
     }
+  /** AI 가 띄운 폼을 제출했다. */
+  | { type: "AI_FORM_SENT"; formKey: string }
   | { type: "ENDED"; reason?: string }
-  | { type: "ERROR"; message: string }
+  | { type: "ERROR"; message: string; unavailable?: boolean }
   | { type: "BLOCKED"; reason?: BlockedReason }
   | { type: "SHOW" }
   | { type: "HIDE" }
@@ -241,6 +259,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         phase: "booting",
         open: true,
         pending: null,
+        ...CLEARED_START_ERROR,
       };
     case "RESTORED":
       // **`ended` 가드를 두지 않는다 — 복원은 서버 상태가 결정한다.**
@@ -260,7 +279,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       //
       // `WAITING` 의 `ended` 가드는 유지된다 — 그건 다른 것을 막는다(world 가 바뀐 뒤 도착한
       // **옛 세계의** stale seed. 각 case 주석 참조).
-      return { ...state, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
+      return { ...state, ...CLEARED_START_ERROR, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
     case "BOOTED":
       // `START`(→`booting`) 직후에만 오므로 `ended` 에서 도달 불가 — `RESTORED` 와 대칭으로 무가드.
       return { ...state, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
@@ -288,6 +307,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         ...state,
         ...(action.keepCommandFeedback ? { unconfirmedSend: undefined } : CLEARED_COMMAND_FEEDBACK),
         ...sopCardsOnNewWaiting(state),
+        aiFormSent: undefined,
         phase: "awaiting_user_message",
         pending: action.interaction,
         messages: action.threadMessages
@@ -298,22 +318,15 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
     case "INPUT_TAKEN":
       // 이미 받은 스레드보다 앞선 시각이면 지난 대기가 끝난 것이다. 지금 대기는 그대로 둔다.
       if (isBeforeThread(state.messages, action.at)) return state;
-      if (state.phase === "awaiting_user_message") {
-        return { ...sendTaken(state, action.text), phase: "streaming", pending: null };
+      if (state.phase === "awaiting_user_message" || state.aiFormSent !== undefined) {
+        return { ...sendTaken(state, action.text), aiFormSent: undefined, phase: "streaming", pending: null };
       }
       return sendTaken(state, action.text);
     case "DISPLAY_MESSAGE":
       return applyDisplayMessage(state, action);
     case "AI_MESSAGE":
       if (isAnswerShown(state.messages, action)) return state;
-      return {
-        ...state,
-        // 응답이 왔으면 서버가 앞선 메시지를 처리했다 — 나중에 그 명령이 실패로 끝나도 되돌리지 않는다.
-        ...sendAnswered(state),
-        messages: [...state.messages, assistantMsg(action.text, action.presentations, action)],
-        // 패널 닫힌 채 도착한 in-flight 메시지 → unread(N4).
-        unread: state.open ? state.unread : state.unread + 1,
-      };
+      return answerArrived(state, [...state.messages, assistantMsg(action.text, action.presentations, action)]);
     case "USER_MESSAGE":
       return {
         ...state,
@@ -340,6 +353,9 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       if (state.phase === "ended" || state.phase === "blocked") return state;
       if (state.sopCardsSent?.includes(action.cardKey)) return state;
       return { ...state, sopCardsSent: [...(state.sopCardsSent ?? []), action.cardKey] };
+    case "AI_FORM_SENT":
+      if (state.phase !== "awaiting_user_message") return state;
+      return { ...state, phase: "streaming", aiFormSent: action.formKey };
     case "COMMAND_FAILED":
       return applyCommandFailure(state, action);
     case "ENDED":
@@ -351,6 +367,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         phase: "ended",
         pending: null,
         error: action.message,
+        unavailable: action.unavailable || undefined,
       };
     case "BLOCKED":
       // 임베드 허용 안 된 호스트 · 고객 식별 차단 — 위젯을 띄우지 않는다(렌더 거부 + 시작 차단).
@@ -359,6 +376,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         phase: "blocked",
         open: false,
         pending: null,
+        aiFormSent: undefined,
         error: action.reason,
       };
     case "HIDE":
@@ -386,6 +404,12 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       return state;
   }
 }
+
+/** 다음 시작 · 복원에서 지우는 에러 안내. 남기면 되살아난 대화 위에 앞 시작의 실패 문구가 보인다. */
+const CLEARED_START_ERROR = {
+  error: undefined,
+  unavailable: undefined,
+} as const satisfies Partial<WidgetState>;
 
 /** 종료 · 새 대기 표면에서 함께 지우는 명령 실패 표시. `composerDraft` 는 사용자 입력이라 남긴다. */
 const CLEARED_COMMAND_FEEDBACK = {
@@ -415,7 +439,25 @@ const CLEARED_ON_CONVERSATION_END = {
   ...CLEARED_COMMAND_FEEDBACK,
   openSends: undefined,
   sopCardsSent: undefined,
+  aiFormSent: undefined,
 } as const satisfies Partial<WidgetState>;
+
+/**
+ * 새 응답(AI 메시지 · 대화 끝에 붙은 표시물)을 받았다. `messages` 는 그 응답까지 넣은 목록이다.
+ *
+ * - 서버가 앞선 메시지를 처리한 것이라 나중에 그 명령이 실패로 끝나도 되돌리지 않는다(`sendAnswered`).
+ * - 제출한 AI 폼이 있으면 그 폼의 응답이므로 폼을 지운다. 기다리는 폼이 없으면 대기 표면을 바꾸지 않는다.
+ * - 패널이 닫혀 있으면 읽지 않음 수를 올린다(N4).
+ */
+function answerArrived(state: WidgetState, messages: DisplayMessage[]): WidgetState {
+  return {
+    ...state,
+    ...sendAnswered(state),
+    ...(state.aiFormSent === undefined ? {} : { pending: null, aiFormSent: undefined }),
+    messages,
+    unread: state.open ? state.unread : state.unread + 1,
+  };
+}
 
 /**
  * 새 대기 표면에 맞춘 카드 상태. 서버가 같은 카드를 다시 보였으면 다시 누를 수 있게 응답 기록을 지운다.
@@ -502,7 +544,8 @@ function withSend(accepted: readonly string[] = [], { localId }: Pick<OpenSend, 
  *   (REQ-WCWIDGET-054). 접수 이벤트 · 응답 · 대기 표면이 오지 않았고 뒤에 보낸 메시지도 없는 경우다.
  * - 남아 있지 않으면 말풍선을 두고 안내만 보인다.
  *
- * SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은 바꾸지 않는다.
+ * SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. AI 폼 제출이 실패했으면 그 폼을 다시 켠다. 폼의 응답이나
+ * 다음 대기 표면을 이미 받았으면 늦게 온 실패라 아무것도 바꾸지 않는다. 이미 끝났거나 차단된 화면은 바꾸지 않는다.
  */
 function applyCommandFailure(
   state: WidgetState,
@@ -511,8 +554,11 @@ function applyCommandFailure(
   if (state.phase === "ended" || state.phase === "blocked") return state;
   const localId = origin?.localId;
   if (localId !== undefined && state.acceptedSends?.includes(localId)) return state;
+  const formKey = origin?.formKey;
+  if (formKey !== undefined && state.aiFormSent !== formKey) return state;
   const next: WidgetState = {
     ...state,
+    ...(formKey === undefined ? {} : { phase: "awaiting_user_message" as const, aiFormSent: undefined }),
     commandFailed: fieldErrors ? undefined : true,
     fieldErrors,
     restoredSend: undefined,
@@ -562,10 +608,5 @@ function applyDisplayMessage(
   const messages = addDisplayMessage(state.messages, display);
   if (messages === state.messages) return state;
   if (messages.at(-1) !== display) return { ...state, messages };
-  return {
-    ...state,
-    messages,
-    ...sendAnswered(state),
-    unread: state.open ? state.unread : state.unread + 1,
-  };
+  return answerArrived(state, messages);
 }

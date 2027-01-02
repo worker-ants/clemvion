@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-COMMAND"
 title: "EIA 수신 API — 명령 제출과 에러"
 type: "design"
-version: 9
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "965178e0040bb43f6c35a0bcbaea73a822433e47e6a9ffdb9b07a5ad471e9a32"
+content_hash: "31ce0308605bc54108208ce53b9aa37d26f5c7b21e2938c9a615a42dc972713f"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-XVDRT1"
 source_paths: []
-mirror_sha256: "38fbf5187f281135df3d81818fa62689a3fd2c50b113119ad056fb9899c1dc5a"
-etag: "sha256-52ea91fbe1309d934b986e7aeb8f19472bc8fe80e200b1bff1129f4b30c08254"
+mirror_sha256: "6f7594d6c1f9ad7737e29f67c70737cf6e1e4000119928f97da856543ba60a4e"
+etag: "sha256-678450e2be5100e920d57a34e5e70f10cc2fe8aecc3f385a4e29f408b4d92f6e"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ Idempotency-Key: <client-uuid>   // 권장
 
 | `command` | 추가 필드 | 적용 노드 | 대응 WebSocket 명령 |
 |---|---|---|---|
-| `submit_form` | `nodeId`, `data: { [field]: value }` | Form, SOP 에이전트(확인 카드 응답) | `execution.submit_form`(WS 의 `formData` 가 REST 의 `data`) |
+| `submit_form` | `nodeId`, `data: { [field]: value }` | Form, AI 에이전트(`render_form` 폼 응답), SOP 에이전트(확인 카드 응답) | `execution.submit_form`(WS 의 `formData` 가 REST 의 `data`) |
 | `click_button` | `nodeId`, `buttonId` | Carousel·Table·Chart·Template(버튼) | `execution.click_button` |
 | `submit_message` | `nodeId`, `message` | AI Agent·정보 추출기·SOP 에이전트 노드(멀티턴) | `execution.submit_message` |
 | `end_conversation` | `nodeId`, `reason?` | AI Agent·정보 추출기·SOP 에이전트 노드(멀티턴) | `execution.end_conversation` |
@@ -104,7 +104,7 @@ POST /api/external/executions/550e8400-.../interact
 
 | 상태 | 코드 | 조건 |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | `submit_form` 필드 검증 실패. `error.details[]`(`{ field, message, code: "INVALID_FIELD" }`)를 본다. 실행은 입력 대기 그대로라 다시 제출할 수 있다. 필드 검증(필수·type(email·number)·`validation.minLength`/`maxLength`·`min`/`max`·`pattern`·select/radio 선택지·`type:'file'` MIME·크기·개수)은 publisher 쪽 `continueExecution` 에서 노드 설정의 필드 정의로 한다. `FormValidationError` 를 이 코드로 바꾼다. EIA·WS·UI 세 경로가 같다([Form 노드](../CLE-NODE-PRES/CLE-NODE-FORM.md)). SOP 확인 카드 응답의 `data` 형식 에러도 이 코드다([SOP 확인 카드 응답](#sop-확인-카드-응답)) |
+| `400` | `VALIDATION_ERROR` | `submit_form` 필드 검증 실패. `error.details[]`(`{ field, message, code: "INVALID_FIELD" }`)를 본다. 실행은 입력 대기 그대로라 다시 제출할 수 있다. 필드 검증(필수·type(email·number)·`validation.minLength`/`maxLength`·`min`/`max`·`pattern`·select/radio 선택지·`type:'file'` MIME·크기·개수)은 publisher 쪽 `continueExecution` 에서 노드 설정의 필드 정의로 한다. `FormValidationError` 를 이 코드로 바꾼다. EIA·WS·UI 세 경로가 같다([Form 노드](../CLE-NODE-PRES/CLE-NODE-FORM.md)). AI 가 띄운 폼은 필드 정의가 노드 설정에 없어 필드 검증을 거치지 않는다. SOP 확인 카드 응답의 `data` 형식 에러도 이 코드다([SOP 확인 카드 응답](#sop-확인-카드-응답)) |
 | `400` | `INVALID_COMMAND` | 지원하지 않는 명령, 필수 필드 누락 |
 | `400` | `MESSAGE_TOO_LONG` | `submit_message` 의 `message` 가 10000자 초과. publisher 쪽 동기 검증(`MessageTooLongError`)을 EIA 로 옮긴 것이다. WS 의 `EXECUTION_MESSAGE_TOO_LONG` 과 같은 뜻이다. 내부 길이 값은 응답에 싣지 않고 고정 메시지만 돌려준다 |
 | `400` | `TOKEN_REFRESH_NOT_IN_WINDOW` | 토큰 갱신 전용. 만료까지 30분(`IEXT_REFRESH_WINDOW_SEC`) 넘게 남아 아직 갱신할 때가 아니다. `message` 에 사유(`reason`)를 싣는다 |
@@ -115,7 +115,7 @@ POST /api/external/executions/550e8400-.../interact
 | `401` | `TOKEN_AUDIENCE_MISMATCH` | 토큰 `aud` 가 `interaction` 이 아님(다른 용도 토큰) |
 | `403` | `TOKEN_REFRESH_FORBIDDEN` | 토큰 갱신 전용. `itk_*` 는 영구 토큰이라 갱신 대상이 아니다. 검증을 통과한 토큰이 없는 기능을 부른 경우라 401 통일 대상이 아니다 |
 | `404` | `EXECUTION_NOT_FOUND` | executionId 가 없음. 토큰 갱신은 예외로, 없는 실행도 `410` 이다. 트리거 단위 토큰으로 보낸 요청도 예외다. 실행이 없거나 그 실행의 트리거가 지워졌으면 가드가 핸들러 전에 이 코드를 `401` 로 돌려준다([에러 코드 규약과 카탈로그 §6.9](../CLE-API/CLE-API-ERRCODES.md#69-eia-rest-외부-표면-도메인-문서-참조)) |
-| `409` | `STATE_MISMATCH` | 현재 노드·실행 상태와 명령이 맞지 않음. 예: 완료된 실행에 `submit_message`, 다른 `nodeId`, 대기 표면과 명령 불일치(`buttons` 대기에 `submit_form`, `form` 대기에 `end_conversation`). 대기 표면별 허용 명령은 `form`=`submit_form`, `buttons`=`click_button`, `ai_conversation`·`ai_form_render`=네 가지 모두다. 엔진 안의 SOP 확인 카드 대기(`sop_confirmation`)는 외부 대기 표면 값이 아니고 `ai_conversation` 에 포함된다([SOP 확인 카드 응답](#sop-확인-카드-응답)) |
+| `409` | `STATE_MISMATCH` | 현재 노드·실행 상태와 명령이 맞지 않음. 예: 완료된 실행에 `submit_message`, 다른 `nodeId`, 대기 표면과 명령 불일치(`buttons` 대기에 `submit_form`, `form` 대기에 `end_conversation`). 대기 표면별 허용 명령은 `form`=`submit_form`, `buttons`=`click_button`, `ai_conversation`=네 가지 모두다. 엔진 안의 `render_form` 폼 대기(`ai_form_render`)와 SOP 확인 카드 대기(`sop_confirmation`)는 외부 대기 표면 값이 아니고 `ai_conversation` 에 포함된다([인터랙션 타입 레지스트리](CLE-IX-TYPES.md) · [SOP 확인 카드 응답](#sop-확인-카드-응답)) |
 | `409` | `IDEMPOTENCY_KEY_CONFLICT` | 같은 멱등 키에 다른 본문 |
 | `410` | `EXECUTION_TERMINATED` | 실행이 이미 `completed`·`failed`·`cancelled`. 토큰 갱신에서도 같은 코드를 쓰고 거기선 없는 실행도 포함한다. 실행 단위 토큰은 종료 때 폐기되므로 명령의 정상 경로에서는 가드의 `401 TOKEN_REVOKED` 가 먼저 나온다. 어느 코드를 정상 응답으로 둘지는 [미결 사항](CLE-EIA-INBOUND.md#미결-사항) 참조 |
 | `429` | `RATE_LIMITED` | 실행별 인바운드 한도 초과(`/interact` 분당 60, 상태 조회 분당 120). `InteractionRateLimitGuard` 가 `Retry-After`(남은 윈도우 초)와 함께 돌려준다. 시스템 전역 기본 코드를 그대로 쓰며, SSE 동시 연결 초과의 `TOO_MANY_CONNECTIONS` 와는 별개다. WS 의 같은 이름 코드와도 발행 위치가 다르다. 한도 값은 [External Interaction API](CLE-EIA.md) 에서 정한다 |

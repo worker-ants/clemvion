@@ -12,7 +12,7 @@ interface PendingMessageQueueDeps {
   /** 세션 핸들 — `.current` 없으면(미시작) flush 보류. */
   sessionRef: MutableRefObject<PersistedSession | null>;
   /**
-   * 사용자 메시지 전송기(`useEiaSession` 의 `sendUserMessage`). 낙관적 말풍선(`USER_MESSAGE`)과
+   * 사용자 메시지 전송기(`useSessionCommands` 의 `sendUserMessage`). 낙관적 말풍선(`USER_MESSAGE`)과
    * `submit_message` 명령을 같은 `localId` 로 짝지어 보낸다. 짝짓기는 그쪽 한 곳에만 있다(CLE-T-9FTSZW).
    * **stable identity 전제**: flush effect deps 에 포함되므로 매 렌더 새 함수면 의도치 않은 effect 재실행을 유발한다.
    */
@@ -20,7 +20,7 @@ interface PendingMessageQueueDeps {
 }
 
 /**
- * C1(§R6) 보류 메시지 큐를 캡슐화한 훅. `useEiaSession` 이 쓴다.
+ * C1(§R6) 보류 메시지 큐를 캡슐화한 훅. `useSessionCommands` 가 쓴다.
  *
  * open() 직후 booting/streaming 중 들어온 자유 텍스트(런처 버블·추천질문 탭 race)를 1건 보관했다가,
  * `awaiting_user_message` + 텍스트 표면(`ai_conversation`) 진입 시 `submit_message` 로 **flush** 한다.

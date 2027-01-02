@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-IDENTITY-USE"
 title: "웹채팅 고객 식별 — 트리거 출력과 위젯 처리"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-IDENTITY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-IDENTITY"]
 area: "CLE-WEBCHAT"
-content_hash: "9d3f67ed451dc8a2efd16ba01f443283f9bebc293c76415a2683aa9ee11b9fab"
+content_hash: "977191d56f9f8513d2e97cc4c9118b247f9e5954d0006c8857cef91b7bfb3ee1"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "a356a68b515888d9bb9a0a2a2e9de397f65fcb487f749eb0399d82d928d49d8e"
-etag: "sha256-a4cf2983e8c1cfdf7273db692fd005c15332a3188202fb45ef71978b2fc79d6c"
+mirror_sha256: "268824de5483a8ea4f1ce290a84b496aa28f749855a8ada2800201cda2a3ab6f"
+etag: "sha256-542942325754f4c9a5f3b330b48f896a267e059e229b13a2e1698064693b0146"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
 
@@ -57,11 +57,12 @@ interface TriggerIdentity {
 - 임베드 설정 조회(`GET /api/hooks/:path/embed-config`) 응답에 `data.identityRequired` 를 더한다. 모드가 `required` 일 때만 `true` 다. 없는 경로 · DB 에러 · 인증 웹훅처럼 똑같이 답하는 경우에는 `false` 다([임베드 검증](CLE-WEBCHAT-SECURITY-ORIGIN.md#임베드-검증)).
 - `identityRequired` 인데 부팅 설정에 `identity` 가 없으면 위젯은 런처를 그리지 않고 `blocked` 가 된다.
 - 시작 요청이 `401 WEBCHAT_IDENTITY_INVALID` 를 받아도 `blocked` 가 된다. `blocked` 는 [웹채팅 위젯 상태](CLE-WEBCHAT-WIDGET-STATE.md#가시성profile-갱신차단)의 그 상태이고 호스트 `show` 로 풀리지 않는다. 호스트는 `shutdown` 뒤 올바른 `identity` 로 다시 `boot` 한다.
+- 위젯의 차단 사유 코드(`identity_required` · `identity_invalid`)는 화면 상태를 가르는 값이다. 서버 응답의 `details.reason`(검증 실패 사유)과는 다른 값이다.
 - 임베드 설정은 최대 5분 캐시된다. 모드를 바꾼 직후에는 위젯이 옛 값을 볼 수 있지만 서버 검증은 새 모드를 따른다.
 
 ### 회원이 바뀔 때
 
-위젯 세션(sessionStorage)에 시작 때 보낸 `identity.userId` 를 함께 둔다. `identity` 없이 시작했으면 `null` 이다. 부팅이나 `wc:boot` 재전송을 받으면 그 `userId`(없으면 `null`)를 세션의 값과 비교한다. iframe 주소 쿼리만으로 먼저 뜬 부팅은 `identity` 를 모르므로 비교하지 않고 뒤이은 `wc:boot` 이 정한다([재로드 복원](CLE-WEBCHAT-SESSION-RESTORE.md#재로드-복원)).
+위젯 세션(sessionStorage)에 시작 때 보낸 `identity.userId` 를 함께 둔다. `identity` 없이 시작했으면 `null` 이다. `wc:boot`(첫 부팅과 재전송)를 받으면 그 `userId`(없으면 `null`)를 세션의 값과 비교한다. iframe 주소 쿼리만으로 먼저 뜬 부팅은 `identity` 를 모르므로 비교하지 않고 뒤이은 `wc:boot` 이 정한다([재로드 복원](CLE-WEBCHAT-SESSION-RESTORE.md#재로드-복원)).
 
 | 비교 | 처리 |
 |---|---|
@@ -83,7 +84,7 @@ interface TriggerIdentity {
 - `codebase/backend/src/modules/executions/executions.service.ts` (재실행 입력의 `identity` 제거)
 - `codebase/backend/src/modules/hooks/embed-config.service.ts` (`identityRequired`)
 - `codebase/channel-web-chat/src/lib/eia-client.ts` (시작 본문 · `isIdentityInvalidError`), `codebase/channel-web-chat/src/lib/session-store.ts` (위젯 세션 `userId`), `codebase/channel-web-chat/src/lib/widget-state.ts` (`blocked` 사유 · `IDENTITY_CHANGED`)
-- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (회원 비교 · 차단), `codebase/channel-web-chat/src/widget/eia-session-helpers.ts` (`checkEmbed`), `codebase/channel-web-chat/src/widget/use-widget.ts` (부팅 출처), `codebase/channel-web-chat/src/widget/host-bridge.ts`
+- `codebase/channel-web-chat/src/widget/use-boot-config.ts` (회원 비교), `codebase/channel-web-chat/src/widget/use-conversation.ts` (차단 · 시작 본문 · 대화의 회원 키), `codebase/channel-web-chat/src/widget/eia-session-helpers.ts` (`checkEmbed`), `codebase/channel-web-chat/src/widget/use-widget.ts` (부팅 출처), `codebase/channel-web-chat/src/widget/host-bridge.ts`
 - `codebase/packages/web-chat-sdk/src/types.ts` (`BootIdentity`)
 
 ## Rationale

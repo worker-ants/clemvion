@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-TYPES"
 title: "채팅 채널 어댑터 규약 — 이벤트와 데이터 타입"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "19d94844095947725f1bfc72324ac7967453d7d0644e666b3359336f966cf46c"
+content_hash: "eee5bc64e49d3eafe02edc4b1cfeedbbc853d3a144cf09058cdbc60af0095e3f"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "a0d0d1f17e62fa78598623e8ce088645eb2bd42d3913d53cb08926b066152ac7"
-etag: "sha256-354b5a08478833e28b63f5da38cd93b0338a176daf68d29a632669fd95b01e46"
+mirror_sha256: "dc462c36edd106af555f65f115d74bfc46baff6b617a92a80d04e3d5cc5dff55"
+etag: "sha256-e7ef718a8ef8193b105281e23ca1e4d5aaec701972eee1009dfb9ae5780113db"
 ---
 ## 개요
 
@@ -52,7 +52,7 @@ type EiaEvent =
 
 - 필드의 기준은 EIA 페이로드다. 종결 세 가지(`completed`·`failed`·`cancelled`)의 필드 집합과 행동 계약도 EIA 가 기준이다. 위 variant 는 그것을 TypeScript 로 옮긴 것이고, 어긋나면 EIA 가 맞다. 필드 집합 표와 행동 계약은 두 곳에 적었다가 실제로 어긋난 적이 있어 여기서 다시 나열하지 않는다. 이벤트 봉투는 평평한 WebSocket 계열이고 `result` 중첩은 유지된다.
 - `waiting_for_input` 의 `node`·`interaction`·`context` 는 EIA 의 논리 표기다. 실제 wire 는 `waitingNodeId`·`waitingNodeType`·`interactionType`·`nodeOutput` 같은 평평한 필드이고, dispatcher 가 `toChatChannelEvent` 로 바꿔 채널 어댑터에 넘긴다. `node.type` 은 `waitingNodeType` 에서 온다. `interactionType` 이 `buttons` 인 노드는 Template·Carousel·Table·Chart 가운데 하나라 시각형 메시지를 붙일지는 `interactionType` 만으로 정할 수 없고 `node.type` 을 본다. `interaction` 블록은 EIA 에서 아직 보내지 않는다(미구현).
-- 입력 대기 표면(`interactionType`)은 다섯 값이다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `ai_form_render` 는 AI 에이전트 `render_form` 의 블로킹 하위 상태이고 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 확인 카드 대기다. 둘 다 `ai_conversation` 의 하위 상태다. 채널 어댑터는 서버 안 소비자라 합치지 않고 다섯 값을 받는다. 레지스트리가 이 위치들을 값별 분기 위치로 등록한다([인터랙션 타입 레지스트리 §서버 안 소비자: 채팅 채널](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). dispatcher 는 다섯 값을 그대로 넘기고 그 밖의 값은 버린다(`CHAT_CHANNEL_WAITING_INTERACTION_TYPES`). EIA 외부 경로에서 `ai_form_render` 가 어떻게 보이는지는 [인터랙션 타입 레지스트리 §미결 사항](../CLE-IX/CLE-IX-TYPES.md#미결-사항) 에서 다룬다.
+- 입력 대기 표면(`interactionType`)은 다섯 값이다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `ai_form_render` 는 AI 에이전트 `render_form` 의 블로킹 하위 상태이고 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 확인 카드 대기다. 둘 다 `ai_conversation` 의 하위 상태다. 채널 어댑터는 서버 안 소비자라 합치지 않고 다섯 값을 받는다. 레지스트리가 이 위치들을 값별 분기 위치로 등록한다([인터랙션 타입 레지스트리 §서버 안 소비자: 채팅 채널](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). dispatcher 는 다섯 값을 그대로 넘기고 그 밖의 값은 버린다(`CHAT_CHANNEL_WAITING_INTERACTION_TYPES`). EIA 외부 경로에서는 두 값을 `ai_conversation` 으로 합친다([인터랙션 타입 레지스트리 §엔진 다섯 값과 외부 세 값](../CLE-IX/CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)).
 - SOP 에이전트 노드는 `context.conversationConfig` 에 확인 카드(`pendingConfirmations`, `sop_confirmation` 대기)와 선택지(`pendingChoices`, `ai_conversation` 대기. 카드와 함께 있으면 `sop_confirmation` 대기)를 싣는다. 모양의 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) 이고 여기서는 `unknown` 으로 둔다(R3). 렌더 규칙은 [SOP 확인 카드와 선택지](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 가 정한다.
 - 디버그 전용 `llmCalls` 는 fanout 단계에서 지워져 채널 어댑터에 오지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
 - `presentations` 의 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 다.

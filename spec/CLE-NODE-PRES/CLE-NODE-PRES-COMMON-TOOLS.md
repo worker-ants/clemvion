@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON-TOOLS"
 title: "Presentation 노드 공통 — 표시 도구 모드"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-PRES-COMMON"]
 area: "CLE-NODE-PRES"
-content_hash: "573c28f9fbe9d133f938e073ae95dd2dfac911fbc91b870f6ebe91a8b7f1fa5f"
-read_as: "approved"
-task: null
+content_hash: "52966405821589900eccbab25c888a20a44995388d47cff84b9f71443911d876"
+read_as: "approved_fallback"
+task: "CLE-T-XVDRT1"
 source_paths: []
-mirror_sha256: "82ef6c3b763dba703065622bdec3317de437e6bce3c1a62ec087ea50c54ca78c"
-etag: "sha256-569689768b47f5649137213d9afb707ac0a62f86c96c45b5ec622b7583ac3bfe"
+mirror_sha256: "93033d57afabdae29e981920e11bb643fc7b1e339d227524488be0dc694cc1bf"
+etag: "sha256-01ec6cd7121eb3522567ebd434708d55cbe0cf21c99a19930673d830fed50fb4"
 ---
 ## 개요
 
@@ -103,14 +103,14 @@ flowchart LR
 | 도구 | 입력 대기 | 흐름 |
 |---|---|---|
 | `render_table` / `render_chart` / `render_carousel` / `render_template` | 표시 전용 | 도구 결과 스텁 `{ok:true}` 를 바로 돌려준다. LLM 은 같은 턴 안에서 텍스트, 다른 도구 호출, 종료 가운데 하나를 고른다. 페이로드는 대화 기록 항목의 **최상위 `presentations[]`** 에 넣는다 |
-| `render_form` | **입력 대기** | AI 에이전트 멀티턴의 `waiting_for_input` 흐름으로 들어가고 대기 표면은 `meta.interactionType: 'ai_form_render'` 다. `'ai_conversation'` 과 다른 값이고 클라이언트는 이 값으로 `execution.submit_form` 명령을 고른다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). `_resumeState.pendingFormToolCall: { toolCallId, formConfig }` 를 기록한다. 사용자가 폼을 제출(`execution.submit_form`)하면 대화 스레드에 `presentation_user` 출처 항목을 쌓는다. 이 항목에는 `data.via: 'ai_render'` 표시가 붙는다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md)). 제출 데이터는 도구 결과 content 에 직렬화한 뒤 LLM 을 다시 부른다 |
+| `render_form` | **입력 대기** | AI 에이전트 멀티턴의 `waiting_for_input` 흐름으로 들어가고 대기 표면은 `meta.interactionType: 'ai_form_render'` 다. `'ai_conversation'` 과 다른 값이고 에디터(WebSocket)는 이 값으로 `execution.submit_form` 명령을 고른다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 외부 연동에는 `'ai_conversation'` 으로 나가고 `pendingFormToolCall` 이 있는지로 폼을 알아본다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `_resumeState.pendingFormToolCall: { toolCallId, formConfig }` 를 기록한다. 사용자가 폼을 제출(`execution.submit_form`)하면 대화 스레드에 `presentation_user` 출처 항목을 쌓는다. 이 항목에는 `data.via: 'ai_render'` 표시가 붙는다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md)). 제출 데이터는 도구 결과 content 에 직렬화한 뒤 LLM 을 다시 부른다 |
 
-**입력 중인 폼은 어시스턴트 턴 타임라인 안에 그린다.** `render_form` 이 입력을 기다리는 동안 폼 입력 UI 는 MessageInput 아래 같은 별도 영역에 두지 않는다. 어시스턴트 턴의 `presentations[*]` 가운데 `type: 'form'` 페이로드 자리에 **인라인으로** 그린다. 프런트엔드 `AssistantPresentationsBlock` 의 `"form"` 분기는 다음 조건으로 나뉜다.
+**에디터 실행 화면은 입력 중인 폼을 어시스턴트 턴 타임라인 안에 그린다.** `render_form` 이 입력을 기다리는 동안 폼 입력 UI 는 MessageInput 아래 같은 별도 영역에 두지 않는다. 어시스턴트 턴의 `presentations[*]` 가운데 `type: 'form'` 페이로드 자리에 **인라인으로** 그린다. 프런트엔드 `AssistantPresentationsBlock` 의 `"form"` 분기는 다음 조건으로 나뉜다.
 
 - `waitingConversationConfig.pendingFormToolCall.toolCallId === payload.toolCallId` 이면 입력 가능한 `DynamicFormUI` 를 그린다.
 - 그 밖(이미 제출됐거나 다른 도구 호출)이면 표시 전용 `FormSubmittedContent` 를 그린다.
 
-캐러셀·차트·표가 타임라인 안에 인라인으로 들어가는 방식과 같다([Rationale](#입력-중인-폼의-타임라인-인라인-표시)).
+캐러셀·차트·표가 타임라인 안에 인라인으로 들어가는 방식과 같다([Rationale](#입력-중인-폼의-타임라인-인라인-표시)). 웹채팅 위젯은 이 규칙을 따르지 않고 마지막 메시지 아래에 그린다([웹채팅 위젯 — 화면과 문구 다국어](../CLE-WEBCHAT/CLE-WEBCHAT-WIDGET-SCREEN.md#ai-폼)).
 
 **폼 입력 중 사용자가 일반 텍스트를 보내면**: 백엔드 처리는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 가 정한다. 프런트엔드 MessageInput 은 `ai_form_render` 대기 중에도 늘 켜 둔다. 사용자는 폼 대신 텍스트로 답할 수 있다.
 

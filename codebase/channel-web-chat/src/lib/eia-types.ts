@@ -1,5 +1,4 @@
-// EIA 외부 표면 타입 (위젯이 소비하는 부분). SoT: spec/5-system/14-external-interaction-api,
-// spec/7-channel-web-chat/0-architecture §3.
+// EIA 외부 표면 타입 (위젯이 소비하는 부분). 스펙: CLE-IX, CLE-WEBCHAT-ARCH.
 
 export interface InteractionEndpoints {
   stream: string;
@@ -19,6 +18,9 @@ export interface InteractionGrant {
  * 부팅 설정의 고객 식별 서명(CLE-WEBCHAT-IDENTITY 「서명 규격」). 호스트 서버가 인스턴스의 고객 식별 시크릿으로
  * 회원 ID 와 발급 시각에 서명해 만든다. 위젯은 이 값을 만들지도 검증하지도 않고 시작 요청 본문에만 싣는다.
  * 실행 단위 토큰이 아니다.
+ *
+ * 호스트가 쓰는 같은 타입이 SDK(`codebase/packages/web-chat-sdk/src/types.ts`)에도 있다. 위젯은 SDK 에 의존하지 않아
+ * 따로 선언하고, 두 선언이 어긋나면 `boot-decision.test.ts` 의 타입 대조가 `pnpm typecheck` 에서 실패한다.
  */
 export interface BootIdentity {
   /** 호스트의 회원 ID. */
@@ -36,7 +38,7 @@ export interface HookStartResponse {
   interaction?: InteractionGrant;
 }
 
-/** EIA 외부 interactionType — 3값(form/buttons/ai_conversation). render_form 은 ai_conversation 통합. */
+/** EIA 외부 interactionType — 3값(form/buttons/ai_conversation). AI 가 띄운 폼(render_form)과 SOP 확인 카드는 ai_conversation 으로 온다. */
 export type ExternalInteractionType = "form" | "buttons" | "ai_conversation";
 
 /**
@@ -110,7 +112,7 @@ export interface WaitingForInputEvent {
   waitingNodeType?: string;
   interactionType?: ExternalInteractionType;
   conversationThread?: ConversationThread;
-  /** AI(ai_conversation/ai_form_render): `conversationConfig` 동봉. form: form 선언. */
+  /** AI(ai_conversation): `conversationConfig` 동봉. AI 가 띄운 폼은 그 안의 `pendingFormToolCall` 이다. form: form 선언. */
   nodeOutput?: {
     interactionType?: ExternalInteractionType;
     config?: Record<string, unknown>;
