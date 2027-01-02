@@ -7,6 +7,7 @@ import {
   SsrfBlockedError,
   safeOutboundDispatcher,
 } from '../../common/utils/ssrf/outbound-guard';
+import { redactSecrets } from '../../shared/utils/sanitize-error-message';
 import { outboundBlockReason } from '../../nodes/integration/_ops/http-redirect';
 import { clampMessage } from './clamp-message';
 import { CONNECTION_TEST_CODES } from './connection-test-codes';
@@ -43,7 +44,15 @@ function connectFailure(message: string): IntegrationTestResult {
   };
 }
 
-/** 전송 오류의 문구. 주소가 여럿인 호스트에 모두 닿지 못하면 원인의 문구가 비어 있어서 코드(`ECONNREFUSED`)를 쓴다. */
+/**
+ * 전송 오류를 결과에 싣는 문구. 연결 테스트 결과는 자격 증명을 볼 수 없는 멤버에게도 보이므로 자격 증명 꼴의 값을 가린
+ * 뒤에 길이를 자른다.
+ */
+function failureMessage(err: unknown): string {
+  return clampMessage(redactSecrets(describeFailure(err)));
+}
+
+/** 전송 오류의 원문. 주소가 여럿인 호스트에 모두 닿지 못하면 원인의 문구가 비어 있어서 코드(`ECONNREFUSED`)를 쓴다. */
 function describeFailure(err: unknown): string {
   if (!(err instanceof Error)) return String(err);
   const cause = err.cause as { message?: unknown; code?: unknown } | undefined;
@@ -93,7 +102,7 @@ export async function sendTestRequest(
     return connectFailure(
       name === 'TimeoutError' || name === 'AbortError'
         ? `The request timed out after ${HTTP_TEST_TIMEOUT_MS / 1000} seconds.`
-        : clampMessage(describeFailure(err)),
+        : failureMessage(err),
     );
   }
 }

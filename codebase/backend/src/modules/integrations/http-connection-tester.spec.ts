@@ -218,6 +218,51 @@ describe('testHttpConnection', () => {
     expect(long.message).toHaveLength(MCP_ERROR_MESSAGE_MAX_LEN);
   });
 
+  it('헤더로 보낼 수 없는 자격 증명은 실패 메시지에 싣지 않는다', async () => {
+    // 가짜 fetch 를 쓰지 않는다. 문구는 실제 fetch 가 접속하기 전에 만든다.
+    fetchMock.mockRestore();
+    const result = await testHttpConnection('bearer_token', {
+      base_url: 'https://api.example.com/v1',
+      token: 'fake-part-one\nfake-part-two',
+    });
+    expect(result).toMatchObject({
+      success: false,
+      code: 'HTTP_CONNECT_FAILED',
+    });
+    expect(result.message).toContain('invalid header value');
+    expect(result.message).not.toMatch(/fake-part/);
+  });
+
+  it('길이 상한에 걸치는 자격 증명 값도 가린 뒤에 자른다', async () => {
+    const before = 'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN - 30);
+    // 먼저 자르면 닫는 문구가 없어져 값을 알아보지 못한다.
+    fetchMock.mockRejectedValueOnce(
+      new TypeError(
+        `${before} Headers.append: "fake-part-one\nfake-part-two" is an invalid header value.`,
+      ),
+    );
+    const result = await testHttpConnection('bearer_token', bearer);
+    expect(result.message).toContain(before);
+    expect(result.message).not.toMatch(/fake/);
+  });
+
+  it('base_url 에 사용자 이름이나 비밀번호가 있으면 요청하지 않고 URL 을 싣지 않은 문구로 실패한다', async () => {
+    for (const userinfo of ['fake-user:fake-pw', 'fake-user']) {
+      const result = await testHttpConnection('api_key', {
+        base_url: `https://${userinfo}@api.example.com/v1`,
+        location: 'query',
+        key_name: 'k',
+        value: 'fake-key',
+      });
+      expect(result).toEqual({
+        success: false,
+        code: 'HTTP_CONNECT_FAILED',
+        message: 'base_url must not include a user name or password.',
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('대기 초과(TimeoutError)는 HTTP_CONNECT_FAILED — 시간 초과라고 알린다', async () => {
     fetchMock.mockRejectedValue(
       Object.assign(new Error('The operation was aborted due to timeout'), {

@@ -14,13 +14,17 @@ import {
 import { blockedResult, sendTestRequest } from './http-test-request';
 import type { IntegrationTestResult } from './integrations.service';
 
-function isValidUrl(value: string): boolean {
-  try {
-    new URL(value);
-    return true;
-  } catch {
-    return false;
+/**
+ * `base_url` 로 요청을 보낼 수 없는 이유. 보낼 수 있으면 `undefined`. 사용자 이름이나 비밀번호가 든 URL 은 `fetch` 가
+ * 거절하면서 URL 전체를 오류 문구에 싣는다. 그래서 요청하기 전에 고정 문구로 끝낸다.
+ */
+function baseUrlProblem(value: string): string | undefined {
+  const url = URL.parse(value);
+  if (!url) return 'base_url is not a valid URL.';
+  if (url.username !== '' || url.password !== '') {
+    return 'base_url must not include a user name or password.';
   }
+  return undefined;
 }
 
 function classify(status: number): IntegrationTestResult {
@@ -86,11 +90,12 @@ export async function testHttpConnection(
         'base_url is empty, so the connection was not checked — this integration relies on nodes to set the full URL.',
     };
   }
-  if (!isValidUrl(resolved.baseUrl)) {
+  const problem = baseUrlProblem(resolved.baseUrl);
+  if (problem) {
     return {
       success: false,
       code: CONNECTION_TEST_CODES.HTTP_CONNECT_FAILED,
-      message: 'base_url is not a valid URL.',
+      message: problem,
     };
   }
 
