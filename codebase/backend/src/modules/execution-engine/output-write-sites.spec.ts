@@ -15,11 +15,11 @@ import * as ts from 'typescript';
  */
 const EXPECTED_WRITE_SITES = [
   'ai-turn-orchestrator.service.ts handleAiEndConversation setNodeOutputs',
-  'ai-turn-orchestrator.service.ts handleAiMessageTurn setNodeOutputs',
-  'ai-turn-orchestrator.service.ts handleAiMessageTurn setNodeOutputs',
   'ai-turn-orchestrator.service.ts handleAiResumeTurn seedNodeOutput',
   'ai-turn-orchestrator.service.ts handleAiTurnError setNodeOutputs',
   'ai-turn-orchestrator.service.ts publishAiResumedSnapshot setNodeOutputs',
+  'ai-turn-orchestrator.service.ts settleEndedTurn setNodeOutputs',
+  'ai-turn-orchestrator.service.ts settleWaitingTurn setNodeOutputs',
   'button-interaction.service.ts processButtonResumeTurn setNodeOutputs',
   'execution-engine.service.ts commitNodeOutput setNodeOutputs',
   'execution-engine.service.ts executeInline setNodeOutputs',

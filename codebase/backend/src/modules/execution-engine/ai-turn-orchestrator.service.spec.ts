@@ -3568,6 +3568,49 @@ describe('AiTurnOrchestrator', () => {
       if (argStr) expect(() => JSON.parse(argStr)).not.toThrow();
     });
 
+    it('(b3-2) 종료 turn AI_MESSAGE 는 출력 meta 의 모델 · 토큰과 마지막 턴의 호출 기록을 싣는다', async () => {
+      const lastCall = { model: 'gpt', durationMs: 30 };
+      handlerRegistry.register(
+        'ai_agent',
+        {
+          validate: () => ({ valid: true, errors: [] }),
+          execute: jest.fn(),
+          processMultiTurnMessage: jest.fn().mockResolvedValue({
+            config: { mode: 'multi_turn' },
+            output: { result: { response: '끝', messages: [], turnCount: 2 } },
+            meta: {
+              model: 'gpt',
+              inputTokens: 11,
+              outputTokens: 7,
+              turnDebug: [
+                { llmCalls: [{ model: 'old' }], totalDurationMs: 5 },
+                { llmCalls: [lastCall], totalDurationMs: 40 },
+              ],
+            },
+            status: 'ended',
+            port: 'ended',
+          }),
+          endMultiTurnConversation: jest.fn(),
+        } as unknown as NodeHandler,
+        { kind: 'blocking', interaction: 'ai_conversation' },
+      );
+      contextService.createContext(executionId, workflowId);
+
+      await invoke(executionId, { id: 'ne-term', startedAt: new Date() });
+
+      expect(mockEventEmitter.emitExecution).toHaveBeenCalledWith(
+        executionId,
+        ExecutionEventType.AI_MESSAGE,
+        expect.objectContaining({
+          nodeExecutionId: 'ne-term',
+          turnCount: 2,
+          metadata: { model: 'gpt', inputTokens: 11, outputTokens: 7 },
+          llmCalls: [lastCall],
+          durationMs: 40,
+        }),
+      );
+    });
+
     // (b4) `result.response` 가 없는 SOP 에이전트의 종료 턴은 `result.message` 를 마지막 답으로 낸다.
     // 채널 렌더러는 이 `message` 만 보내므로 비면 대화를 끝내는 답이 고객에게 가지 않는다.
     it.each([
