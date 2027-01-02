@@ -19,7 +19,7 @@ import {
  */
 export const NODE_ROW_WRITERS: Readonly<Record<string, string>> = {
   'codebase/backend/src/modules/workflows/workflows.service.ts::syncNodes':
-    '캔버스 저장 · 버전 복원. 부르는 writeCanvas 가 워크플로우 행을 잠근 뒤 applyIntegrationRefRules 로 거절하거나 비운다',
+    '캔버스 저장 · 버전 복원. 부르는 writeCanvas 가 워크플로우 행을 잠근 뒤 assertSaveRefs 로 거절하거나 clearRestoreRefs 로 비운다',
   'codebase/backend/src/modules/workflows/workflows.service.ts::duplicate':
     '복제. 넣기 전에 clearUnusableNodeIntegrationRefs 로 비운다(REQ-WFLIST-055)',
   'codebase/backend/src/modules/workflows/workflows.service.ts::importWorkflow':
