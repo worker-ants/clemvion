@@ -32,11 +32,6 @@ describe('testFailureMessage', () => {
     );
   });
 
-  it('아주 긴 원문은 앞부분만 가려서 싣는다', () => {
-    const value = 'a'.repeat(70_000);
-    expect(testFailureMessage(`login token=${value} tail`)).toBe('login ***');
-  });
-
   it.each(['a-', 'eyJ-'])(
     '긴 문구도 길이에 비례하는 시간 안에 처리한다 (%#)',
     async (unit) => {

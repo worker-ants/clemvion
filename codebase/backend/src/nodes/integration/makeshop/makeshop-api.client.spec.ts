@@ -1332,3 +1332,33 @@ describe('MakeshopApiClient', () => {
     });
   });
 });
+
+describe('MakeshopAuthFailedError 의 응답 요약', () => {
+  const summaryOf = (body: unknown) =>
+    new MakeshopAuthFailedError(401, 'fake-shop', body).message.split(' — ')[1];
+
+  it.each<[unknown, string]>([
+    ['plain text body', 'plain text body'],
+    [
+      { error: 'invalid_token', error_description: 'Access token has expired' },
+      'invalid_token - Access token has expired',
+    ],
+    [{ detail: 'x' }, '{"detail":"x"}'],
+  ])('응답에서 원인을 골라 싣는다 (%#)', (body, expected) => {
+    expect(summaryOf(body)).toBe(expected);
+  });
+
+  const text = `${'가'.repeat(190)} token=${'f'.repeat(40)}`;
+  it.each<[unknown]>([
+    [text],
+    [{ error_code: 'E1', error_message: text }],
+    [{ error: text }],
+    [{ message: text }],
+    [{ detail: text }],
+  ])('자격 증명을 가린 뒤 200자로 자른다 (%#)', (body) => {
+    const summary = summaryOf(body);
+    expect(summary.length).toBeLessThanOrEqual(200);
+    expect(summary).toContain('가');
+    expect(summary).not.toMatch(/fff/);
+  });
+});
