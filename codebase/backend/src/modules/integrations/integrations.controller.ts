@@ -75,7 +75,7 @@ import {
 
 /** 외부로 실제 접속하는 라우트(저장 전 · 저장된 통합 테스트, MCP 도구 목록, 교체)의 분당 한도. 횟수는 라우트마다 따로 센다. */
 const OUTBOUND_TEST_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
-const OUTBOUND_TEST_LIMITED = `요청 한도(분당 20회)나 사용자 한 명이 한꺼번에 걸어 둘 수 있는 연결 테스트 수(${CONNECTION_TEST_MAX_PER_USER}개)를 넘음. 코드는 둘 다 RATE_LIMITED`;
+const OUTBOUND_TEST_LIMITED = `요청 한도(분당 ${OUTBOUND_TEST_THROTTLE.default.limit}회)나 사용자 한 명이 한꺼번에 걸어 둘 수 있는 연결 테스트 수(${CONNECTION_TEST_MAX_PER_USER}개)를 넘음. 코드는 둘 다 RATE_LIMITED`;
 
 /**
  * `oauth/begin` 의 oneOf 응답. 팝업 `{ authUrl, state }`, Cafe24 Private 설치 대기 안내, MakeShop 설치 대기 안내 셋이다.

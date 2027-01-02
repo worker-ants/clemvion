@@ -4369,6 +4369,7 @@ describe('IntegrationsService', () => {
         const held = Array.from({ length: CONNECTION_TEST_MAX_PER_USER }, () =>
           preview('user-1'),
         );
+        let outcomes: PromiseSettledResult<unknown>[] = [];
         try {
           for (const path of paths) {
             await expect(path()).rejects.toMatchObject({
@@ -4386,16 +4387,16 @@ describe('IntegrationsService', () => {
             await settle();
             releases.shift()?.();
           }
-          const outcomes = await Promise.allSettled(held);
+          outcomes = await Promise.allSettled(held);
           mockedDbTester.mockReset();
           mockedDbTester.mockResolvedValue({
             success: true,
             message: 'Connection successful',
           });
-          expect(outcomes.every(({ status }) => status === 'fulfilled')).toBe(
-            true,
-          );
         }
+        expect(outcomes.map(({ status }) => status)).toEqual(
+          held.map(() => 'fulfilled'),
+        );
       });
 
       it('rotate 는 바꾸는 컬럼만 저장한다 — 테스트 동안 logUsage 가 쓴 lastUsedAt 을 옛 값으로 되돌리지 않는다', async () => {

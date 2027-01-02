@@ -203,6 +203,21 @@ describe('Integration connection test — Database · HTTP · MCP · Webhook (e2
    * 받는 DNS rebinding 은 e2e 에서 만들 수 없다. 그 갈래는 실제 드라이버로 재현하는 unit spec(`database-connection.spec.ts` ·
    * `smtp-host-guard.connect-guard.spec.ts`)이 본다.
    */
+  it('M. preview-test — base_url 이 없는 HTTP 는 성공이지만 자격 증명을 확인하지 못했다고 알린다', async () => {
+    const res = await post('/api/integrations/preview-test').send({
+      serviceType: 'http',
+      authType: 'bearer_token',
+      credentials: { token: 'e2e-token' },
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      success: true,
+      verified: false,
+      unverifiedReason: 'HTTP_BASE_URL_MISSING',
+    });
+  });
+
   it('B3. preview-test — Email host 가 사설 대역으로 풀리는 이름이면 EMAIL_HOST_BLOCKED, 이름 · 주소를 싣지 않는다', async () => {
     const res = await post('/api/integrations/preview-test').send({
       serviceType: 'email',

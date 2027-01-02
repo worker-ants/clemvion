@@ -272,6 +272,7 @@ export function unverifiedSuccessMessage(
     reason && Object.hasOwn(UNVERIFIED_REASON_TO_I18N, reason)
       ? UNVERIFIED_REASON_TO_I18N[reason]
       : undefined;
+  // 백엔드는 4xx 일 때 늘 `statusCode` 를 싣는다. 빠진 응답에도 자리표시자를 그대로 보이지 않으려고 범위를 적는다.
   if (key) return t(key, { status: result.statusCode ?? "4xx" });
   return result.message || t("integrations.connectionUnverified");
 }

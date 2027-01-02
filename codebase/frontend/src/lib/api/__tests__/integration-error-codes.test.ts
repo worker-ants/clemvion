@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import type { TFunction } from "@/lib/i18n";
 import { formatDate } from "@/lib/utils/date";
 import {
+  connectionTestFailureMessage,
   formatIntegrationErrorToast,
   formatOAuthCallbackError,
   isIntegrationNameTaken,
+  unverifiedSuccessMessage,
 } from "../integration-error-codes";
 
 /*
@@ -203,6 +205,98 @@ describe("formatOAuthCallbackError", () => {
     expect(formatOAuthCallbackError({ error: "boom" }, t)).toBe("boom");
     expect(formatOAuthCallbackError({ code: null, error: null }, t)).toBe(
       "integrations.oauthFailedShort",
+    );
+  });
+});
+
+describe("connectionTestFailureMessage", () => {
+  it.each([
+    [
+      "아는 코드면 사전 문구와 서버 문구",
+      "DB_AUTH_FAILED",
+      "28P01",
+      "integrations.testDbAuthFailed (28P01)",
+    ],
+    [
+      "서버 문구가 없으면 사전 문구만",
+      "DB_AUTH_FAILED",
+      "",
+      "integrations.testDbAuthFailed",
+    ],
+    ["모르는 코드면 서버 문구", "SOMETHING_NEW", "raw", "raw"],
+    ["객체의 상속 속성 이름이면 서버 문구", "toString", "raw", "raw"],
+    ["코드가 없으면 서버 문구", undefined, "raw", "raw"],
+  ])("%s를 보인다", (_name, code, message, expected) => {
+    expect(connectionTestFailureMessage({ code, message }, t)).toBe(expected);
+  });
+});
+
+describe("교체 실패의 details.testCode", () => {
+  it.each([
+    [
+      "INTEGRATION_TEST_FAILED 의 아는 코드만 쓴다",
+      "INTEGRATION_TEST_FAILED",
+      { testCode: "DB_AUTH_FAILED" },
+      true,
+    ],
+    [
+      "다른 오류 코드의 testCode 는 쓰지 않는다",
+      "INTEGRATION_NAME_TAKEN",
+      { testCode: "DB_AUTH_FAILED" },
+      false,
+    ],
+    [
+      "모르는 testCode 는 쓰지 않는다",
+      "INTEGRATION_TEST_FAILED",
+      { testCode: "SOMETHING_NEW" },
+      false,
+    ],
+    [
+      "문자열이 아닌 testCode 는 쓰지 않는다",
+      "INTEGRATION_TEST_FAILED",
+      { testCode: 1 },
+      false,
+    ],
+  ])("%s", (_name, code, details, used) => {
+    const text = formatIntegrationErrorToast(
+      wrapped(code, "raw", details),
+      t,
+      FALLBACK,
+    );
+    expect(text === "integrations.testDbAuthFailed (raw)").toBe(used);
+  });
+});
+
+describe("unverifiedSuccessMessage", () => {
+  const unverified = { success: true, message: "", verified: false } as const;
+
+  it("확인한 성공과 실패, verified 가 없는 응답에는 안내가 없다", () => {
+    expect(
+      unverifiedSuccessMessage({ success: true, message: "ok" }, t),
+    ).toBeUndefined();
+    expect(
+      unverifiedSuccessMessage(
+        { success: true, message: "ok", verified: true },
+        t,
+      ),
+    ).toBeUndefined();
+    expect(
+      unverifiedSuccessMessage({ ...unverified, success: false }, t),
+    ).toBeUndefined();
+  });
+
+  it("상태 코드가 빠진 응답에는 4xx 를 끼운다", () => {
+    expect(
+      unverifiedSuccessMessage(
+        { ...unverified, unverifiedReason: "HTTP_STATUS_NOT_VERIFIABLE" },
+        t,
+      ),
+    ).toBe('integrations.connectionUnverifiedStatus{"status":"4xx"}');
+  });
+
+  it("이유도 서버 문구도 없으면 기본 안내다", () => {
+    expect(unverifiedSuccessMessage(unverified, t)).toBe(
+      "integrations.connectionUnverified",
     );
   });
 });

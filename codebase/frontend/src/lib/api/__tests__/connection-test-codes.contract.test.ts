@@ -35,7 +35,7 @@ function constantValues(name: string): string[] {
     TEST_CODES,
     new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\} as const;`),
   );
-  return [...block.matchAll(/^\s*[A-Z_]+:\s*'([A-Z_]+)',/gm)].map((m) => m[1]);
+  return [...block.matchAll(/^\s*[A-Z0-9_]+:\s*'([A-Z0-9_]+)',/gm)].map((m) => m[1]);
 }
 
 /** `export type McpFailureCode = | 'A' | 'B';` 의 값. */
@@ -44,7 +44,7 @@ function mcpFailureCodes(): string[] {
     MCP_TEST,
     /export type McpFailureCode =([\s\S]*?);/,
   );
-  return [...block.matchAll(/\|\s*'([A-Z_]+)'/g)].map((m) => m[1]);
+  return [...block.matchAll(/\|\s*'([A-Z0-9_]+)'/g)].map((m) => m[1]);
 }
 
 function lookup(dict: unknown, key: string): unknown {

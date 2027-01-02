@@ -292,6 +292,7 @@ export class PreviewTestResultDto {
   /** 자격 증명을 확인하지 못한 이유. `verified: false` 와 함께 실립니다. */
   @ApiPropertyOptional({
     enum: Object.values(CONNECTION_TEST_UNVERIFIED_REASONS),
+    enumName: 'ConnectionTestUnverifiedReason',
   })
   unverifiedReason?: UnverifiedReason;
 
@@ -695,6 +696,7 @@ export class TestConnectionResultDto {
   /** 자격 증명을 확인하지 못한 이유. `verified: false` 와 함께 실립니다. */
   @ApiPropertyOptional({
     enum: Object.values(CONNECTION_TEST_UNVERIFIED_REASONS),
+    enumName: 'ConnectionTestUnverifiedReason',
   })
   unverifiedReason?: UnverifiedReason;
 
