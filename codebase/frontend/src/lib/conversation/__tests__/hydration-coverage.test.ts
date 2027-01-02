@@ -94,6 +94,7 @@ const COVERAGE_MATRIX: CoverageRow[] = [
     field: "turnDebug",
     sites: [
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
+      "codebase/frontend/src/lib/websocket/use-execution-events.ts",
       "codebase/frontend/src/components/editor/run-results/output-shape.ts",
     ],
   },
