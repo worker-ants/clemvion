@@ -10,7 +10,7 @@ import {
 } from './system-status.constants';
 
 /**
- * 시스템 상태 모듈 — 12개 BullMQ 큐를 읽기 전용으로 모니터링한다.
+ * 시스템 상태 모듈 — `MONITORED_QUEUES` 의 BullMQ 큐를 읽기 전용으로 모니터링한다.
  *
  * 각 큐를 `sharedConnection: true` 로 등록해 모니터링 전용 Queue 클라이언트가
  * 큐마다 새 Redis 연결을 만들지 않고 BullMQ root 연결 하나를 공유하도록 한다

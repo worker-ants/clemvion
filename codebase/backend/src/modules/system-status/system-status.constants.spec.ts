@@ -1,4 +1,5 @@
 import { MONITORED_QUEUES } from './system-status.constants';
+import { AGENT_MEMORY_EXTRACTION_QUEUE } from '../agent-memory/queues/agent-memory-extraction.queue';
 import { CAFE24_REFRESH_QUEUE } from '../integrations/cafe24-token-refresh.constants';
 import { SOP_APPROVAL_RECONCILE_QUEUE } from '../sop/approval/sop-approval-reconcile.queue';
 import { MAKESHOP_REFRESH_QUEUE } from '../integrations/makeshop-token-refresh.constants';
@@ -32,6 +33,14 @@ describe('MONITORED_QUEUES — 큐 레지스트리 ↔ spec 카탈로그 동기'
       name: SOP_APPROVAL_RECONCILE_QUEUE,
       group: 'system',
       concurrency: 1,
+    });
+  });
+
+  it('메모리 추출 큐를 knowledge-base 그룹으로 모니터링한다', () => {
+    expect(MONITORED_QUEUES).toContainEqual({
+      name: AGENT_MEMORY_EXTRACTION_QUEUE,
+      group: 'knowledge-base',
+      concurrency: 2,
     });
   });
 
