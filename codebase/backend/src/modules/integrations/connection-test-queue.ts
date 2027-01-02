@@ -8,10 +8,12 @@ import pLimit from 'p-limit';
  * 연결 테스트는 사용자가 적은 host 를 `dns.lookup` 으로 푼다(SSRF 가드 · 드라이버 · `fetch`). `dns.lookup` 은 libuv
  * 스레드풀(기본 4)을 쓰고 중간에 끊을 수 없다. 이 상한은 같은 풀을 쓰는 다른 작업(`fs` · `crypto` · `zlib`)에 스레드를
  * 남기려는 것이다. 늘 절반이 남는다고 보장하지는 않는다. `@Throttle` 은 요청 속도만 묶고 동시 개수는 묶지 않는다.
- * 응답을 먼저 끊는 타임아웃으로는 안 된다. 스레드는 lookup 이 끝날 때까지 잡혀 있다.
+ * 응답을 먼저 끊는 타임아웃으로는 안 된다. 스레드는 lookup 이 끝날 때까지 잡혀 있다(`node:24-alpine`(musl)에서 응답 없는
+ * 네임서버로 실측 5.0초 뒤 `EAI_AGAIN`, 2026-09-19).
  *
  * 슬롯을 잡는 시간의 상한:
  * - Database: 가드 lookup(5) + 연결(10) + 쿼리(10) + 닫기(1) = 약 26초
+ * - Email: 가드 lookup(5) + 연결부터 로그인까지(`SMTP_TEST_TOTAL_TIMEOUT_MS`, 20) = 약 25초
  * - HTTP: 가드 lookup(5) + 리다이렉트 체인 전체에 걸린 신호(10) + 신호가 끝나기 직전에 시작한 홉 가드 lookup(5) = 약 20초
  * - 웹훅: 리다이렉트를 따라가지 않아 가드 lookup(5) + 신호(10) = 약 15초
  * - MCP 도구 목록: `MCP_CALL_TIMEOUT_MS`(기본 30) + 닫기(1) = 약 31초

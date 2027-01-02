@@ -7,11 +7,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, Repository } from 'typeorm';
-import { createTransport } from 'nodemailer';
 import {
   EMAIL_HOST_BLOCKED_MESSAGE,
   checkSmtpHost,
-  guardedSmtpGetSocket,
 } from '../../nodes/integration/send-email/smtp-host-guard';
 import { SSRF_GUARD_FAILED_CLIENT_MESSAGE } from '../../common/utils/ssrf/outbound-guard';
 import {
@@ -127,6 +125,7 @@ import {
   type UnverifiedReason,
 } from './connection-test-codes';
 import { ConnectionTestQueue } from './connection-test-queue';
+import { verifySmtpConnection } from './smtp-connection-test';
 
 /**
  * Public shape returned to the integrations UI for both `previewTest` and
@@ -200,9 +199,6 @@ function credentialInputErrors(
     ...httpDefaultHeaderErrors(serviceType, input),
   ];
 }
-
-/** email(SMTP) 연결 테스트의 connection/greeting/socket 공통 타임아웃 (ms). */
-const SMTP_TEST_TIMEOUT_MS = 10_000;
 
 /** 통합 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2). */
 const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
@@ -685,9 +681,9 @@ export class IntegrationsService {
    * itself MUST not throw — return a failure result instead, since
    * {@link testConnection} surfaces the result as-is to the HTTP response.
    * It runs inside the connection-test concurrency limit
-   * ({@link CONNECTION_TEST_MAX_CONCURRENCY}), so it MUST NOT call back into
-   * `testConnection` / `previewTest` / `rotate` — a nested wait on the same
-   * limit can deadlock once every slot is held by such a tester.
+   * ({@link ConnectionTestQueue}), so it MUST NOT call back into
+   * `testConnection` / `previewTest` / `rotate` / `listMcpTools` — a nested
+   * wait on the same limit can deadlock once every slot is held by such a tester.
    */
   registerEntityTester(serviceType: string, tester: EntityAwareTester): void {
     if (this.entityTesters.has(serviceType)) {
@@ -1419,7 +1415,7 @@ export class IntegrationsService {
     // needs the row for proactive refresh + 401 retry against the real API).
     const entityTester = this.entityTesters.get(entity.serviceType);
     if (entityTester) {
-      // 확장점으로 들어오는 테스터도 같은 줄에 세운다(CONNECTION_TEST_MAX_CONCURRENCY).
+      // 확장점으로 들어오는 테스터도 같은 줄에 세운다({@link ConnectionTestQueue}).
       return this.connectionTests.run(userId, () => entityTester(entity));
     }
     return this.dispatchTest(
@@ -2313,24 +2309,14 @@ export class IntegrationsService {
         message: EMAIL_HOST_BLOCKED_MESSAGE,
       };
     }
-    const secure = credentials.secure as 'none' | 'starttls' | 'tls';
-    const transporter = createTransport({
-      host: credentials.host as string,
-      port: credentials.port as number,
-      secure: secure === 'tls',
-      requireTLS: secure === 'starttls',
-      auth: {
-        user: credentials.username as string,
-        pass: credentials.password as string,
-      },
-      // 연결 테스트가 응답 없는 서버에 매달리지 않도록 3종 타임아웃을 동일하게 둔다.
-      connectionTimeout: SMTP_TEST_TIMEOUT_MS,
-      greetingTimeout: SMTP_TEST_TIMEOUT_MS,
-      socketTimeout: SMTP_TEST_TIMEOUT_MS,
-      getSocket: guardedSmtpGetSocket(),
-    });
     try {
-      await transporter.verify();
+      await verifySmtpConnection({
+        host: credentials.host as string,
+        port: credentials.port as number,
+        secure: credentials.secure as 'none' | 'starttls' | 'tls',
+        username: credentials.username as string,
+        password: credentials.password as string,
+      });
       return { success: true, message: 'Connection successful' };
     } catch (err) {
       if (findConnectTimeBlock(err, this.logger, 'email connection test')) {
@@ -2345,8 +2331,6 @@ export class IntegrationsService {
         message: clampMessage(err instanceof Error ? err.message : String(err)),
         code: CONNECTION_TEST_CODES.EMAIL_CONNECT_FAILED,
       };
-    } finally {
-      transporter.close();
     }
   }
 
