@@ -6,6 +6,10 @@ import {
   sanitizeMessage,
   toLogError,
 } from './integration-handler-base.js';
+import {
+  baselineThreadCpuMs,
+  smallestThreadCpuMs,
+} from '../../../shared/testing/thread-cpu.js';
 import { ExecutionContext } from '../../core/node-handler.interface.js';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
@@ -413,4 +417,21 @@ describe('sanitizeMessage', () => {
     expect(message).toContain('***');
     expect(message).not.toMatch(/fake/);
   });
+
+  it.each(['a-', 'eyJ-'])(
+    '긴 문구도 길이에 비례하는 시간 안에 처리한다 (%#)',
+    async (unit) => {
+      const short = unit.repeat(64_000 / unit.length);
+      const limit =
+        Math.max(await baselineThreadCpuMs(() => sanitizeMessage(short)), 5) *
+        3;
+      expect(
+        await smallestThreadCpuMs(
+          () => sanitizeMessage(short.repeat(2)),
+          limit,
+        ),
+      ).toBeLessThan(limit);
+    },
+    60_000,
+  );
 });

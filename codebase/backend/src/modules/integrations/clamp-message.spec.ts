@@ -1,3 +1,7 @@
+import {
+  baselineThreadCpuMs,
+  smallestThreadCpuMs,
+} from '../../shared/testing/thread-cpu';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 import { clampMessage, testFailureMessage } from './clamp-message';
 
@@ -30,4 +34,23 @@ describe('testFailureMessage', () => {
       `${head}***`,
     );
   });
+
+  it.each(['a-', 'eyJ-'])(
+    '긴 문구도 길이에 비례하는 시간 안에 처리한다 (%#)',
+    async (unit) => {
+      const short = unit.repeat(64_000 / unit.length);
+      const limit =
+        Math.max(
+          await baselineThreadCpuMs(() => testFailureMessage(short)),
+          5,
+        ) * 3;
+      expect(
+        await smallestThreadCpuMs(
+          () => testFailureMessage(short.repeat(2)),
+          limit,
+        ),
+      ).toBeLessThan(limit);
+    },
+    60_000,
+  );
 });
