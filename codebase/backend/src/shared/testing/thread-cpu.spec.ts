@@ -1,6 +1,6 @@
 import {
   baselineThreadCpuMs,
-  doubledInputCpu,
+  quadrupledInputCpu,
   smallestThreadCpuMs,
   THREAD_CPU_ATTEMPTS,
   THREAD_CPU_BASELINE_ATTEMPTS,
@@ -101,36 +101,36 @@ describe('shared/testing/thread-cpu', () => {
     });
   });
 
-  describe('doubledInputCpu', () => {
-    it('두 배 길이의 입력을 재고 기준의 3배를 한도로 돌려준다', async () => {
+  describe('quadrupledInputCpu', () => {
+    it('네 배 길이의 입력을 재고 기준의 8배를 한도로 돌려준다', async () => {
       mockCpuCosts([40, 20, 30, 45]);
       const run = jest.fn();
 
-      await expect(doubledInputCpu(run, 'ab')).resolves.toEqual({
+      await expect(quadrupledInputCpu(run, 'ab')).resolves.toEqual({
         cpuMs: 45,
-        limitMs: 60,
+        limitMs: 160,
       });
 
       const lengths = run.mock.calls.map(([input]: [string]) => input.length);
-      expect(lengths).toEqual([64_000, 64_000, 64_000, 128_000]);
+      expect(lengths).toEqual([32_000, 32_000, 32_000, 128_000]);
     });
 
-    it('기준 길이를 주면 그 길이와 두 배 길이를 잰다', async () => {
+    it('기준 길이를 주면 그 길이와 네 배 길이를 잰다', async () => {
       mockCpuCosts([40, 20, 30, 45]);
       const run = jest.fn();
 
-      await doubledInputCpu(run, 'abc', 100);
+      await quadrupledInputCpu(run, 'abc', 100);
 
       const lengths = run.mock.calls.map(([input]: [string]) => input.length);
-      expect(lengths).toEqual([99, 99, 99, 198]);
+      expect(lengths).toEqual([99, 99, 99, 396]);
     });
 
     it('기준이 아주 짧으면 5ms 로 보고 한도를 잡는다', async () => {
       mockCpuCosts([0, 0, 0, 1]);
 
-      await expect(doubledInputCpu(jest.fn(), 'a')).resolves.toEqual({
+      await expect(quadrupledInputCpu(jest.fn(), 'a')).resolves.toEqual({
         cpuMs: 1,
-        limitMs: 15,
+        limitMs: 40,
       });
     });
   });

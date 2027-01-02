@@ -6,7 +6,7 @@ import {
   sanitizeMessage,
   toLogError,
 } from './integration-handler-base.js';
-import { doubledInputCpu } from '../../../shared/testing/thread-cpu.js';
+import { quadrupledInputCpu } from '../../../shared/testing/thread-cpu.js';
 import { ExecutionContext } from '../../core/node-handler.interface.js';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
@@ -418,7 +418,10 @@ describe('sanitizeMessage', () => {
   it.each(['a-', 'eyJ-'])(
     '긴 문구도 길이에 비례하는 시간 안에 처리한다 (%#)',
     async (unit) => {
-      const { cpuMs, limitMs } = await doubledInputCpu(sanitizeMessage, unit);
+      const { cpuMs, limitMs } = await quadrupledInputCpu(
+        sanitizeMessage,
+        unit,
+      );
       expect(cpuMs).toBeLessThan(limitMs);
     },
     60_000,
