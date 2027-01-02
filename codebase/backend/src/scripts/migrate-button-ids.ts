@@ -30,6 +30,7 @@ import * as dotenv from 'dotenv';
 import { DataSource } from 'typeorm';
 import { BUTTON_NODE_TYPES } from '../nodes/core/button-slug.util';
 import { isValidStablePortId } from '../nodes/core/port-id.util';
+import { parseCliFlag } from './cli-utils';
 
 /**
  * `.env` 로드는 main() 진입 시에만 수행 — module import 만으로 process.env 가
@@ -47,16 +48,6 @@ function loadDotenv(): void {
 
 const DRY_RUN =
   process.argv.includes('--dry-run') || !process.argv.includes('--apply');
-
-function parseCliFlag(name: string): string | undefined {
-  const eqIdx = process.argv.findIndex((a) => a.startsWith(`${name}=`));
-  if (eqIdx >= 0) return process.argv[eqIdx].split('=', 2)[1];
-  const flagIdx = process.argv.indexOf(name);
-  if (flagIdx >= 0 && flagIdx < process.argv.length - 1) {
-    return process.argv[flagIdx + 1];
-  }
-  return undefined;
-}
 
 const CLI_WORKSPACE_ID = parseCliFlag('--workspace-id');
 const CLI_USER_ID = parseCliFlag('--user-id');
