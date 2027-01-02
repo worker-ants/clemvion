@@ -113,7 +113,7 @@ describe("useSessionGenerations — 축 분리", () => {
     const { result, rerender } = renderHook(() => useSessionGenerations());
     const before = { ...result.current };
     rerender();
-    // `worldGen` view 도 안정적이어야 한다 — `use-eia-session.ts` 가 여러 useCallback 의 의존성 배열에
+    // `worldGen` view 도 안정적이어야 한다 — 세션 훅이 여러 useCallback 의 의존성 배열에
     // 넣고 `useTokenRefresh` 에도 주입한다. 여기가 깨지면 그 콜백들이 매 렌더 새 참조가 되어 effect 가 재실행된다.
     for (const key of Object.keys(before) as (keyof typeof before)[]) {
       expect(result.current[key], key).toBe(before[key]);

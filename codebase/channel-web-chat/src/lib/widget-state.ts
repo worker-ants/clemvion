@@ -37,7 +37,7 @@ export function isTextInputSurface(pending: PendingInteraction | null): boolean 
  * `streaming`/`awaiting_user_message` 에서만 true. `booting`(webhook POST in-flight, 세션 미persist)은
  * **제외** — 이 구간에 컨트롤을 노출하면 (a) 대화 종료가 서버 취소 명령을 못 보낸다(sessionRef null).
  * ((b) 새 대화 재클릭이 in-flight `start()` 와 겹쳐 중복 webhook 을 쏘는 문제는 이제 UI 게이팅과 무관하게
- * `newChat` single-flight coalesce 가 원천 차단한다(§R9-A, `use-eia-session.ts` — booting 중 흡수). booting 제외는
+ * `newChat` single-flight coalesce 가 원천 차단한다(§R9-A, `use-conversation.ts` — booting 중 흡수). booting 제외는
  * host `resetSession` 도 UI 게이트 밖이라 UI 게이팅만으론 불충분한 걸 coalesce 로 완결한 것.) 세션이 확립된
  * 뒤(streaming = webhook 202 수신·persist 완료)에만 노출해 (a)를 차단한다(직전 start 정착 보장).
  * 대화 시작 전(`collapsed`/`panel`)·종료(`ended`)·차단(`blocked`)에서도 미노출. phase 파생 로직은 본 모듈에
@@ -145,7 +145,7 @@ export type BlockedReason = "origin_not_allowed" | "identity_required" | "identi
 
 /**
  * 명령을 보낸 화면 요소. 명령이 실패하면 리듀서가 이 요소만 되돌린다(`COMMAND_FAILED`).
- * 보내는 쪽(`use-eia-session.ts` `sendCommand`)부터 리듀서까지 같은 객체로 넘긴다.
+ * 보내는 쪽(`use-session-commands.ts` `sendCommand`)부터 리듀서까지 같은 객체로 넘긴다.
  */
 export interface CommandOrigin {
   /** 낙관적으로 그린 말풍선의 `USER_MESSAGE.localId`. 다른 전송의 말풍선을 되돌리지 않으려고 일치할 때만 되돌린다. */

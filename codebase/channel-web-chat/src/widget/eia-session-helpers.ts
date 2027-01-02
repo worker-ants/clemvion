@@ -1,5 +1,5 @@
 /**
- * `useEiaSession` 이 쓰는 함수와 타입(CLE-T-9FTSZW).
+ * 세션 훅(`useEiaSession` 과 그 하위 훅)이 쓰는 함수와 타입(CLE-T-9FTSZW).
  *
  * 여기 있는 것은 React 상태 · ref 에 기대지 않는다. 모두 순수 함수는 아니다. `checkEmbed` 는 네트워크로
  * 설정을 조회하고 `errMessage` 는 `console.warn` 을 남긴다. 세션 상태를 바꾸는 부작용은 훅의 호출부에 둔다.
@@ -228,7 +228,7 @@ const GENERIC_ERROR_MESSAGE = WIDGET_STRINGS.ko["error.generic"];
 /**
  * 예외를 console 에 찍을 문자열로 바꾼다. 토큰은 지운다.
  *
- * `useEiaSession` 과 이 모듈의 예외 경고 로그는 이 함수를 거친다. `openStream` 이 동기 throw 하면 그 예외 메시지에
+ * 세션 훅 · `useTokenRefresh` · 이 모듈의 예외 경고 로그는 이 함수를 거친다. `openStream` 이 동기 throw 하면 그 예외 메시지에
  * 토큰이 쿼리로 실린 SSE URL 이 들어 있다. 호출부마다 `redactToken(...)` 을 손으로 적으면 한 곳이 빠질 때 토큰이
  * 새어 나간다.
  */

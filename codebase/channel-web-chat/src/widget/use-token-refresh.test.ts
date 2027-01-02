@@ -171,6 +171,22 @@ describe("useTokenRefresh (fake timer)", () => {
     expect(window.sessionStorage.getItem("clemvion-web-chat:session:t1")).toBeNull();
   });
 
+  it("refresh 가 실패하면 예외 메시지에 든 토큰을 지우고 로그에 남긴다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { result, refreshToken } = setup({}, () =>
+      Promise.reject(new Error("failed: http://api.test/api/external/executions/e1/stream?token=iext_leak")),
+    );
+    act(() => result.current.scheduleRefresh());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(OVER_SIXTY_MIN_MS);
+    });
+
+    expect(refreshToken).toHaveBeenCalled();
+    const logged = warn.mock.calls.map((args) => args.map(String).join(" ")).join("\n");
+    expect(logged).toContain("[widget] token refresh failed:");
+    expect(logged).not.toContain("iext_leak");
+  });
+
   it("언마운트 후 타이머 미발화", async () => {
     const { result, unmount, refreshToken } = setup();
     act(() => result.current.scheduleRefresh());
