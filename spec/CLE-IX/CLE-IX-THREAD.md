@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "65fc1f3cfc183a1452467d95b3d5f17b92c84cd33fbfd56855b2b5bebbb0a6ac"
+content_hash: "6e7487c8c4ab16b162dbe82bcd23501744bca59a9acca32a6d45b70c4fca93fa"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "1fc568fcb6bdf2109a0526da84cf0f6ca5ce64198e0a90ad24f47ecdf5784b63"
-etag: "sha256-9602f50d3704092f250dbf004f7835cec4f4b2a1e9ad0d21d37239d59d7fe9f0"
+mirror_sha256: "71495be955aea8f2354d54790d2153ef625fa6ec66c41bbb6340b33f44563c85"
+etag: "sha256-2122f9373436a644a45cff03d88552acfda37ddca85f538fd699fe26eef63f0c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -156,6 +156,8 @@ etag: "sha256-9602f50d3704092f250dbf004f7835cec4f4b2a1e9ad0d21d37239d59d7fe9f0"
 
 ## 구현 위치
 
+스레드를 쌓고 저장하는 엔진 · 노드 파일은 [누적과 저장](CLE-IX-THREAD-STORE.md#구현-위치) 에 있다.
+
 - `codebase/backend/src/shared/conversation-thread/**` (`conversation-thread.types.ts` 의 출처 값·`PRESENTATION_TYPES`·`rehydrateConversationThread`·`DEFAULT_THREAD_ID`, `thread-renderer.ts` 의 `renderInteractionText`·`applyCap`)
 - `codebase/backend/src/modules/execution-engine/conversation-thread/**` (`conversation-thread.service.ts` 의 `appendInternal`·`STORAGE_MAX_TURNS`)
 - `codebase/backend/src/modules/external-interaction/interaction.service.ts` (상태 조회의 스레드 싣기)
@@ -189,3 +191,4 @@ etag: "sha256-9602f50d3704092f250dbf004f7835cec4f4b2a1e9ad0d21d37239d59d7fe9f0"
 ### `rag` 를 프런트엔드 합성 출처로 둔다
 
 지식 저장소 검색을 대화 타임라인의 일급 이벤트로 보이기 위해 `rag` 출처를 프런트엔드 합성 값으로 뒀다. 백엔드 다섯 값은 그대로이고 1차 소스는 `meta.turnDebug[].ragSources` 다. 이 소스를 고른 이유, `ai_tool` 을 다시 쓰지 않는 이유, "대화 턴 1차 소스는 스레드" 원칙과의 관계, 옛 데이터 한계는 [대화 미리보기 §`rag` 줄을 보조 관찰성 레인으로 둔다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#rag-줄을-보조-관찰성-레인으로-둔다) 에 있다. 2026-10-10 에 `rag` 를 «`kb_*` 도구 호출이 가져온 청크의 타임라인 표시» 로 정했다. LLM 호출 전 자동 검색을 새로 만드는 안을 기각한 근거는 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 의 Rationale 에 있다.
+

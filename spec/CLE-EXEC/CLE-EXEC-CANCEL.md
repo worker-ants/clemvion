@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "c65aba45cc24159427117897eecf144b7f2adf3235fc2aa60427b0ad2f4fda05"
+content_hash: "9e030f26b3d8abe2205921c41d007b296274785fe3545e738244e47ee57dac29"
 read_as: "approved_fallback"
-task: "CLE-T-HPCQMC"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "973d40093ceee70f9bf5dc5b732f15266be633a156b2d200e5f706727118b3fb"
-etag: "sha256-69b254ddf7410a31904a6a6b98a0cad2fd2ed5fab21cd3df93cbad6def65d20e"
+mirror_sha256: "188e11d4972549a316a521c4d3f9c0127170c9e7ec18b7970331e97496ad59bf"
+etag: "sha256-6b51472d3260648b14f5018136091bd81b1a72fa8387ff700f78c8139632b922"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -162,7 +162,8 @@ flowchart LR
 
 결정일: 2026-12-03
 
-NERV Task `CLE-T-WZ77R2` 에서 정했다. 그 전에는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#동기-호출-시간-한도) 의 동기 호출 시간 한도가 동작하지 않았다. 핸들러가 `timeout` 을 `executeInline` 에 넘기지 않았고 `executeInline` 에도 한도가 없었다.
+NERV Task `CLE-T-WZ77R2` 에서 정했다. 그 전에는 [워크플로우 호출 노드의 동기 호출 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md)가 동작하지 않았다. 핸들러가 `timeout` 을 `executeInline` 에 넘기지 않았고 `executeInline` 에도 한도가 없었다.
 
 - **`Promise.race` 로 먼저 돌아오지 않는다**: 동기 호출은 부모 실행 컨텍스트와 노드 출력 캐시를 같이 쓴다. race 로 호출만 먼저 돌아오면 안쪽 노드는 계속 돌면서 같은 컨텍스트에 쓴다. 그래서 컨텍스트 신호로 안쪽 노드를 끊고 노드 경계에서 호출을 멈춘다. race 는 이 이유로 기각했다.
 - **끊긴 안쪽 노드는 `cancelled` 로 남긴다**: 이 한도는 서버가 끊은 중단이 아니고 호출 하나에 사용자가 설정한 한도다. 그래서 서버 쪽 중단 태그(규칙 23)를 싣지 않는다. 한도 이유의 이름을 `AbortError` 로 둔 것은 핸들러가 이미 쓰는 취소 판정(규칙 3)을 그대로 쓰려는 것이다.
+

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 31
+version: 32
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "0a0c300558c728b43964479dcb45bc96d343c9ef4a90bbd24ee5668e86effe3f"
+content_hash: "150c61fab2c802dbf06d1fed0ce2ed1fd074543d89ca1914a8eb318a5dc8e556"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "6f6e24526901576b92d98f2c7523b8d29b15f6cd746c23a10ddf68cb52f98a21"
-etag: "sha256-27361015db1380fa2c19851d9daa336d4c3ccdf560ee11392d94c22a39dc6233"
+mirror_sha256: "c6a1d2afddbbbc28f12817c008443f61a54a97313d651a528490e51b1cc399b5"
+etag: "sha256-a8c0a3d7317e4fddf018d96346401605d40a40d97a4206979a0bade54a55b9f9"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -175,7 +175,6 @@ AI 노드와 그 밖의 호출 경로가 LLM 호출에 거는 앱 타임아웃�
 
 - **인증 실패(401·403)의 재시도 가능 분류**: [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 과 [AI 에이전트 노드](CLE-NODE-AGENT.md)·[텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md) 문서는 인증 실패를 `retryable: false` 로 정한다. [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) 문서는 `LLM_CALL_FAILED` 면 무조건 `true` 로 고정한다. 코드도 갈린다. 정보 추출기 핸들러(`retryabilityDetails`)는 코드 기준이라 늘 `true` 이고, 텍스트 분류기 핸들러(`text-classifier.handler.ts` 의 `execute` 가 LLM 호출 실패를 받는 catch 의 `retryDetails`)는 자기 문서와 달리 `LLM_CALL_FAILED` 를 늘 `true` 로 채운다. 같은 인증 실패에서 노드마다 [다시 시도] 버튼 노출이 달라진다. HTTP status 기준 분류로 통일할지, 정보 추출기의 코드 기준 예외를 규약에 적을지 결정 필요.
 - **자동 메모리 전략에서 opt-out 필드 노출**: 이 문서는 자동 전략에서 `excludeFromConversationThread` 가 유효하다고 정한다. 설정 화면은 자동 전략일 때 대화 맥락 필드 5개를 모두 숨긴다(`gateOnManualMemoryStrategy`). 원본 ND-AG-27 은 "`manual` 외 선택 시 5필드 무효" 라고 적었다. 자동 전략에서 opt-out 필드를 화면에 보일지 결정 필요.
-- **에러 출력의 `meta` 필수 여부**: [토큰 회계](CLE-NODE-AI-COMMON-OUTPUT.md#토큰-회계) 표는 `model`·토큰 필드를 필수로 둔다. 정보 추출기 단일 턴 에러는 `meta.model` 을 성공한 호출이 있을 때만 싣고 토큰을 싣지 않는다. 멀티턴 에러는 둘 다 싣는다. 텍스트 분류기 에러는 토큰을 `0` 으로 채운다. 텍스트 분류기는 `turnDebug` 대신 `meta.llmCalls` 평면 구조를 쓰는데 공통 규약에 없는 형태다. AI 에이전트 단일 턴의 LLM 호출 실패 에러는 실패 전에 성공한 호출의 토큰 합을 싣고 없으면 `0` 이다. `turnDebug` 는 늘 싣는다. 같은 노드의 도구 정의 예산 초과 에러(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)는 LLM 호출 전에 나므로 `meta` 에 `model` · `durationMs` 만 싣는다. 에러 케이스 규칙(0 채움 여부)과 `llmCalls` 형태를 공통 규약에 적을지 결정 필요.
 - **포트 type 표기**: [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 의 포트 정의 `type` enum 은 `data`·`control`·`error` 세 값이다. [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) 는 시스템 포트에 `system` 을 쓴다. [AI 에이전트 노드](CLE-NODE-AGENT.md) 는 시스템 포트와 에러 포트를 `data` 로 적는다. [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md) 는 에러 포트를 `error` 로 적는다. 프런트엔드 `resolve-dynamic-ports.ts` 는 `DynamicPortType` 에 `system` 을 두고 AI 에이전트 시스템 포트에도 `system` 을 쓴다. 백엔드 `NodePortKind` 에도 `system` 이 있고 [SOP 에이전트 노드](CLE-NODE-SOP.md)의 시스템 포트 넷이 그 값을 쓴다. enum 에 `system` 을 더할지, 노드 포트 표를 어느 값으로 맞출지 결정 필요.
 - **AI 에이전트 캔버스 요약의 표시 도구 세그먼트**: 원문 AI 에이전트 문서는 목표 형식에 표시 도구 수(`· {N} render`, 예: `Multi Turn · gpt-4o · 1 KB · 2 MCP · 2 cond · 3 render`)를 넣었다. [캔버스 요약](CLE-NODE-AI-COMMON-OUTPUT.md#캔버스-요약) 의 목표 형식에는 없다. 어느 쪽으로 맞출지 결정 필요.
 
@@ -211,7 +210,7 @@ AI 노드와 그 밖의 호출 경로가 LLM 호출에 거는 앱 타임아웃�
 
 **결정**: 2026-11-14 에 사람이 다음과 같이 정했다(NERV Task `CLE-T-0R5SYN`, 질문 `01a1d93a-cd66-73ab-a2e9-37ffa7ee1312`).
 
-- 롤링 요약 호출은 AI 에이전트의 다른 LLM 호출과 같은 앱 타임아웃(`AI_AGENT_LLM_CALL_TIMEOUT_MS`, 기본 10분, `0` 은 끔)과 노드 취소 신호를 받는다. 노드 취소 신호가 전달되는 경로는 단일 턴(`context.abortSignal`)뿐이다. 멀티턴 재개에는 신호 소스가 없어서 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다.
+- 롤링 요약 호출은 AI 에이전트의 다른 LLM 호출과 같은 앱 타임아웃(`AI_AGENT_LLM_CALL_TIMEOUT_MS`, 기본 10분, `0` 은 끔)과 노드 취소 신호를 받는다. 노드 취소 신호가 전달되는 경로는 단일 턴(`context.abortSignal`)뿐이다. 엔진이 멀티턴 재개에 신호를 넘기지 않아서 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다.
 - `LlmService.chat` 은 `timeoutMs` 를 받지 못한 호출에 기본값 10분을 건다. `0` 은 지금처럼 끈다. `chatStream` · `embed` 에는 걸지 않는다.
 - 그래서 `timeoutMs` 를 넘기지 않던 텍스트 분류기·정보 추출기·지식 저장소·메모리 내부 호출도 10분 상한을 받는다.
 - 10분은 OpenAI · Anthropic 의 SDK 상한보다 길다. SDK 는 요청마다 120초를 걸고 재전송 2회를 더하면 약 6분이다. 그래서 이 기본값은 실제로 Google 호출과 SDK 가 멈춘 경우에만 걸린다.

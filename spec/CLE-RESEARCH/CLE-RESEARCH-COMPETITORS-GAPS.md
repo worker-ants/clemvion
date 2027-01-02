@@ -2,19 +2,19 @@
 id: "CLE-RESEARCH-COMPETITORS-GAPS"
 title: "경쟁 분석: n8n · Flowise — 핵심 갭 근거 분석"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-RESEARCH-COMPETITORS"
 ancestors: ["CLE-VISION", "CLE-RESEARCH", "CLE-RESEARCH-COMPETITORS"]
 area: "CLE-RESEARCH"
-content_hash: "fe4934704446ff3c312c93e5e2031689ed9f0da4dce75d308976f436ea6b2193"
+content_hash: "ca1006a942ceb4d2eed03d41de394ee48a22e63a797f10a805a20c6e7491e93c"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "25155dc59a253be0ee6ddd93e9768a6b6b5dfdf8d93207cace9300773a82e08d"
-etag: "sha256-fdf780c6d0780f9f51445acb71aa87236a8f25e3e0f5da59362c842cc4d77094"
+mirror_sha256: "785ca8033f428d50d8ede07130e532a3b3f5898e06f0736ac89b9f55bdd13feb"
+etag: "sha256-ae85489b2adc5fe9cdf9a089866f0110c194639d7bba65254255af5c037bb33d"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ etag: "sha256-fdf780c6d0780f9f51445acb71aa87236a8f25e3e0f5da59362c842cc4d77094"
 | 실행 중 크래시 복구 | 🔴 취약 | 실행 중 실행을 넘겨받거나 재큐하지 않고 30분 뒤 `failed`. 재개는 `ai_agent` 한정 | stalled 재배달과 부팅 복구 스캔이 세그먼트를 재구동한다([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md#크래시-재구동)) |
 | 처리량 · 수평 확장 | 🔴 취약 | fire-and-forget in-process, 큐 work-stealing 없음, 로드 밸런서 분산만 | 시작 큐로 work-stealing 한다([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md#수평-확장)) |
 | backpressure · 과부하 안전 | 🔴 부재 | 접수와 실행 사이에 큐가 없어 버스트 때 동시 실행이 무제한 | 시작 큐와 동시 실행 제한이 막는다 |
-| 멀티테넌트 공정성 · 자원 가드 | 🔴 부재 | 동시 실행 가드 미구현, 폭주 워크플로우가 인스턴스를 점유 | 워크스페이스 · 워크플로우 동시 실행 제한, 실행 시간 한도, 우선순위 3단계가 들어갔다([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md#동시-실행-제한)). 워크스페이스별 큐 분리와 단일 실행 최대 노드 수는 후속이다 |
+| 멀티테넌트 공정성 · 자원 가드 | 🔴 부재 | 동시 실행 가드 미구현, 폭주 워크플로우가 인스턴스를 점유 | 워크스페이스 · 워크플로우 동시 실행 제한, 실행 시간 한도, 우선순위 3단계가 들어갔다([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md#동시-실행-제한)). 워크스페이스별 큐 분리는 후속이다. 단일 실행의 노드 수에는 상한을 두지 않는다([결정](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md#워크플로우의-노드-수에는-상한을-두지-않는다)) |
 | retry · DLQ · 에러 격리 | 🟡 부분 | 재개 큐 DLQ 는 있으나 비용이 커진다. 일반 노드 재시도는 한정적 | 이 문서에서 다시 확인하지 않았다 |
 | 운영 관찰성 | 🟡 부분 | OTel 트레이스, DLQ 모니터, 시스템 상태. Prometheus 메트릭 없음 | Prometheus 메트릭이 구현됐다([로깅과 헬스 체크](../CLE-OBS/CLE-OBS-LOGGING.md)) |
 
@@ -119,3 +119,4 @@ v2.1 에서 ① 을 🟠 로 내렸다. 근거는 "멀티 인스턴스에서 깨
 ### 카카오 어댑터 프레임을 철회했다 (v2.1)
 
 v2 는 "카카오 어댑터 미구현 = 치명" 으로 봤다. 알림톡 API 는 공식 대행사를 거쳐서만 쓸 수 있고 봇 토큰 직결이 불가능하다는 규제 현실을 반영하지 못한 판단이었다. 실제 갭은 대행사 통합 노드의 부재와 옴니채널 이야기의 채널 선택이다.
+

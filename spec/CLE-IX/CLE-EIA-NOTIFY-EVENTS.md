@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "1ca53e7f381e2c422623b4160611400ea87a424ffc332b6f299f12cdb3401e1f"
+content_hash: "b1b57667483c768f3a7334b432244d4437a4774d9aba31ed354f330d9f3a2f9f"
 read_as: "approved_fallback"
-task: "CLE-T-G5QQ0X"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "0e32e04e26f7b6541938fb6308c038737894f88bddd66d2447b86ecfbbde0afb"
-etag: "sha256-62d86e706d900c2d66036b706e5279a814e6f0ca9b6e7628ba4e6169c0467ee1"
+mirror_sha256: "b5254fe06c6629de3f80bef515075fb812643c0bc4b1fe01168114be4fc68a7f"
+etag: "sha256-9a2c3f522815d3a49907c7edc7db5a896678d56df4328b1ed61fb91a2429a092"
 ---
 ## 개요
 
@@ -182,7 +182,7 @@ etag: "sha256-62d86e706d900c2d66036b706e5279a814e6f0ca9b6e7628ba4e6169c0467ee1"
   "payload": {
     "status": "failed",
     "error": {
-      "code":    "EXECUTION_TIMEOUT" | "EXECUTION_TIME_LIMIT_EXCEEDED" | "ERROR_PORT_FALLBACK" | "LLM_CALL_FAILED" | ... | null,
+      "code":    "EXECUTION_TIME_LIMIT_EXCEEDED" | "ERROR_PORT_FALLBACK" | "LLM_CALL_FAILED" | ... | null,
       "message": "사람이 읽는 메시지",
       "nodeId":  "uuid" | null,
       "details": { ... }    // 노드 종류별 상세
@@ -192,7 +192,7 @@ etag: "sha256-62d86e706d900c2d66036b706e5279a814e6f0ca9b6e7628ba4e6169c0467ee1"
 }
 ```
 
-- `error.code` 는 엔진 수준 에러 코드이거나 노드 수준 실패의 노드 에러 코드(예: `LLM_CALL_FAILED`)다. 엔진 코드 목록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md), 노드 코드 목록은 `codebase/backend/src/nodes/core/error-codes.ts` 에 있다. `EXECUTION_TIMEOUT` 은 Code 노드 스크립트 타임아웃, `EXECUTION_TIME_LIMIT_EXCEEDED` 는 엔진의 누적 실행 시간 한도 초과다.
+- `error.code` 는 엔진 수준 에러 코드이거나 노드 수준 실패의 노드 에러 코드(예: `LLM_CALL_FAILED`)다. 엔진 코드 목록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md), 노드 코드 목록은 `codebase/backend/src/nodes/core/error-codes.ts` 에 있다. `EXECUTION_TIME_LIMIT_EXCEEDED` 는 엔진의 누적 실행 시간 한도 초과다. Code 노드 스크립트의 시간 초과는 노드의 `error` 포트로 나가고 포트에 연결선이 없을 때만 `ERROR_PORT_FALLBACK` 으로 실행이 실패한다.
 - `code` 는 `null` 일 수 있다. 코드를 만드는 경로는 여럿이다(sentinel `ErrorPortFallbackError`·`ExecutionTimeLimitError`, 늘 붙는 `WORKER_HEARTBEAT_TIMEOUT`, 취소 계열 `RESUME_*`·`EXECUTION_QUEUE_WAIT_TIMEOUT`·`WEBCHAT_IDLE_TIMEOUT`·`CALLER_*`). 그러나 일반 `catch` 경로에는 분류할 코드가 없어 "항상 있다" 를 약속할 수 없다. 수신 측 처리는 정해져 있다. [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 은 `error.code === null` 을 내부 실패 안내로 대신한다.
 - `failed` 의 `error` 는 모든 발행 경로에서 객체다(`toTerminalErrorPayload` 로 발행 네 곳을 일원화). 다만 배포 경계에서 다시 재생되는 옛 이벤트는 문자열을 실을 수 있다. 그래서 채팅 채널 디스패처와 에디터 프런트엔드는 문자열을 받는 분기를 일부러 남긴다. 그 분기는 지울 대상이 아니다.
 - `message`·`details` 는 자격 증명 패턴(`Bearer …`, 자격 증명이 든 URI 등)과 자격 증명 없는 DB 연결 문자열을 `***` 로 가린다. `code`·`nodeId` 는 원문 그대로다. JSON 형태의 `message` 는 가린 뒤 다시 직렬화하므로 공백 같은 서식이 달라질 수 있다(파싱은 된다). 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
@@ -255,3 +255,4 @@ etag: "sha256-62d86e706d900c2d66036b706e5279a814e6f0ca9b6e7628ba4e6169c0467ee1"
 결정일: 2026-11-20
 
 첫 AI 입력 대기 이벤트는 최상위에 `turnDebug`(객체 `{ llmCalls, metadata }`)를 실었다. `nodeOutput.meta.turnDebug`(배열)와 이름이 같아 둘을 헷갈리게 했다. 저장소 밖 소비처는 보이지 않아 지우는 안도 있었지만 외부 wire 라 지우지 않고 `initialTurnDebug` 로 이름만 바꿨다(NERV Task `CLE-T-3SMSHG`, 21차 조율 세션에서 사용자가 2026-11-20 권장안으로 받았다). 알림 웹훅 · SSE 로는 `llmCalls` 가 빠진 `{ metadata }` 만 나가므로 외부 수신 측이 이 키를 읽었다면 새 이름으로 바꿔야 한다. 이 문서는 그 필드를 외부 계약으로 정하지 않는다. 두 이름을 함께 두고 구분 문구만 다는 안은 충돌을 굳히므로 기각했다.
+

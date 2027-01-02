@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-ERROR"
 title: "AI 에이전트 노드 — 에러와 타임아웃"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "1b68a53add0c7b1ab3b6f31d438c23d2ef46234f98edbd2a65f1b1352a684029"
+content_hash: "d51355afb809fe64bb6bd05097c7a730daa330282ceda2817d276d29ccf9db5f"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "f6d62040b7cc5218cdd2b6d603db245a0db7b91d4f6ec2a235566f0a850b173e"
-etag: "sha256-0e6db1812d2f3254c865264f3d1313a12c83f65e0e74155e75de16647df6330d"
+mirror_sha256: "b26785d8a29e6110bf7b58aae732ad1acf02a42e93f550a4ae61ddfef6c07b3b"
+etag: "sha256-23f6461551021dec90a994796e87646957ac2c4a21d9c776f31b8bc65f933358"
 ---
 ## 개요
 
@@ -47,12 +47,12 @@ etag: "sha256-0e6db1812d2f3254c865264f3d1313a12c83f65e0e74155e75de16647df6330d"
 
 ## LLM 호출 타임아웃
 
-턴 응답을 만드는 LLM `chat` 호출(단일 턴 2곳, 멀티턴 재개 2곳. 각각 첫 호출과 도구 루프 호출)에 호출당 앱 레벨 타임아웃을 건다. 마지막 턴 다시 시도도 재개 경로라 같은 타임아웃을 받는다. 롤링 요약(`summary_buffer`·`persistent` 전략)의 요약 호출도 같은 타임아웃을 받는다. 단일 턴의 요약 호출은 노드 취소 신호(`context.abortSignal`)도 받는다. 멀티턴 재개에는 신호 소스가 없다. 그래서 재개 턴의 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다. 요약 호출이 실패하면 그 턴이 실패한다. 다른 AI 노드와 그 밖의 호출 경로의 값은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 NF-AI-01 이 모아 적는다.
+턴 응답을 만드는 LLM `chat` 호출(단일 턴 2곳, 멀티턴 재개 2곳. 각각 첫 호출과 도구 루프 호출)에 호출당 앱 레벨 타임아웃을 건다. 마지막 턴 다시 시도도 재개 경로라 같은 타임아웃을 받는다. 롤링 요약(`summary_buffer`·`persistent` 전략)의 요약 호출도 같은 타임아웃을 받는다. 단일 턴의 요약 호출은 노드 취소 신호(`context.abortSignal`)도 받는다. 엔진은 재개한 턴에 신호를 넘기지 않는다. 그래서 재개 턴의 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다. 요약 호출이 실패하면 그 턴이 실패한다. 다른 AI 노드와 그 밖의 호출 경로의 값은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 NF-AI-01 이 모아 적는다.
 
 - 환경 변수 `AI_AGENT_LLM_CALL_TIMEOUT_MS`, 기본 600000ms(10분), `0` 이면 끈다. `0` 이면 `LlmService.chat` 의 기본값 10분도 걸리지 않는다. `LlmService.chat` 은 `opts.timeoutMs > 0` 이면 `withTimeout`(자체 `AbortController`)으로 경쟁시켜 넘으면 예외를 던진다. 새 에러 코드는 없다.
 - 단일 턴과 멀티턴 재개 모두 공유 분류 모듈 `llm-error-payload.ts` 가 이 예외를 재시도 가능 `LLM_CALL_FAILED`(네트워크 타임아웃 계열)로 분류한다. AI 에이전트 경로는 `LLM_TIMEOUT` 을 내지 않는다. `LLM_TIMEOUT` 은 2026-11-26 에 `error-codes.ts` enum 에서도 지웠다([에러 코드 카탈로그 — 워크플로우 실행](../CLE-API/CLE-API-ERRCODES-EXEC.md) Rationale).
 - 단일 턴의 타임아웃도 `error` 포트로 간다. 노드 signal 이 abort 되지 않은 채 끝난 AbortError 는 타임아웃으로 분류한다. 1차 목적은 무기한 멈춤에 상한을 두는 것이다.
-- 타임아웃은 노드 `abortSignal` 과 독립이다. 재개 경로에는 전파할 signal 이 없다. 사용자 실행 중지는 `AbortController` 를 만들지 않고 실행 행만 UPDATE 한다. 노드 취소 신호(`context.abortSignal`)를 채우는 생산자는 `ParallelExecutor` 하나뿐이다([노드 취소 「신호를 만드는 쪽」](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 재개 경로 취소는 턴 경계 DB 관측 가드가 맡는다(2026-07-27 구현, [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). `ResumableMessageOptions.signal` 은 지금 늘 `undefined` 인 자리다.
+- 타임아웃은 노드 `abortSignal` 과 독립이다. 엔진은 재개한 턴에 노드 취소 신호를 넘기지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 사용자 실행 중지도 신호를 만들지 않고 실행 행만 UPDATE 한다. 그래서 재개 경로 취소는 턴 경계 DB 관측 가드가 맡는다(2026-07-27 구현, [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). `ResumableMessageOptions.signal` 은 지금 늘 `undefined` 인 자리다.
 - 프로바이더 SDK 요청 타임아웃과 나란히 걸려 먼저 발화하는 쪽이 실제 상한이다. SDK 타임아웃 값과 재전송은 [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md#호출-신뢰성-계약) 가 정한다. 앱 레벨은 SDK 타임아웃이 없는 구성의 긴 멈춤과 호출당 단일 손잡이 역할을 한다. 앱 레벨을 1차 상한으로 쓰려면 SDK 보다 낮게 준다. 모든 LLM 호출에 120초를 거는 공통 기준은 없다(2026-10-10 결정, [AI 노드 공통](CLE-NODE-AI-COMMON.md) NF-AI-01).
 - `LlmService.chat` 은 내부 타임아웃 signal 을 호출자 `opts.signal` 과 `AbortSignal.any` 로 합쳐 SDK 요청에 넘긴다. 타임아웃이 나면 실제 HTTP 요청을 취소해 소켓이 남지 않는다(`listModels` 와 같은 패턴). Google 클라이언트도 `chat(params, signal)` 로 받은 signal 을 `generateContent` 의 `abortSignal` 로 넘긴다. `embed` 경로는 signal 을 받지 않아 이 배선 밖이다(후속).
 - `AI_AGENT_LLM_CALL_TIMEOUT_MS` 는 AI 에이전트 전용이다. 텍스트 분류기·정보 추출기처럼 `timeoutMs` 를 넘기지 않는 호출에는 `LlmService.chat` 의 기본값 10분이 걸린다([AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)).
@@ -65,7 +65,7 @@ etag: "sha256-0e6db1812d2f3254c865264f3d1313a12c83f65e0e74155e75de16647df6330d"
 |------|------|------|
 | `meta.ragSources` | `knowledgeBases` 가 1개 이상 | `RagAccumulator.getSources()` (chunkId 중복 제거) |
 | `meta.ragDiagnostics` | `knowledgeBases` 가 1개 이상 | `RagAccumulator.getDiagnostics()` |
-| `meta.mcpDiagnostics` | `mcpServers` 가 1개 이상이거나 LLM 이 MCP 도구를 한 번 이상 부름 | MCP 프로바이더 |
+| `meta.mcpDiagnostics` | `mcpServers` 가 1개 이상이거나 LLM 이 MCP 도구를 한 번 이상 부름 | 도구 프로바이더(외부 MCP 서버용 · Cafe24 · MakeShop) |
 
 ## 에러 코드
 
@@ -157,7 +157,7 @@ etag: "sha256-0e6db1812d2f3254c865264f3d1313a12c83f65e0e74155e75de16647df6330d"
 - **요약을 건너뛰고 턴을 이어 가는 안은 기각했다.** 회수·중복 탐색 같은 메모리 보조 호출은 실패해도 턴을 이어 간다([에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)). 요약도 그렇게 하면 노드가 덜 실패한다. 하지만 요약 없이 이어 가려면 예산을 넘은 원문 이력을 그대로 넣거나 잘라 넣어야 한다. 그대로 넣으면 메모리 토큰 예산(`memoryTokenBudget`)을 지키지 못한다. 잘라 넣으면 사용자 모르게 맥락을 잃는다. 멀티턴 재개도 요약 실패를 턴 실패로 다룬다. 그래서 두 모드를 맞추는 쪽을 골랐다.
 - **답은 왔지만 불완전한 요약은 따로 정했다**([2027-01-01 결정](#불완전한-요약은-턴-실패로-보지-않는다)).
 - **동작이 바뀐다.** 이제는 `error` 포트 출력이라 노드 에러 처리 정책이 걸리지 않는다. 그때는 요약 호출에 앱 타임아웃이 없어서 응답이 오지 않는 호출은 이 처리로도 끝나지 않았다. 2026-11-14 에 요약 호출도 턴 응답 호출과 같은 앱 타임아웃을 받게 했다([AI 노드 공통 Rationale](CLE-NODE-AI-COMMON.md#앱-타임아웃이-없던-호출의-상한을-정한다), NERV Task `CLE-T-0R5SYN`).
-- **노드 취소는 `error` 포트로 보내지 않는다.** 노드 signal 이 abort 된 뒤에 요약이 실패하면 AbortError 를 던져 노드를 `cancelled` 로 끝낸다(`rethrowIfNodeCancelled`). 그때는 요약 호출에 signal 을 넘기지 않아 취소한 뒤에도 요약 요청이 응답이 올 때까지 남았다. 2026-11-14 부터는 단일 턴의 요약 호출에도 노드 취소 신호(`context.abortSignal`)를 넘겨 요청을 바로 끊는다(NERV Task `CLE-T-0R5SYN`). 멀티턴 재개에는 신호 소스가 없어서 재개 턴의 요약 요청은 그 턴의 다른 `chat` 호출처럼 앱 타임아웃이나 응답이 올 때까지 남는다. 그 턴의 취소는 턴 경계의 취소 관측이 처리한다.
+- **노드 취소는 `error` 포트로 보내지 않는다.** 노드 signal 이 abort 된 뒤에 요약이 실패하면 AbortError 를 던져 노드를 `cancelled` 로 끝낸다(`rethrowIfNodeCancelled`). 그때는 요약 호출에 signal 을 넘기지 않아 취소한 뒤에도 요약 요청이 응답이 올 때까지 남았다. 2026-11-14 부터는 단일 턴의 요약 호출에도 노드 취소 신호(`context.abortSignal`)를 넘겨 요청을 바로 끊는다(NERV Task `CLE-T-0R5SYN`). 엔진이 재개한 턴에는 신호를 넘기지 않아 재개 턴의 요약 요청은 그 턴의 다른 `chat` 호출처럼 앱 타임아웃이나 응답이 올 때까지 남는다. 그 턴의 취소는 턴 경계의 취소 관측이 처리한다.
 - **호출 순서를 바꿨다.** 2026-11-01 에 이 범위를 뺀 이유가 설정 에코 조립과 호출 순서였다. 메모리 주입을 설정 에코 조립 뒤로 옮기고 주입만 감싸는 catch 를 두었다. 도구 목록 구성(`buildTools`)과 턴 응답 LLM 호출 경로는 바꾸지 않았다. `ai_user` 턴은 메모리 주입 전에 넣으므로 실패해도 남는다. 응답 턴과 메모리 추출은 만들지 않는다. 2026-11-01 결정과 같다.
 - **`meta` 토큰은 0 이다.** `meta` 토큰은 턴 응답 LLM 호출만 센다. 요약 호출의 사용량은 정상 완료에서도 `meta` 토큰에 넣지 않는다.
 - **노드 LLM 설정 조회 실패는 그때 범위에서 뺐다.** 모델을 모르는 `error` 출력의 모양을 정하지 않아서다. 2027-01-01 에 정했다([결정](#노드-llm-설정-조회-실패도-error-포트로-보낸다)).
@@ -221,3 +221,4 @@ etag: "sha256-0e6db1812d2f3254c865264f3d1313a12c83f65e0e74155e75de16647df6330d"
 - **0 이하는 모두 뺀다.** 0 은 기다릴 시간이 없다는 뜻이라 값이 없을 때와 같다. 정보 추출기와 텍스트 분류기는 이전에 `retryAfterSec: 0` 을 실었다.
 - **멀티턴에 상한을 둔다.** 서버는 `retryAfterSec` 이 지나기 전의 마지막 턴 재시도를 `RETRY_TOO_EARLY` 로 거절하고, `_retryState` 가 만료된 뒤에는 `RETRY_STATE_NOT_FOUND` 로 거절한다. 만료 시한 이상을 실으면 [다시 시도]가 보여도 쓸 수 있는 때가 없다.
 - **나머지 경로에는 상한을 두지 않는다.** `_retryState` 를 만들지 않아 [다시 시도]가 없고 서버가 거절할 재시도도 없다. 이 값은 후속 노드가 표현식으로 읽는 정보다. 상한을 두면 provider 가 오래 기다리라고 알린 사실만 사라진다. 그래서 네 노드에 같은 상한을 두는 안을 기각했다.
+

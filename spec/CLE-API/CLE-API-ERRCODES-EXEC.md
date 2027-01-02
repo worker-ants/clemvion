@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "99b6e6befa1f8da5061e3a004c31adccfeca812ef1a65e394a84a58e6e48f852"
+content_hash: "964e153257344c267c5d4dd2eb6d3377b5448b62fe52975b9d582c36e0343866"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "9d9e5eccd7f4cd3988b2604be30332f2533d47dd49d1d50bb63112b33bb68fa1"
-etag: "sha256-0a9b59858fc0e9e6a031a2fa6578d98e421cb02a7dd687ad0b9f83711d891239"
+mirror_sha256: "b8efb8ea906670ed78fc1f792f940befa566141b5a6b5665bc1f51e990f9f117"
+etag: "sha256-6539c0d5dc339c55c309cf129be64d3063b8ebcc52847a121c56e70e472680a3"
 ---
 ## 개요
 
@@ -24,11 +24,10 @@ etag: "sha256-0a9b59858fc0e9e6a031a2fa6578d98e421cb02a7dd687ad0b9f83711d891239"
 
 엔진 수준 에러다. 실행 상태가 `failed` 가 된다.
 
-**이 표는 한 곳에 모여 등재된 코드를 뜻하지 않는다.** 앵커 열의 값은 다섯 가지다. 코드 상수가 있는 앵커는 `ErrorCode` const(`EXECUTION_TIME_LIMIT_EXCEEDED`), `EngineErrorCode` const(`WORKER_HEARTBEAT_TIMEOUT` · `SERVER_INTERRUPTED` · `CALLED_EXECUTION_INPUT_WAIT` · `CALLER_LOST`), 에러 클래스의 `readonly code`(`ERROR_PORT_FALLBACK`) 셋이다. 나머지 둘은 `없음` · `메시지 접두` 다. 앵커 열이 `없음` 인 코드(`EXECUTION_TIMEOUT`)는 맨 문자열이라 오탈자가 `tsc` 를 통과한다. 앵커 열이 `메시지 접두` 인 행은 코드가 아니다. 엔진이 그 이름을 코드 필드에 싣지 않고 에러 메시지 앞에 쌍점과 함께 붙인다. 이 접두로 분기하지 않는다(규칙 4). `CYCLE_DETECTED` · `INVALID_EXPRESSION` 은 AI 어시스턴트 도구 결과의 `error` 값이고 실행 엔진 코드가 아니다. 정의는 [AI 어시스턴트 도구 「Shadow 검증 규칙」](../CLE-WF/CLE-WF-ASSIST-TOOLS-SHADOW.md#shadow-검증-규칙) 에 있다.
+**이 표는 한 곳에 모여 등재된 코드를 뜻하지 않는다.** 앵커 열의 값은 네 가지다. 코드 상수가 있는 앵커는 `ErrorCode` const(`EXECUTION_TIME_LIMIT_EXCEEDED`), `EngineErrorCode` const(`WORKER_HEARTBEAT_TIMEOUT` · `SERVER_INTERRUPTED` · `CALLED_EXECUTION_INPUT_WAIT` · `CALLER_LOST`), 에러 클래스의 `readonly code`(`ERROR_PORT_FALLBACK`) 셋이다. 나머지 하나는 `메시지 접두` 다. 앵커 열이 `메시지 접두` 인 행은 코드가 아니다. 엔진이 그 이름을 코드 필드에 싣지 않고 에러 메시지 앞에 쌍점과 함께 붙인다. 이 접두로 분기하지 않는다(규칙 4). `CYCLE_DETECTED` · `INVALID_EXPRESSION` 은 AI 어시스턴트 도구 결과의 `error` 값이고 실행 엔진 코드가 아니다. 정의는 [AI 어시스턴트 도구 「Shadow 검증 규칙」](../CLE-WF/CLE-WF-ASSIST-TOOLS-SHADOW.md#shadow-검증-규칙) 에 있다.
 
 | 코드 | 앵커 | 설명 | 정의 문서 |
 |------|------|------|-----------|
-| `EXECUTION_TIMEOUT` | 없음 | Code 노드 스크립트 실행 타임아웃(엔진 수준. 실행 `failed`, EIA `execution.failed.error.code`). 노드 출력 층의 `CODE_TIMEOUT`, 누적 실행 시간 초과와의 구분은 §4.1 | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` | 실행 하나의 **누적 active-running 시간** 초과(wall-clock 아님, 입력 대기 시간 제외). 실행 `failed` | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` | 활성 세그먼트 job 이 BullMQ stalled 재배달(`maxStalledCount=1`) 시도를 다 씀(워커 최종 실패). 실행 `failed`. 부팅 시 `recoverStuckExecutions` 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). 이름의 경위는 §3 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | `MAX_ITERATIONS_EXCEEDED` | 메시지 접두 | Loop 노드가 최대 반복 횟수(`maxIterations`, 기본 1000)를 넘으면 메시지 앞에 붙는 접두다. 메시지는 `MAX_ITERATIONS_EXCEEDED: Loop count <count> exceeds maximum <maxIterations>` 나 `MAX_ITERATIONS_EXCEEDED: Loop iteration <i> exceeds maximum <maxIterations>` 다. 행을 남긴 이유는 Rationale 에 있다 | [Loop 노드 「에러」](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md#에러) |
@@ -202,3 +201,9 @@ NERV Task `CLE-T-EGV30Q` 다. 발행과 함께 등재했다(규칙 9). 정의는
 결정일: 2026-12-26
 
 NERV Task `CLE-T-H04HYM` 이다. 사용자가 부모를 취소해 끊긴 자식에는 코드를 두지 않는다([근거](../CLE-EXEC/CLE-EXEC-AWAIT.md#끊긴-자식은-실패가-아니라-취소로-끝낸다)). `SUB_WORKFLOW_*` 는 노드의 에러 포트 코드라 실행 행에 다시 쓰지 않는다.
+
+### `EXECUTION_TIMEOUT` 행을 지웠다
+
+결정일: 2027-01-02
+
+이 이름은 발행하지 않는다. 실행 시간 한도를 넘긴 실행은 `EXECUTION_TIME_LIMIT_EXCEEDED` 로, Code 노드의 시간 초과는 `CODE_TIMEOUT` 으로 나간다. Code 노드 안의 분류 이름으로만 남아 있다. 채팅 채널 분류기에서도 뺐다.

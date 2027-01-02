@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "ae010119bdda4170a1ee2fb7bcac30121b721a377525cdc594c92b551bf3977b"
-read_as: "approved"
-task: null
+content_hash: "3c531858536cf19b0471472e93e0bfc9e9da53a10de20e9aa612f4313d572c48"
+read_as: "approved_fallback"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "767a13bdb821953823f3379992870fe587ebcf7324d1d24d033767f19f85677c"
-etag: "sha256-274b5895df2c3e207005418fe6b02e29d31699b77d1ec43b6056f528ed94de38"
+mirror_sha256: "2c5e6407fe0715b613120db26690e328220d2e527d2d77cba9df6d2e24b392d3"
+etag: "sha256-22e6af5ffef41e96a4cf488db3412d1c4a9a19942fb034ee7a39ff4d4b0d1a79"
 ---
 ## 개요
 
@@ -104,7 +104,7 @@ etag: "sha256-274b5895df2c3e207005418fe6b02e29d31699b77d1ec43b6056f528ed94de38"
 - **`identity` 는 서버가 채운다**: `$trigger.identity` 는 `TriggerExecutionInput.identity` 에서 읽는다. 웹훅 어댑터가 웹채팅 시작 검증 결과로만 채우고 시작 요청 본문의 `body.identity` 는 저장 전에 지운다. 그래서 `$trigger.body.identity` 로는 서명 값을 읽을 수 없고 요청 페이로드로 `$trigger.identity` 를 덮을 수 없다. 웹채팅이 아닌 웹훅 · 수동 · 스케줄 실행에는 `identity` 가 없으므로 `{{ $trigger.identity?.verified }}` 처럼 읽는다. 권한 판단에는 `verified` 가 `true` 인 `userId` 만 쓴다.
 - **데이터 출처와 재구동**: 웹훅 어댑터(`HooksService`)가 `execute()` 에 `{ parameters, body, headers, query, method }` 와 `{ __triggerSource: 'webhook' }` 을 넘겨 `Execution.inputData` 에 저장한다. 웹채팅 인스턴스면 최상위 `identity` 도 함께 넘긴다. 컨텍스트를 만들 때 이 payload 의 요청 필드와 `identity` 로 `$trigger` 를 구성한다. 대기 뒤 재개나 장애 뒤 재구동([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) 때도 durable 한 `Execution.inputData` 에서 똑같이 복원한다. `$trigger` 는 메모리 컨텍스트가 아니라 `inputData` 에서 파생한 값이라 복원 뒤에도 `{}` 로 비지 않는다.
 - **민감 헤더 가림**: `$trigger.headers` 는 `Authorization`·`Cookie`·`X-Api-Key`·`X-Auth-Token` 같은 인증·비밀 헤더의 **값을 `[REDACTED]` 로 가려** 보여 준다. 키는 남긴다. 통합 노드의 `sanitizeResponseHeaders` 차단 목록을 다시 쓴다(정확히 일치하는 이름과 `auth`·`token`·`secret`·`cookie`·`credential`·`password`·`api-key`·`signature` 부분 일치). **첫 가림은 웹훅을 받는 시점**(`Execution.inputData` 저장 전)이라 `Execution.inputData`, `output.request.headers`, `$trigger.headers` 가 모두 가려져 있다. 그 뒤 `buildTriggerView` 가 다시 가리는 것은 여러 번 해도 같은 결과인 이중 방어다. 웹훅이 아닌 경로가 원본 헤더를 넣더라도 표현식으로 새지 않게 한다.
-- **빈 payload 대체**: 수동 실행, 스케줄 실행, 웹훅이 아닌 진입 경로에는 요청 payload 가 없으므로 **`$trigger = {}`** 를 넣는다. 그러면 `{{ $trigger.body.event }}` 는 `EXPR_REFERENCE_ERROR` 대신 `undefined` 로 조용히 떨어진다(optional chaining 과 잘 맞는다).
+- **빈 payload 대체**: 수동 실행, 스케줄 실행, 웹훅이 아닌 진입 경로에는 요청 payload 가 없으므로 **`$trigger = {}`** 를 넣는다. 그러면 `{{ $trigger.body }}` 는 [`null`](CLE-WF-EXPR-SYNTAX.md#null-안전-접근) 이다. 그 아래 필드는 `{{ $trigger.body?.event }}` 로 읽는다. `?.` 없이 `{{ $trigger.body.event }}` 로 읽으면 `EXPR_REFERENCE_ERROR` 가 난다.
 - **1차 범위**: Background 본문(별도 작업 컨텍스트)은 부모 실행의 payload 를 물려받지 않고 `$trigger = {}` 로 둔다. 물려받는 것은 후속 과제다. 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)의 미결 사항이다.
 
 #### `$env`: 환경 변수(셀프 호스팅 전용, 허용 목록)
@@ -113,7 +113,7 @@ etag: "sha256-274b5895df2c3e207005418fe6b02e29d31699b77d1ec43b6056f528ed94de38"
 
 - **허용 목록**: 환경 변수 `EXPRESSION_ENV_ALLOWLIST`(쉼표로 구분한 키 목록, 예: `API_URL,REGION`)에 적은 키만 `$env` 로 노출한다(`$env = { API_URL: process.env.API_URL, ... }`). 목록에 없는 키는 절대 노출하지 않는다.
 - **셀프 호스팅 게이트는 운영자 허용**: `EXPRESSION_ENV_ALLOWLIST` 는 **배포 운영자만** 설정할 수 있다. 테넌트나 워크플로우 작성자는 설정할 수 없다. 그래서 SaaS 멀티테넌트 배포는 이 값을 비워 `$env = {}` 로 두고(비밀 노출 없음), 셀프 호스팅 운영자는 필요한 **비밀이 아닌** 키만 적는다. [Clemvion 제품 개요](../CLE-VISION.md) 의 "SaaS 와 셀프 호스팅을 설정만으로 전환" 을 별도 전역 모드 축 없이 허용 목록으로 이룬다([Rationale](#rationale)).
-- **대체값**: `EXPRESSION_ENV_ALLOWLIST` 가 없거나 비어 있으면 `$env = {}` 다. 그때 `{{ $env.API_URL }}` 은 `undefined` 로 조용히 떨어진다.
+- **대체값**: `EXPRESSION_ENV_ALLOWLIST` 가 없거나 비어 있으면 `$env = {}` 다. 그때 `{{ $env.API_URL }}` 은 에러 없이 [`null`](CLE-WF-EXPR-SYNTAX.md#null-안전-접근) 이다.
 - **보안 불변식**: 허용하지 않은 키(특히 비밀)는 `$env` 로 샐 수 없다. 허용 목록은 운영자가 배포 단계에서 고른 것이다.
 
 ## 구현 위치
@@ -137,7 +137,7 @@ etag: "sha256-274b5895df2c3e207005418fe6b02e29d31699b77d1ec43b6056f528ed94de38"
 
 - **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 **어떤 노드 핸들러도 직접 읽지 않는 resolver 전용 파생 출처**이기 때문이다. 넣기는 `execution-context.service` 가 하고 읽기는 `triggerDataOf` 를 거친다. 표현식 resolver 말고는 엔진이 SOP 고객 식별을 꺼낼 때만 이 함수로 읽는다. 저장소 가드가 다른 곳의 직접 읽기를 막는다(2026-12-18, NERV Task `CLE-T-8Y9B9S`). 핸들러 맥락에 따로 넘기는 필드 예외는 [SOP 노드의 principal 은 엔진이 넘긴다](#sop-노드의-principal-은-엔진이-넘긴다) · [SOP 노드의 identity 도 엔진이 넘긴다](#sop-노드의-identity-도-엔진이-넘긴다) 에 적었다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
 - **헤더 가림은 기존 목록을 다시 쓴다**: `$trigger.headers` 의 민감 헤더 가림은 통합 노드가 이미 쓰는 `sanitizeResponseHeaders`(정확 일치와 부분 일치 차단 목록)를 다시 쓴다. 새 가림 목록을 만들지 않아 목록이 서로 어긋나는 것을 막는다.
-- **빈 payload 는 `{}` 로 대신한다**: 수동·스케줄·Background 는 웹훅 요청이 없으므로 `$trigger = {}` 다. `undefined` 자체를 넣으면 평가기가 `EXPR_REFERENCE_ERROR` 를 던지므로 빈 객체를 넣어 `$trigger.body` 가 `undefined` 로 조용히 떨어지게 한다(optional chaining 과 잘 맞는다).
+- **빈 payload 는 `{}` 로 대신한다**: 수동·스케줄·Background 는 웹훅 요청이 없으므로 `$trigger = {}` 다. `undefined` 자체를 넣으면 평가기가 `EXPR_REFERENCE_ERROR` 를 던지므로 빈 객체를 넣어 `$trigger.body` 가 에러 없이 `null` 이 되게 한다. 전에는 `{{ $trigger.body.event }}` 도 에러가 나지 않는다고 적었는데 실제로는 에러다. 그 아래 단계는 `?.` 로 읽는다.
 - **`$env` 는 허용 목록으로 연다(별도 모드 축을 만들지 않음)**: 결정 4A 는 "셀프 호스팅에서만 열기" 를 요구했다. 전역 `DEPLOYMENT_MODE` 축을 새로 만드는 대신 `EXPRESSION_ENV_ALLOWLIST`(배포 운영자만 설정하는 환경 변수)로 이룬다. SaaS 멀티테넌트는 이 값을 비워 `$env={}` 를 유지하고(비밀 노출 없음), 셀프 호스팅 운영자는 비밀이 아닌 키만 적는다. 운영자 단계의 허용이 곧 셀프 호스팅 게이트다(테넌트나 작성자는 환경 변수를 설정할 수 없다. 동작은 [`$env` 절](#env-환경-변수셀프-호스팅-전용-허용-목록)). "설정만으로 배포 방식 전환" 을 가장 작은 표면으로 만족한다. 허용 목록이라 비밀이 자동으로 노출될 위험이 없어 모드 축을 새로 만들어 얻을 이득이 적다.
 
 ### 고객 식별은 `$trigger.identity` 로 읽는다
@@ -176,3 +176,4 @@ SOP 추적의 `turn_start` 는 트리거가 넘긴 `identity` 를 바꾸지 않�
 - 기각: 핸들러가 principal 에서 `identity` 를 다시 만드는 안. 트리거가 넘긴 값이 아니라서 대조가 늘 맞고 기준이 아무것도 세지 못한다.
 - 기각: 위반 판정이 principal 만 보게 바꾸는 안. 서명 검증을 거쳤는지 확인할 근거가 추적에서 사라진다.
 - 기각: 핸들러가 `triggerData` 에서 `identity` 를 읽는 안. 위 절에서 기각한 길과 같다.
+

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-TIMEOUT"
 title: "워크플로우 호출 노드 — 동기 호출 시간 한도"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "91076be3900549d3ed74e2260f990e00af178f8ca00f7cb73b7a0b8495618e68"
+content_hash: "0d0e2c759cbeda51aec90f2f496f3086eeb0f6a40f3ce0a3520d08eeb94c75e6"
 read_as: "approved_fallback"
-task: "CLE-T-HPCQMC"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "e8a6ccf89537cc5a22b50bd59d07b9558cf6c386cae3d0ce2c576666da20edab"
-etag: "sha256-8a95684fd60ef6783334c131a7fd413911a27a4f84d9f7739c90b7c80d461d91"
+mirror_sha256: "8f6c1de711868d710c6946f8871bbfaf3ba52926528e2bdca5a7bd8d2d1c3d48"
+etag: "sha256-4f745d80fe338858ab48f17ab869be3b0be1aa9791623b0e510289a5dc1621df"
 ---
 ## 개요
 
@@ -147,3 +147,16 @@ NERV 질문 `01a23a93-2fa1-70fd-88a6-880d59f86f6a` 에서 사람이 정했다. �
 결정일: 2027-01-01
 
 실패한 시도가 쓴 시간을 이어 세면 한도를 거의 다 쓴 호출은 재시도하자마자 한도 초과로 끝난다. 재시도는 호출 노드마다 새 행을 만들므로 시간도 새로 세는 것이 행과 맞다. 한도를 걸지 않는 안은 기각했다. 재시도로 이어 도는 노드만 한도 없이 돌게 된다.
+
+### 호출 노드부터 다시 부르는 재구동은 0 에서 센다
+
+결정일: 2027-01-02
+
+이 재구동은 서브 워크플로우를 처음부터 다시 돌린다. 앞 시도가 쓴 시간을 이어 세려면 저장하지 못한 구간을 추측해야 하고, 이어 세면 다시 도는 호출이 쓸 수 있는 시간이 서버가 죽은 시점에 따라 달라진다.
+
+### 겹친 두 한도가 모두 지나면 지난 순서를 보지 않는다
+
+결정일: 2027-01-02
+
+안쪽 한도가 지났으면 안쪽 호출은 어느 쪽이 먼저였든 한도를 넘긴 호출이다. 순서를 가리려면 한도마다 지난 시각을 따로 남겨야 한다. 바깥 호출은 어느 경우에도 한도 초과로 끝나므로 순서를 남겨도 실행의 결과는 같다.
+

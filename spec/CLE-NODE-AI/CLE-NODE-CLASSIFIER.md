@@ -2,19 +2,19 @@
 id: "CLE-NODE-CLASSIFIER"
 title: "텍스트 분류기 노드"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-CLASSIFY-001", "REQ-CLASSIFY-002", "REQ-CLASSIFY-003", "REQ-CLASSIFY-004", "REQ-CLASSIFY-005", "REQ-CLASSIFY-006", "REQ-CLASSIFY-007", "REQ-CLASSIFY-008", "REQ-CLASSIFY-009", "REQ-CLASSIFY-010", "REQ-CLASSIFY-011", "REQ-CLASSIFY-012", "REQ-CLASSIFY-013", "REQ-CLASSIFY-014", "REQ-CLASSIFY-015", "REQ-CLASSIFY-016", "REQ-CLASSIFY-017", "REQ-CLASSIFY-018", "REQ-CLASSIFY-019", "REQ-CLASSIFY-020"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "d7bb3dddb7817714b5f83f153329a4779d21b2bfddad9efc53d0d4c1d871c2d1"
+content_hash: "74d84a948a84ac2ea94e2b6154ed84bfd4f882590693568ce0cbd0253f49939f"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/4-nodes/3-ai/2-text-classifier.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "0f7d634f4fc613d570dd8f8a3cce18c6220b067628b39b147aee105437073b29"
-etag: "sha256-7831bd220f118c21be104822a4e44141f56b960f024089050f31cbfa939e10e0"
+mirror_sha256: "884465af9f86e6a7faf90a264bb678d7613aadb026c55db1f7b64468b6caac48"
+etag: "sha256-6565550a1fd8d264eaef90f829c9bff85de9292a4af963597ccdf438895c3f05"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/3-ai/2-text-classifier.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.3), `spec/4-nodes/_product-overview.md` (§6.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -293,7 +293,7 @@ etag: "sha256-7831bd220f118c21be104822a4e44141f56b960f024089050f31cbfa939e10e0"
 | `output.error.details.originalInput` | String | 핸들러 반환 | LLM 에 넣은 입력. `truncateForErrorDetails` 로 500자로 자른다(PII·대용량 방지) |
 | `meta.durationMs` | number | 핸들러 반환 | `execute()` 진입부터 catch 진입 직전까지. 성공 경로와 같은 기준 |
 | `meta.model` | String | 핸들러 반환 | 부르려던 모델 ID(`config.model` 또는 `llmConfig.defaultModel`) |
-| `meta.{inputTokens, outputTokens, totalTokens}` | number | 핸들러 반환 | 응답을 못 받으면 모두 `0`(표현식이 `undefined` 를 받지 않게 명시). 불완전한 답은 그 호출의 사용량 |
+| `meta.{inputTokens, outputTokens, totalTokens}` | number | 핸들러 반환 | 응답을 못 받으면 모두 `0`(표현식이 `null` 을 받지 않게 명시). 불완전한 답은 그 호출의 사용량 |
 | `meta.llmCalls` | Array | 핸들러 반환 | 실패한 호출 기록(`responsePayload: null`, `durationMs` 포함). 불완전한 답이면 받은 응답을 싣는다 |
 | `port` | `'error'` | 핸들러 반환 | |
 | `status` | `'ended'` | 핸들러 반환 | |
@@ -330,7 +330,6 @@ etag: "sha256-7831bd220f118c21be104822a4e44141f56b960f024089050f31cbfa939e10e0"
 ## 미결 사항
 
 - **인증 실패(401·403)의 재시도 가능 분류**: 이 문서의 원문과 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 인증 실패를 `retryable: false` 로 정한다. 현재 핸들러(`text-classifier.handler.ts` 의 LLM 호출 catch 에서 `isLlmRateLimit` 로 코드를 가르는 블록)는 `LLM_CALL_FAILED` 를 늘 `retryable: true` 로 채운다. 정보 추출기는 문서부터 늘 `true` 다. AI 노드 전체 쟁점은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항에 있다. 문서와 코드 중 어느 쪽에 맞출지 결정 필요.
-- **에러 출력의 `meta` 와 `llmCalls` 형태**: 이 노드는 호출이 실패하면 토큰을 `0` 으로 채우고 `turnDebug` 대신 평면 `meta.llmCalls` 를 쓴다. 공통 규약에 없는 형태다. [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항 참조.
 
 ## 구현 위치
 
@@ -371,3 +370,4 @@ etag: "sha256-7831bd220f118c21be104822a4e44141f56b960f024089050f31cbfa939e10e0"
 - 기각: 취소도 `LLM_CALL_FAILED` 로 보낸다. 취소된 분기의 일이 하류에서 계속된다.
 
 취소 판정은 에러 이름이 아니라 노드 취소 신호로 한다. provider SDK 마다 끊긴 요청에 던지는 에러의 이름이 다르기 때문이다. 판정 기준의 근거는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#rationale) Rationale 의 2026-10-31 항목에 있다.
+

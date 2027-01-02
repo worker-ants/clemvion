@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA"
 title: "실행 데이터와 흐름"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "2a04e26d894b483ab8756e664cf9a068e7a379291fdfce6bf192257bec53cbf8"
+content_hash: "15261f0e39b999f26f62186d6519aa5b4240bb57fe2fcdff72e5ee8f6eccbe99"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-BHBXYK"
 source_paths: ["spec/1-data-model.md", "spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "d273ebdb2d208cff4b81e5e991d4d78f819ea575935158ed8f97a1b05eabebfb"
-etag: "sha256-1d386eab0d3021aef7d9ca53bc25c1a0c002e1f228fc379703ab760aa5901de2"
+mirror_sha256: "c6cc6dae333685bbfdb226583ceccdcecd3691668117ebc6601be4a74f4f854d"
+etag: "sha256-b944fbffe849944917cacb084cd647f2bb7b5e93bcb1ceebb5762d0e3ca5d393"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/3-execution.md`, `spec/1-data-model.md` (§2.13 Execution, §2.13.1 ExecutionNodeLog, §2.13.3 WorkflowTestDataset, §2.14 NodeExecution, Rationale "삭제 연쇄의 FK 인덱스 다섯", "Execution.execution_path → ExecutionNodeLog"), `spec/5-system/4-execution-engine.md` (§7.4 `execution_node_log` 모델) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -156,3 +156,11 @@ erDiagram
 **`llm_usage_log` 두 인덱스만 부분 인덱스인 이유**: 두 컬럼은 NULL 을 허용한다(노드 밖·실행 밖 LLM 호출). FK 트리거의 쿼리는 등치라 `IS NOT NULL` 을 함의해 부분 인덱스를 쓸 수 있다. `(workflow_id, created_at DESC) WHERE workflow_id IS NOT NULL` 과 같은 이유다. 나머지 셋의 컬럼은 NOT NULL 이다.
 
 **Trigger `(workflow_id)` 인덱스 검토와의 관계**: 그 검토는 부모를 `workflow`·`workspace` 둘로 한정했고 `integration_usage_log` 는 쓰기 비용과 맞바꾸는 판단이라 따로 재기로 했다. 이 절이 그 검토다. 그 대상이던 `integration_usage_log.workflow_id` 는 삭제 한 번에 0.55 ms(200k)였고 비용은 한정 밖의 FK(`node_execution` 을 가리키는 것)에 있었다. 나머지 32개 FK 는 트래커에 전수로 남겼다. 같은 날 그래프 RAG 삭제 연쇄의 FK 인덱스 넷이 닫혀 28개가 남았다. 그 28개와 셈법이 놓친 셋은 이후 모두 처분됐다(인덱스 열, 비대상 스물하나). 처분 내역은 [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 에 있다.
+
+### 캔버스에서 뺀 노드의 실행 기록은 함께 지운다
+
+결정일: 2027-01-02
+
+트리거를 지우면 실행 기록은 남고 `trigger_id` 만 비운다. 노드를 지우면 그 노드의 `node_execution` 행도 지운다. 트리거는 실행이 어디서 시작됐는지를 가리키는 값이라 비어도 실행 기록을 읽을 수 있다. `node_execution` 은 어느 노드가 돌았는지가 행의 뜻이고 `node_id` 가 필수다. 이름과 종류도 `node` 행에서 읽는다. 실행 자체(`execution`)와 남은 노드의 기록은 그대로다.
+
+기각한 대안: **노드의 이름과 종류를 실행 기록에 복사하고 `node_id` 를 비우는 안**. 노드가 돌 때마다 쓰는 값이 늘고 기록을 읽는 모든 조회가 노드가 없는 경우를 처리해야 한다.

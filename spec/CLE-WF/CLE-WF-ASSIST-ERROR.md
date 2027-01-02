@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-ERROR"
 title: "워크플로우 AI 어시스턴트 — 에러 처리와 모델 설정"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST"]
 area: "CLE-WF"
-content_hash: "bed2df5159affcb8a2787037b520fcdaf42693cfc83ae15dbd4f3fdee3be52be"
+content_hash: "032114fa5df9acd79b1f1d74db7e0978211767223d8c6242ec9dfba5960dffac"
 read_as: "approved_fallback"
-task: "CLE-T-ZWQ4K2"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "6c39f518422028ec7f49b701aae4ec9be5c5893fa56595c489396e18572b2f68"
-etag: "sha256-97daafd5f0498c5975effd3c37ff708d8336a9791744a288d461479b87c8332c"
+mirror_sha256: "fe34118bcc6c77b494af1baf23a4b73ae3407899191d1adc785c1480469230f7"
+etag: "sha256-8617231a253e50eab32c614ec5e6a3624d9e1dae795162b4adccf747d4db1320"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-97daafd5f0498c5975effd3c37ff708d8336a9791744a288d461479b87c8332c"
 | `ASSISTANT_NO_LLM_CONFIG` | 쓸 모델 설정이 없다. 지정한 설정이 없는데 워크스페이스 기본 설정도 없거나, 지정한 설정을 찾지 못해 기본 설정으로 대신하려 했는데 기본 설정도 없을 때다([모델 설정](#모델-설정)). 설정 조회 자체가 실패하면(DB 장애 등) 이 코드가 아니라 `ASSISTANT_STREAM_FAILED` 다 | `assistant.errorNoLlmConfig` 문구와 모델 설정 화면 링크 `assistant.errorNoLlmConfigLink` |
 | `ASSISTANT_TOO_MANY_TOOL_CALLS` | 한 턴의 [어시스턴트 도구 호출 한도](CLE-WF-ASSIST-LOOP.md#어시스턴트-도구-호출-한도)를 넘었다 | `assistant.errorTooManyToolCalls` 문구와 에러 버블의 "이어서 진행" 버튼. 다음 턴에 남은 단계를 이어서 한다 |
 | `ASSISTANT_STREAM_FAILED` | `LlmService.chatStream` 이 스트림 `error` 이벤트가 아닌 예외를 던졌거나(클라이언트 생성 실패 등), 모델 설정 조회가 실패했거나(DB 장애 등), 턴 처리 중 서비스 안에서 실패했다. 스트림을 열 때의 LLM 실패(429, SDK 요청 타임아웃 포함)는 모델 프로바이더와 상관없이 아래 LLM 클라이언트 코드로 온다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)). 스트리밍 미지원 예외는 따로 `LLM_STREAMING_UNSUPPORTED` 로 보낸다 | `assistant.errorStreamFailed` 문구로 재시도 안내. 이 코드 하나에 클라이언트 생성 실패 · 설정 조회 실패 · 서버 내부 실패가 함께 담기고 코드는 원인을 나누지 않는다. 그래서 두 문구 모두 원인을 단정하지 않는다. 서버 문구는 재시도만 안내한다. 사전 문구는 잠시 뒤 같은 메시지를 다시 보내라고 안내한다. 계속 실패하면 모델 설정을 확인하라는 안내도 함께 보인다 |
-| `LLM_RATE_LIMIT` | 429 ([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)). 스트림을 열 때와 연 뒤 모두 모델 프로바이더와 상관없이 이 코드로 온다 | `assistant.errorRateLimit` 문구로 재시도 안내. 재시도 버튼은 정의가 갈린다([미결 사항](CLE-WF-ASSIST.md#미결-사항)) |
+| `LLM_RATE_LIMIT` | 429 ([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)). 스트림을 열 때와 연 뒤 모두 모델 프로바이더와 상관없이 이 코드로 온다 | `assistant.errorRateLimit` 문구로 재시도 안내. 재시도 버튼을 둘지는 정하지 않았다([미결 사항](CLE-WF-ASSIST.md#미결-사항)) |
 | `LLM_CONNECTION_ERROR` | 스트림을 열 때나 연 뒤에 429 가 아닌 이유로 실패했다(모든 모델 프로바이더. OpenAI 계열의 harmony 토큰 오류는 아래 행). OpenAI 계열과 Anthropic 의 SDK 요청 타임아웃(응답 헤더가 오기 전)도 여기에 든다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)) | `assistant.errorConnection` 문구로 재시도 안내(네트워크 오류) |
 | `LLM_OUTPUT_MALFORMED` | OpenAI 계열 스트림에 gpt-oss 계열 모델의 harmony 제어 토큰이 드러났다([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) 의 harmony 제어 토큰 거르기) | `assistant.errorOutputMalformed` 문구 |
 | `LLM_STREAMING_UNSUPPORTED` | 선택한 모델 설정의 프로바이더가 스트리밍을 지원하지 않는다. `LlmService.chatStream` 이 스트림을 열기 전에 던진 예외의 코드를 그대로 보낸다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)). 지금의 다섯 프로바이더는 모두 스트리밍을 지원해 운영 환경의 발동 경로가 없다 | `assistant.errorStreamingUnsupported` 문구로 다른 모델 설정을 고르라고 안내한다. 재시도 안내와 "이어서 진행" 버튼은 없다 |
@@ -128,3 +128,4 @@ NERV Task `CLE-T-EK4DMX` 가 `LLM_STREAMING_UNSUPPORTED` 전달을 구현했다.
 - **새 세션을 자동으로 만든다.** 삭제된 세션으로는 대화를 이어 갈 수 없고 사용자가 할 일은 새 대화를 여는 것뿐이다. 그래서 안내와 함께 새 세션을 만든다. 이전 메시지는 삭제된 세션의 것이라 패널에서 비운다.
 - **보낸 글은 입력창에 되돌리고 자동으로 다시 보내지 않는다.** 기각한 대안은 새 세션에 같은 글을 자동으로 다시 보내는 것이다. 새 세션에는 이전 대화 맥락이 없어 같은 글이 다른 뜻으로 읽힐 수 있다. 사용자가 글을 확인하고 보낼지 정하게 한다.
 - **코드는 응답 본문에서 읽는다.** 세션 REST API 의 404 는 HTTP 에러 응답이라 SSE `error` 이벤트가 아니다. 프론트엔드는 스트림을 열기 전 실패의 응답 본문 `error.code` 를 오류에 실어 이 코드만 가린다. 다른 실패는 지금처럼 응답 실패 토스트(`assistant.responseFailedToast`)다.
+

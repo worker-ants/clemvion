@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "a26168cac6e8b616625e896ea809c29e22fe80f0064851c8a809f466ce1892d8"
+content_hash: "11f71388aef4654db2230af6847253067df17572e4b8531b04e721792f959d78"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "2e7cdcf487ed931e5254eae671bfc226cb7bdc8cad711b01d533af5d5b708fca"
-etag: "sha256-0546d0cd96b28650b9779a0818417a96d454a22d3fff177ba64576dcbcfccd35"
+mirror_sha256: "e113e29424d906c442848232e4edef7fecbb8a7dda790cb4c6ca0e4814adacb5"
+etag: "sha256-a75012b5a4142ca186e1ec5377e79532f63a75718e2c6049b2237dd8aed7015f"
 ---
 ## 개요
 
@@ -160,14 +160,14 @@ etag: "sha256-0546d0cd96b28650b9779a0818417a96d454a22d3fff177ba64576dcbcfccd35"
 | `output.error.details`(기타) | object? | 핸들러 | `attempts`·`originalInput`·`lastResponse`·`turnCount`·`collectionRetryCount` 등 |
 | `output.result` | object? | 핸들러 | 멀티턴 재개 턴의 LLM 에러 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. `extracted`·`turnCount` 는 실패하기 전 값이고 `messages` 에는 실패한 턴의 메시지까지 들어간다. 첫 턴이 실패한 출력에는 이 필드가 없다. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
 | `meta.durationMs` | number | 핸들러 | 실행 시간 |
-| `meta.model` | string? | LLM 응답 | 단일 턴은 성공한 호출이 있을 때만 싣는다. 멀티턴은 설정을 평가한 모델을 늘 싣는다. 단일 턴은 공통 규약과 다르다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항) |
+| `meta.model` | string? | LLM 응답 | 단일 턴은 성공한 호출이 있을 때만 싣는다. 멀티턴은 설정을 평가한 모델을 늘 싣는다. 노드별 차이는 [에러 출력의 `meta`](CLE-NODE-AI-COMMON-OUTPUT.md#에러-출력의-meta) 에 있다 |
 | `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number? | LLM 사용량 누적 | 이 절의 출력에서는 멀티턴에만 싣는다. 응답이 온 호출까지 더한 대화 누적이고 불완전한 답도 넣는다. 응답이 온 호출이 없으면 `0` 이다. 단일 턴 에러에는 없다 |
 | `meta.collectionRetryCount` | number? | 핸들러 | 멀티턴 에러 때 누적값 |
 | `meta.turnDebug` | Array | 핸들러 | 턴별 기록. 멀티턴은 실패한 턴에서 끝난 호출까지 싣는다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)) |
 | `port` | `'error'` | 핸들러 | |
 | `status` | `'ended'` | 핸들러 | |
 
-후속 노드는 `output.error` 가 있는지로 판단하고 부분 결과는 `output.result.extracted` 에서 가져온다. 표현식 접근 예: `$node["X"].output.error.code`, `$node["X"].output.error.details.originalInput`, `$node["X"].output.result?.extracted`(단일 턴 에러면 `undefined`).
+후속 노드는 `output.error` 가 있는지로 판단하고 부분 결과는 `output.result.extracted` 에서 가져온다. 표현식 접근 예: `$node["X"].output.error.code`, `$node["X"].output.error.details.originalInput`, `$node["X"].output.result?.extracted`(단일 턴 에러면 `null`).
 
 정보 추출기는 마지막 턴 재시도(`execution.retry_last_turn`)를 지원하지 않는다. 재시도 가능 에러여도 `_retryState` 를 만들지 않으므로 실패 사용자 메시지(`failedUserMessage`)도 담지 않는다(근거: `information-extractor.handler.ts` 주석). 멀티턴 대화가 에러로 끝나면 편집기는 그 노드의 대화 끝에 실시간 `system_error` 항목을 붙인다. 화면에 다른 노드의 대화가 있을 때는 [다른 노드의 대화가 떠 있을 때의 에러](../CLE-EXEC/CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)를 따른다. 재개 턴의 LLM 호출 실패는 노드 실행이 `completed` 로 끝나 `execution.node.completed` 로 온다. 이때도 같은 항목을 붙인다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). 이 노드는 마지막 턴 재시도를 받지 않으므로 편집기는 그 항목에 `nodeExecutionId` 를 싣지 않는다. 그래서 `retryable` 이 `true` 여도 [다시 시도] 버튼이 보이지 않는다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). 이 상태가 버튼 노출 규약과 어긋나는 문제는 [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항), [노드 출력 규약 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT.md#미결-사항) 참조.
 

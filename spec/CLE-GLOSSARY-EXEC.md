@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "0d6f7b4e963189c92e8c27cf1cb50461cbdadd4eb11abab60231b02049770216"
+content_hash: "425f053a75faeddd07272445ef8d8f13d68c6f0132a72b61a27fec46c6d7ec67"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "707f6405b64a3a39183b0a6dcbef63277ae44064480c54825decbc7944a93e21"
-etag: "sha256-dd3dae80826ec9f39e48bef007d0923cfd69b1136042e448e308b75851144d7a"
+mirror_sha256: "b6ff41ab01794343ed33b5cbc98d654929e5543306d9e270b6ab2886af4af28e"
+etag: "sha256-fba72d7618c282c7626b8e6afa96731fd6321a1772a5948feafcbfa144430c8a"
 ---
 ## 개요
 
@@ -41,6 +41,8 @@ etag: "sha256-dd3dae80826ec9f39e48bef007d0923cfd69b1136042e448e308b75851144d7a"
 | 동시 실행 제한 | admission gate, `maxConcurrentExecutions` | 워크스페이스와 워크플로우마다 동시에 돌 수 있는 실행 수의 상한. | admission gate(본문), 동시성 cap | [큐 워커와 동시 실행 제한](CLE-EXEC/CLE-EXEC-WORKER.md) |
 | 큐 대기 한도 | `EXECUTION_QUEUE_WAIT_TIMEOUT` | 동시 실행 제한에 걸린 실행이 정한 시간보다 오래 기다리면 취소하는 한도. | 없음 | [큐 워커와 동시 실행 제한](CLE-EXEC/CLE-EXEC-WORKER.md) |
 | 실행 시간 한도 | `EXECUTION_MAX_ACTIVE_RUNNING_MS` | 입력 대기 시간을 뺀 세그먼트 누적 시간의 상한. 넘으면 `EXECUTION_TIME_LIMIT_EXCEEDED` 로 실패한다. | Workflow timeout, Workflow 단위 timeout | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
+| 동기 호출 시간 한도 | `timeout`(워크플로우 호출 노드), `SUB_WORKFLOW_TIMEOUT` | 동기로 부른 서브 워크플로우 하나가 실제로 돈 시간의 상한. 「실행 시간 한도」는 실행 전체에 걸고 이 한도는 호출마다 건다. 넘으면 호출 노드의 에러 포트로 간다. | 없음 | [워크플로우 호출 노드 — 동기 호출 시간 한도](CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md) |
+| 누적 실행 시간 | `active_running_ms` · API `activeRunningMs`(실행 전체), 호출 프레임의 `activeRunningMs`(호출 하나) | 입력 대기를 빼고 실제로 돈 시간의 합. 실행 전체의 값은 화면에 「실행 시간」으로 표시한다. 동기 호출 하나의 값은 이름이 같아도 따로 센다. 호출 하나의 값은 「호출의 누적 실행 시간」으로 적는다. | 없음 | [큐 워커와 동시 실행 제한 — 한도](CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md) · [동기 호출 시간 한도](CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#세는-시간) |
 | stalled 재배달 | stalled redelivery | 워커가 죽어 잠금이 풀린 시작 큐 작업을 BullMQ 가 한 번 더 배달하는 동작. | 없음 | [장애 복구와 안전 종료](CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | 부팅 복구 스캔 | `recoverStuckExecutions` | 서버가 뜰 때 오래 멈춘 실행 중 실행을 재구동하고 방치된 대기 중 실행을 취소하는 스캔. 끝난 실행에 남은 상태도 닫는다. | 부팅 backstop, stuck recovery | [장애 복구와 안전 종료](CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | 안전 종료 | graceful shutdown | SIGTERM 을 받으면 수동 실행 진입점의 새 실행을 거부하고 진행 중 세그먼트를 기다렸다가 끝내는 절차. 웹훅 · 스케줄처럼 실행을 영속 큐에 넣는 시작 경로는 거부하지 않는다. | Graceful Shutdown(본문) | [안전 종료와 영속 재개 큐 「안전 종료」](CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
@@ -121,3 +123,4 @@ NERV Task `CLE-T-M6W7RE` 가 고쳤다. 2026-10-23 부터 AI 에이전트 도구
 - 쓰기 판정은 [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 한다. 사전에는 판정 주체만 적고 판정 규칙은 그 문서가 맡는다(색인 표기 원칙 14).
 - «모의 결과» 는 쓰지 않는다. 노드 출력과 도구 결과 어느 쪽인지 드러나지 않아 두 말의 경계가 흐려진다. 그래서 「모의 응답」 의 쓰지 않는 표기에 올렸다.
 - 정의 칸에 구현 상태를 적지 않는다. 구현이 끝나면 정의가 낡기 때문이다. SOP 도구 실행기의 구현 상태는 기준 문서가 맡는다.
+

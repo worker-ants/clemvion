@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-STORE"
 title: "대화 스레드 — 누적과 영속화"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "9763f0ef7c028cf99e500825ecea02ded83b3e39d29e7aa55c486597db43d697"
+content_hash: "32a8f1a9df86837577d61a7277a1a25fcdd57606732bbb4f43f9604c2d95fec7"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "2619c1bd5f1dd12086bf9e18cd4acd5d37484fafed963f1e1f1c2a9cdb044f3e"
-etag: "sha256-627672dcfd8749240fe232ff9faf2d7400c060ca8c8ee76d1e00114f63b50694"
+mirror_sha256: "a41a9703e1f01654fd0f74576c9f674ed39405a12a62774cd21231ab19bb318d"
+etag: "sha256-48d32ddb37c0806b7f5085484cfc99ba0f91f122f6d04c5da46748ea65b1d4d5"
 ---
 ## 개요
 
@@ -120,7 +120,11 @@ AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. �
 - `codebase/backend/src/shared/conversation-thread/conversation-thread.types.ts` (`rehydrateConversationThread`·`DEFAULT_THREAD_ID`)
 - `codebase/backend/src/modules/external-interaction/interaction.service.ts` (상태 조회의 스레드 싣기)
 - `codebase/backend/src/nodes/ai/text-classifier/text-classifier.handler.ts` (`pushClassifierTurn`), `codebase/backend/src/nodes/ai/information-extractor/information-extractor.handler.ts` (`pushExtractorTurn`·`pushExtractorTurnTo`)
-- 전체 목록은 상위 문서 [대화 스레드](CLE-IX-THREAD.md) 의 「구현 위치」에 있다.
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`stageDurableResumeSnapshot` 이 입력 대기 저장에 스레드를 싣고 `rehydrateContext` 가 되살린다)
+- `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` (`emitAiWaitingForInput` · `reparkAiResumeTurn` 의 저장)
+- `codebase/backend/src/modules/execution-engine/form-interaction.service.ts` · `codebase/backend/src/modules/execution-engine/button-interaction.service.ts` (`waitForFormSubmission` · `waitForButtonInteraction` 의 저장, `processFormResumeTurn` · `processButtonResumeTurn` 의 누적)
+- `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts`, `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` (발화 · 응답 · 도구 결과의 누적)
+- 이 목록에는 이 문서가 정한 누적 시점이나 저장을 구현하는 파일만 둔다. 타입 · 렌더 · 화면 파일은 상위 문서 [대화 스레드](CLE-IX-THREAD.md#구현-위치) 에 있다.
 
 ## Rationale
 
@@ -147,3 +151,4 @@ AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. �
 - 대화 스레드에만 적용한다.
 - 기각한 대안은 받는 쪽에서만 거르는 것이다. 받는 곳마다 같은 처리를 해야 하고 제3자 수신자에게는 맡길 수 없다.
 - 기각한 대안은 `redactThreadForPublic` 에서 빼는 것이다. 이 함수는 에디터가 받는 스레드에도 쓴다.
+

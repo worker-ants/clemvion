@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-STREAM"
 title: "LLM 클라이언트 — 에러 처리와 스트리밍"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "9db5c7ba2e19006fbaefc6038f5397d309141b50490d2076b796e2f23a916204"
+content_hash: "03dc4ecde20d3a733c407991504af17570e5a96a3b1cec369099aa6d9c472b2d"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "8067f75db078d09785d04096db9cf1d32dac01137c418bbd59917f9351687cf9"
-etag: "sha256-7e971ad9fa108d6346115acae429b33d26fbb4be394c9bce31bac27741baf757"
+mirror_sha256: "e7b147ed7862dc9d061d0fcb8794b2787fce47f64eb939a77f7ce9da23bb42db"
+etag: "sha256-0f87b17f5c83e327b1793946a74b738d86921dc8988215638236ae7ff586493b"
 ---
 ## 개요
 
@@ -72,7 +72,7 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 |--------|------|
 | `text_delta` | assistant 텍스트의 부분 증분 |
 | `tool_call_delta` | tool_call 인자의 부분 증분. 같은 `id` 로 여러 번 나온 뒤 `tool_call_end` 로 끝난다 |
-| `tool_call_end` | tool_call 한 건 완성. 완성된 `name`·`arguments`(+`signature?`)를 싣는다. 호출하는 쪽은 `done` 의 종료 사유를 보고 실행할지 정한다([라운드 이어가기](../CLE-WF/CLE-WF-ASSIST-LOOP.md#라운드-이어가기)) |
+| `tool_call_end` | tool_call 한 건 완성. 완성된 `name`·`arguments`(+`signature?`)를 싣는다. `length` · `content_filter` 로 끝난 답의 인자는 잘렸을 수 있다. 호출하는 쪽은 `done` 의 종료 사유를 보고 실행할지 정한다([라운드 이어가기](../CLE-WF/CLE-WF-ASSIST-LOOP.md#라운드-이어가기)) |
 | `done` | 스트림 전체 종료. usage 는 LLM 응답에 들어 있을 때만 정확하고, 없으면 `0` 으로 보고한다 |
 | `error` | 스트림 중단 사유. `code` 는 `LlmStreamErrorCode` 세 값 중 하나다. `message` 는 서버 로그용 진단 문구라 화면에 그대로 보이지 않는다. 대개 프로바이더나 SDK 의 원문이라 요청 내용이나 모델 출력이 섞일 수 있고, `LLM_OUTPUT_MALFORMED` 만 고정 영문 문장이다. 호출하는 쪽은 사용자에게 보일 문구를 `code` 로 고른다. 클라이언트는 이후 이벤트를 받지 않는다 |
 
@@ -112,3 +112,4 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 결정일: 2026-11-13
 
 harmony 제어 토큰이 드러나면 `openai.client.ts` 는 처음에 `LLM_OUTPUT_MALFORMED` 의 `message` 에 사용자용 한국어 안내문을 실었다. 그런데 이 문구를 쓰는 유일한 소비자인 워크플로우 AI 어시스턴트는 클라이언트 `message` 를 로그에만 남기고 화면에는 코드별 고정 문구를 보낸다. 한국어 문장은 화면에 나가지 않은 채 다국어 규약의 하드코딩 한국어 점검에만 걸렸다. 그래서 클라이언트 계층은 사용자 문구를 정하지 않고, 스트림 `error` 의 `message` 는 어느 코드든 진단용으로 둔다. `LLM_OUTPUT_MALFORMED` 는 SDK 원문에 모델 출력이 섞일 수 있어 고정 영문 문장을 싣고 원문은 경고 로그에만 남긴다. 사용자에게 보일 문구를 클라이언트에서 정하는 안은 소비자마다 화면 언어와 안내 내용이 달라 택하지 않았다.
+

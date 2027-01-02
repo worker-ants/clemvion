@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-DBGUARD"
 title: "노드 취소 — DB 관측 취소 가드"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "d248e77132c4c19f6e8913083f1388b4f54a9f46c26d5dcd9217949fe6aaef34"
+content_hash: "23c5e02786be90d0cde4a600138ea8a7b4d40d5099baab5fd7e28753adf0383f"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "d6576dff567e4fcebba4cd94e57da38d4ccf3c307dea6cbabfd9159f8f096083"
-etag: "sha256-d5d6a83d91fbe8f2e65c4b7689d715cc4ebbc41fd74eff79830ebaab7047c23a"
+mirror_sha256: "303a55f2059d6b5c9235ae6fd6c4482b420b429df5b6645e1fa79e4d9d31f389"
+etag: "sha256-67052f768e91eeb57e7b82e75b9c8760b3eed54524c43b78fa0d67cb19167155"
 ---
 ## 개요
 
@@ -28,15 +28,16 @@ etag: "sha256-d5d6a83d91fbe8f2e65c4b7689d715cc4ebbc41fd74eff79830ebaab7047c23a"
 | --- | --- | --- |
 | 신호 | 표준 `AbortSignal` API | 실행 행 `status` 다시 읽기 |
 | 알아채는 쪽 | 핸들러가 `signal.aborted` 를 읽거나 SDK·fetch 에 넘김 | 엔진이 경계마다 DB 를 다시 읽음 |
-| 필요한 이유 | 병렬 분기 취소, 서버 쪽 중단(시간 한도 · 안전 종료) | `abortSignal` 은 서버 쪽 생산자와 Parallel 분기만 abort 한다. 실행 중지는 신호를 만들지 않으므로 다시 읽기가 유일한 수단이다 |
+| 필요한 이유 | 병렬 분기 취소, 서버 쪽 중단(시간 한도 · 안전 종료), 동기 호출 시간 한도, 결과를 기다리는 자식 실행의 중단 | `abortSignal` 은 [규칙 9](CLE-EXEC-CANCEL.md#신호를-만드는-쪽)의 생산자 넷만 abort 한다. 실행 중지는 신호를 만들지 않으므로 다시 읽기가 유일한 수단이다 |
 | 던지는 것 | `error.name === 'AbortError'`(핸들러) | `ExecutionCancelledError`(엔진, `workflow-errors.ts`) |
 
-10. **노드 경계 확인**(구현됨 2026-07-26, 헬퍼 하나로 묶음 2026-11-29): dispatch 순회 루프 세 곳(`runExecution`·`runNodeDispatchLoop`·`executeInline`)과 컨테이너·Parallel 반복(`executeContainerBody` 항목 경계, `executeParallelBranchBody` 노드 경계)은 노드 경계 헬퍼 `assertNodeBoundary()` 를 부른다. 헬퍼는 세 가지를 차례로 본다.
+10. **노드 경계 확인**(구현됨 2026-07-26, 헬퍼 하나로 묶음 2026-11-29): dispatch 순회 루프 세 곳(`runExecution`·`runNodeDispatchLoop`·`executeInline`)과 컨테이너·Parallel 반복(`executeContainerBody` 항목 경계, `executeParallelBranchBody` 노드 경계)은 노드 경계 헬퍼 `assertNodeBoundary()` 를 부른다. 헬퍼는 네 가지를 차례로 본다.
     - 실행 신호(`context.abortSignal`)가 서버 쪽 중단 태그로 abort 됐으면 그 중단 에러를 던진다([노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23).
+    - 실행 신호가 [동기 서브 워크플로우 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#한도를-넘긴-호출)나 [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md)의 중단으로 abort 됐으면 그 이유를 그대로 던진다. 컨테이너도 한도를 넘긴 뒤 다음 항목으로 가지 않는다.
     - 워크플로우 시간 한도를 넘었으면 `ExecutionTimeLimitError` 를 던진다. 이 판정은 선형 루프 두 곳(`runExecution`·`runNodeDispatchLoop`)에서만 한다. inline · 컨테이너 · Parallel 분기는 바깥 선형 루프의 판정과 세그먼트 신호에 기댄다.
     - 실행 행을 다시 읽는다. `cancelled` 면 `ExecutionCancelledError` 로, `failed` 이고 `error.code` 가 `SERVER_INTERRUPTED` 면 `ServerShutdownInterruptedError` 로 dispatch 를 멈춘다. `error` 컬럼은 행이 `failed` 일 때만 읽는다. 다른 사유의 `failed` 는 멈추지 않는다. 백그라운드 서브그래프가 부모와 실행 id 를 함께 쓰므로 부모 실패에 본문이 끊기지 않게 하려는 것이다.
 
-    기록되는 상태는 어느 경우든 바뀌지 않는다. 서버 쪽 중단은 `failed` 다.
+    이 확인은 기록되는 상태를 바꾸지 않는다. 서버 쪽 중단은 `failed` 다. 한도를 넘긴 호출은 [에러 포트](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#한도를-넘긴-호출)로 간다.
 11. **컨테이너 항목 경계는 250ms 로 묶는다**: 컨테이너 안에서는 항목 경계마다 확인한다. `CONTAINER_CANCEL_CHECK_THROTTLE_MS = 250` 안에 다시 부르면 직전 결과를 쓴다. 선형 노드 경계와 Parallel 분기 노드 경계는 묶지 않고 매번 조회한다.
 12. **턴 경계 확인**(구현됨 2026-07-27): 멀티턴 AI 는 턴마다 park 로 세그먼트가 끝나 노드 경계 확인에 닿지 않는다. 그래서 `AiTurnOrchestrator` 가 **턴 경계**에서 취소 확인(`assertExecutionNotCancelled`, 행 다시 읽기만 한다)을 직접 부른다. 이 호출은 턴 실패를 `FAILED` 로 마감하는 try/catch **바깥**에 있어야 한다. 안에 두면 취소가 실패로 잘못 분류된다. SOP 에이전트 노드의 턴도 멀티턴 AI 와 같은 재개 경로로 돌므로 같은 턴 경계 확인을 쓴다([SOP 에이전트 노드 — 실행 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)). 이 노드의 턴은 [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)까지 모두 재개 턴 경로로 돌고 엔진이 이 경로에서 신호를 넘기지 않아 진행 중에 끊기지 않는다([노드 취소](CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 턴 끝의 저장(체크포인트 · 추적 이벤트 · `turnDebug`)은 규칙 13 의 짝 전이 종결 가드를 거치므로 실행이 이미 종결됐으면 반영되지 않는다.
 13. **park·재개 짝 전이의 종결 가드**(구현됨 2026-07-27): 실행과 노드 실행을 한 트랜잭션으로 옮기는 경로는 같은 트랜잭션에서 대상 행을 `SELECT … FOR UPDATE` 로 잠그고 **비종결 상태를 확인한 뒤에만** 쓴다. 확인 없이 쓰면 턴 진행 중 도착한 실행 중지가 덮여 **취소가 사라진다**. 선점을 보면 짝 노드 실행을 `cancelled` 로 표시한 뒤 `ExecutionCancelledError` 를 전파한다. 이 가드를 쓰는 곳은 짝 전이, `finalizeFailedExecution`, `failFirstSegmentSetup`, AI 턴 마감에서 노드 실행만 저장하는 `tryLockActiveExecutionAndSaveNodeExec` 다. 이 함수는 두 곳에서 부른다. 재개된 멀티턴 대화가 정상으로 끝나면 실행을 `running` 으로 둔 채 노드 실행을 완료로 저장한다. 재개 턴이 에러로 끝나면 노드 실행을 `failed` 로 저장한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#마감-순서)). 마지막 턴 재시도 재진입에 한해 비종결 판정에 `failed` 가 조건부로 들어간다(`allowRetryReentry` opt-in). 자세한 내용은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 원자성 보장에 있다. 부른 쪽이 기다리는 자식 실행을 끊을 때는 짝 노드 실행을 함께 쓰지 않으므로 잠금 대신 `pending` · `running` 을 조건으로 건 UPDATE 하나로 실행 행만 바꾼다([기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단)).
@@ -76,7 +77,7 @@ etag: "sha256-d5d6a83d91fbe8f2e65c4b7689d715cc4ebbc41fd74eff79830ebaab7047c23a"
 
 결정일: 2026-07-27
 
-사용자 실행 중지(`POST /api/executions/:id/stop`)는 **`AbortController` 를 만들지 않고** 실행 행을 UPDATE 할 뿐이다. 결정 당시 `context.abortSignal` 을 채우는 곳은 `parallel-executor.ts`(cancel-others-on-fail) 하나뿐이라 **선형 경로와 재개 경로에서 `context.abortSignal` 은 늘 `undefined`** 였다. 2026-11-29 부터 선형 세그먼트에도 신호가 있지만 시간 한도와 안전 종료만 abort 한다([노드 취소](CLE-EXEC-CANCEL.md) 규칙 9). 실행 중지에는 여전히 전파할 신호가 없어 "신호를 전파하면 된다" 는 접근은 성립하지 않는다. 엔진이 경계마다 행을 다시 읽는 것이 유일한 수단이다.
+사용자 실행 중지(`POST /api/executions/:id/stop`)는 **`AbortController` 를 만들지 않고** 실행 행을 UPDATE 할 뿐이다. 결정 당시 `context.abortSignal` 을 채우는 곳은 `parallel-executor.ts`(cancel-others-on-fail) 하나뿐이라 **선형 경로와 재개 경로에서 `context.abortSignal` 은 늘 `undefined`** 였다. 2026-11-29 부터 선형 세그먼트에도 신호가 있다. 그 신호를 abort 하는 것은 시간 한도, 안전 종료, 부른 쪽의 중단이다([노드 취소](CLE-EXEC-CANCEL.md) 규칙 9). 실행 중지에는 여전히 전파할 신호가 없어 "신호를 전파하면 된다" 는 접근은 성립하지 않는다. 엔진이 경계마다 행을 다시 읽는 것이 유일한 수단이다.
 
 그래서 `context.abortSignal?.throwIfAborted()` 는 실행 중지의 보장 근거가 되지 못하고 "타임아웃으로 완화된다" 는 판단도 틀렸다. 실제 결함은 취소가 사라지는 것이었다. 2026-07-26 이전에는 노드 경계 가드가 없어 실행 중지 뒤에도 하류 노드가 계속 dispatch 됐다.
 
