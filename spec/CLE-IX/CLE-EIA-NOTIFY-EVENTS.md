@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "dd0c2aa111951d8bebab3c41d05650d9900d450a744a635d2a7231552f5eaf7b"
+content_hash: "1ca53e7f381e2c422623b4160611400ea87a424ffc332b6f299f12cdb3401e1f"
 read_as: "approved_fallback"
-task: "CLE-T-8EVR3H"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "9c20f9fca225c58314cf67a5bfbbc745a29b6d148ac839751811ba37ce8aeab8"
-etag: "sha256-760f67f2ca43ef823b71337f2e9bfbab8ff96dc895b7e27f9f68cc986c3e0117"
+mirror_sha256: "0e32e04e26f7b6541938fb6308c038737894f88bddd66d2447b86ecfbbde0afb"
+etag: "sha256-62d86e706d900c2d66036b706e5279a814e6f0ca9b6e7628ba4e6169c0467ee1"
 ---
 ## 개요
 
@@ -115,7 +115,7 @@ etag: "sha256-760f67f2ca43ef823b71337f2e9bfbab8ff96dc895b7e27f9f68cc986c3e0117"
     "context": {
       "formConfig":         { /* form 노드일 때 */ },
       "buttonConfig":       { /* 버튼 노드일 때 */ },
-      "conversationConfig": { /* AI 멀티턴 · SOP 에이전트일 때. SOP 는 pendingConfirmations · pendingChoices 도 싣는다 */ },
+      "conversationConfig": { /* AI 멀티턴 · SOP 에이전트일 때. SOP 는 pendingConfirmations · pendingChoices, render_form 대기는 pendingFormToolCall 도 싣는다 */ },
       "conversationThread": { /* 선택. 대화 스레드 스냅샷 */ }
     }
   }
@@ -130,6 +130,7 @@ etag: "sha256-760f67f2ca43ef823b71337f2e9bfbab8ff96dc895b7e27f9f68cc986c3e0117"
 - 엔진의 SOP 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합친 뒤의 값으로 정하므로 `expectedCommands` 도 `ai_conversation` 과 같다. 카드 응답의 `submit_form` 은 이 목록에 없어도 서버가 받는다([EIA 수신 API — 명령 제출과 에러 「SOP 확인 카드 응답」](CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).
 - `formConfig`·`buttonConfig`·`conversationConfig`·`conversationThread` 의 모양은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 입력 대기 이벤트와 같다. `conversationConfig.messages[].source` 가 없으면 `live` 로 보는 폴백도 그 문서가 정한다. 대화 스레드의 매핑 근거는 [대화 스레드](CLE-IX-THREAD.md) 다.
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 `conversationConfig` 에 확인 카드 목록 `pendingConfirmations` 와 선택지 `pendingChoices` 를 함께 싣는다. 모양은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)가 정한다.
+- AI 에이전트가 `render_form` 으로 폼을 띄우고 기다리면 `conversationConfig` 에 `pendingFormToolCall`(`toolCallId` · `formConfig`)을 함께 싣는다. 이 필드가 있으면 `submit_form` 으로 답할 수 있다.
 - 디버그 전용 필드(`nodeOutput.meta.turnDebug[].llmCalls` 등 원본 LLM 요청·응답)는 필드 이름 기준으로 깊이와 관계없이 빠진다. 입력 대기 `nodeOutput` 의 키 허용 목록과 값 가리기는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다. 이 허용 목록은 `pendingConfirmations` · `pendingChoices` 를 빼지 않고 통과시켜야 한다([응답 자격 증명 마스킹 — 실행 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)).
 
 **실제 필드 이름.** 필드 이름은 채널과 관계없이 같다. 알림 웹훅도 SSE 도 아래 오른쪽 이름을 싣는다. 두 채널의 차이는 둘이다. 알림 웹훅에만 `payload` 래퍼가 있고, 알림 웹훅의 입력 대기에만 `interaction` 블록이 있다. fanout 은 받은 payload 의 필드 이름을 바꾸지 않는다. 입력 대기 알림이면 그 payload 의 복사본에 `interaction` 만 더한다(`notification-fanout.service.ts`). SSE 가 받는 원본 이벤트는 그대로다. 위젯과 SDK 는 어느 채널에서든 오른쪽을 읽는다.
@@ -140,6 +141,7 @@ etag: "sha256-760f67f2ca43ef823b71337f2e9bfbab8ff96dc895b7e27f9f68cc986c3e0117"
 | `node.interactionType` | `interactionType`(평면) |
 | `context.conversationConfig` | `nodeOutput.conversationConfig` |
 | `context.conversationConfig.pendingConfirmations` · `pendingChoices` | `nodeOutput.conversationConfig.pendingConfirmations` · `pendingChoices`(SOP 에이전트 노드) |
+| `context.conversationConfig.pendingFormToolCall` | `nodeOutput.conversationConfig.pendingFormToolCall`(AI 에이전트의 `render_form`) |
 | `context.buttonConfig` | `buttonConfig`(평면) |
 | `context.formConfig` | `nodeOutput.formConfig`(없으면 `nodeOutput` 자체) |
 | `context.conversationThread` | `conversationThread`(평면) |
@@ -148,7 +150,7 @@ etag: "sha256-760f67f2ca43ef823b71337f2e9bfbab8ff96dc895b7e27f9f68cc986c3e0117"
 
 `node.type` 에는 외부 소비용 대응이 없다. `waitingNodeType` 이 평면으로 실리기는 하지만 내부 WebSocket 의 부가 식별자(에디터 타임라인 관측용)다. 외부 클라이언트는 노드 종류 대신 `interactionType` 으로 가른다. 참조 구현 `parseWaitingForInput`(`codebase/channel-web-chat/src/lib/eia-events.ts`)이 `waitingNodeType` 을 읽지 않는 것이 그 근거다(실제 소비처는 내부 에디터의 `use-execution-events.ts` 뿐). `waitingNodeType`·`waitingNodeLabel`·`nodeExecutionId`·`startedAt` 도 평면으로 실리지만 같은 이유로 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이 정한다. 이 문서는 외부 클라이언트가 읽는 필드만 다룬다.
 
-외부로 나가는 `interactionType` 은 세 값이다. 엔진 안의 SOP 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합친다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). 엔진 내부의 `ai_form_render` 가 알림 웹훅·SSE 에서 어떻게 보이는지는 [인터랙션 타입 레지스트리](CLE-IX-TYPES.md#미결-사항) 의 미결 사항이다.
+외부로 나가는 `interactionType` 은 세 값이다. 엔진 안의 SOP 확인 카드 대기(`sop_confirmation`)와 AI 에이전트의 폼 대기(`ai_form_render`)는 `ai_conversation` 으로 합친다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)).
 
 ### `execution.completed`
 

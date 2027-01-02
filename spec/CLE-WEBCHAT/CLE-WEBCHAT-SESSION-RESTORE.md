@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION-RESTORE"
 title: "웹채팅 인증과 세션 — 재로드 복원과 실패 처리"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-SESSION"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-SESSION"]
 area: "CLE-WEBCHAT"
-content_hash: "92dea3f9d5de25c523695d0296d1124a6d9a3a359a5038ff95ec7f9c36d042a8"
+content_hash: "3a1092055117dd32e8f4f7cf2602adf7db42cdb0ac98eaa884041bc5f4a4f063"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md"]
-mirror_sha256: "07aa1a6f87ed1a874d8f05de2fa3a7f6add84d893e2ed53c86f4febbee92368a"
-etag: "sha256-f5cf45562d51bbb5aa0d83a863c906cc3340a1782e1324cb8b5fcc3d92e7db5c"
+mirror_sha256: "9d7bef2675959e4ac0def9740e3f7f818c75bcc11670bfb9f8f64201d9a5cc28"
+etag: "sha256-2f94a4eabadab7fa09e33ac8c1524913fba198fdd43de3452e0beb51bf1dfa17"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -26,7 +26,7 @@ etag: "sha256-f5cf45562d51bbb5aa0d83a863c906cc3340a1782e1324cb8b5fcc3d92e7db5c"
 
 ## 재로드 복원
 
-현재 위젯(`use-eia-session.ts` `seedWaitingFromStatus`)은 상태 조회 응답이 `waiting_for_input` 이면 그 표면과 `context.conversationThread`(영속 스냅샷) 전체 기록을 시드한 뒤 SSE 를 연다. 상태 조회가 영속된 `Execution.conversation_thread` 를 함께 주므로 새로고침 복원은 SSE 재전송 버퍼(5분)나 서버 재시작과 상관없이 과거 대화를 되살린다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 버튼 없이 넘어가는 Presentation 노드의 표시물은 대화 스레드에 없어 재전송 버퍼에 남은 것만 다시 보인다. 대화 기록 항목을 말풍선 역할로 바꾸는 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)에 있다. 아래 분기는 모두 구현됐다. 재로드 절차와 판정(상태 조회 분기 · 갱신 시도 · 위젯 세션 정리)은 이 문서가 정한다.
+현재 위젯(`use-status-seed.ts` `seedWaitingFromStatus`)은 상태 조회 응답이 `waiting_for_input` 이면 그 표면과 `context.conversationThread`(영속 스냅샷) 전체 기록을 시드한 뒤 SSE 를 연다. 상태 조회가 영속된 `Execution.conversation_thread` 를 함께 주므로 새로고침 복원은 SSE 재전송 버퍼(5분)나 서버 재시작과 상관없이 과거 대화를 되살린다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 버튼 없이 넘어가는 Presentation 노드의 표시물은 대화 스레드에 없어 재전송 버퍼에 남은 것만 다시 보인다. 대화 기록 항목을 말풍선 역할로 바꾸는 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)에 있다. 아래 분기는 모두 구현됐다. 재로드 절차와 판정(상태 조회 분기 · 갱신 시도 · 위젯 세션 정리)은 이 문서가 정한다.
 
 1. iframe origin 의 sessionStorage 에서 `{executionId, token, expiresAt, endpoints, apiBase, userId}` 를 찾는다. 없으면 새로 시작한다(`collapsed`).
    - 위젯 세션은 발급된 `apiBase` 에 묶인다. 현재 `apiBase` 와 다르거나 `apiBase` 가 기록돼 있지 않으면 버리고 새로 시작한다. 재전송([웹채팅 SDK](CLE-WEBCHAT-SDK.md))이 `apiBase` 를 바꿀 때 옛 주소에서 발급된 단명 토큰이 새 주소로 가는 것을 막는다. 세션과 엔드포인트의 축을 나누는 것이다.
@@ -53,7 +53,9 @@ etag: "sha256-f5cf45562d51bbb5aa0d83a863c906cc3340a1782e1324cb8b5fcc3d92e7db5c"
 
 - `codebase/channel-web-chat/src/lib/session-store.ts` (위젯 세션 저장·발급 주소 바인딩·`userId`)
 - `codebase/channel-web-chat/src/lib/api-base.ts` (`apiBase` 정규화)
-- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (재로드 복원 `seedWaitingFromStatus`, 명령 실패 처리 `handleCommandError` → `reportCommandFailure` → `resyncAfterConflict`, 회원 비교 `applyConfig`)
+- `codebase/channel-web-chat/src/widget/use-status-seed.ts` (상태 조회로 표면을 맞추는 `seedWaitingFromStatus`)
+- `codebase/channel-web-chat/src/widget/use-boot-config.ts` (부팅 설정 적용과 재로드 복원, 회원 비교 `applyConfig`)
+- `codebase/channel-web-chat/src/widget/use-session-commands.ts` (명령 실패 처리 `handleCommandError` → `reportCommandFailure` → `resyncAfterConflict`)
 - `codebase/channel-web-chat/src/widget/use-session-generations.ts` 재로드 복원 중 새 부팅 시도가 들어오면 앞선 시도의 결과를 적용하지 않는 `isAttemptStale` 판정의 정본
 - `codebase/channel-web-chat/src/widget/use-token-refresh.ts` (주기 갱신과 `401` 복구가 함께 쓰는 refresh 진입점 `refreshSessionToken`, 주기 토큰 갱신 예약)
 
@@ -123,7 +125,7 @@ etag: "sha256-f5cf45562d51bbb5aa0d83a863c906cc3340a1782e1324cb8b5fcc3d92e7db5c"
 
 - **다층 방어**: 실행 단위 토큰은 실행 하나로 범위가 좁은 단명 자격이라 원래 위험이 낮다. sessionStorage 는 탭을 닫으면 자동으로 지워져 비밀이 클라이언트에 남는 시간을 줄인다. localStorage 는 탭과 브라우저를 닫은 뒤에도 남아 XSS 등으로 빼앗길 수 있는 시간이 더 길다. 단명 토큰이라 영향은 작지만 비용이 거의 없는 방어다.
 - **재로드 복원은 유지된다**: sessionStorage 는 같은 탭의 새로고침과 같은 문서 안 이동에서 남는다. 호스트 새로고침 → iframe 재로드 경로(같은 최상위 세션)에서 항목이 그대로 남아 복원이 정상으로 된다. 탭을 닫거나 새 탭으로 열 때만 비워진다.
-- **트레이드오프: 탭끼리 대화를 나누지 않는다.** sessionStorage 는 탭(브라우징 컨텍스트) 단위라 같은 호스트 페이지를 새 탭에서 열면 대화가 공유되지 않고 따로 시작한다. 인증 설정이 없는 웹채팅 위젯에는 받아들일 수 있고 오히려 탭마다 따로 대화하는 것이 자연스럽다. 실행 단위 토큰·v1 익명 모델과도 맞는다. 여러 탭의 대화 공유가 필요해지면 그때 다시 본다.
+- **트레이드오프: 탭끼리 대화를 나누지 않는다.** sessionStorage 는 탭(브라우징 컨텍스트) 단위라 같은 호스트 페이지를 새 탭에서 열면 대화가 공유되지 않고 따로 시작한다. 인증 설정이 없는 웹채팅 위젯에는 받아들일 수 있고 오히려 탭마다 따로 대화하는 것이 자연스럽다. 실행 단위 토큰과도 맞는다. 회원으로 시작한 대화는 그 `userId` 와 묶여 다른 회원에게 복원되지 않는다([회원이 바뀔 때](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)). 여러 탭의 대화 공유가 필요해지면 그때 다시 본다.
 - **위젯 세션 정리 책임은 그대로다.** 종료나 복구 불가를 받으면 바로 항목을 지우는 정책은 저장소 종류와 상관없이 유지한다.
 - **예전 localStorage 항목**: 이전 버전이 localStorage 에 남긴 `clemvion-web-chat:session:*` 키는 읽기·쓰기 경로가 모두 sessionStorage 로 바뀌었으므로 무시한다. 별도 이전이나 일회성 정리는 하지 않는다. 단명 토큰이라 남은 항목은 만료로 저절로 무효가 되고 복원에 쓰이지 않아 보안·기능 영향이 없다.
 - **서버 실행 회수는 별도 장치다**: 이탈로 버려진 서버의 입력 대기 실행 행은 [유휴 실행 회수](CLE-WEBCHAT-SESSION.md#유휴-실행-회수)가 거둔다.

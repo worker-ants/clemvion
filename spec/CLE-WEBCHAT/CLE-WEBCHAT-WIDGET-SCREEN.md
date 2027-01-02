@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-SCREEN"
 title: "웹채팅 위젯 — 화면과 문구 다국어"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "903a5694ecbd5c8f1c9b75e64d0a569e3e9c165e31b0c47fe56a55c99d8128eb"
+content_hash: "69d5a4d5cf7eceb07d21b7e4164f973e524299f0dc1dda8b8a417ebb6fa9982a"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "5dd4ced9f159b8a1b1dbfb0c27169fd7384cf1c05505a565676808d5874415b3"
-etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
+mirror_sha256: "af141798f32b028d1866fc3c0afdeb9f097054b348d53f629212d1b2c613d369"
+etag: "sha256-f6298f369900cca49d1fa084fd062dfc009cfd485ca033b5b94a3e7b9a073e72"
 ---
 ## 개요
 
@@ -39,8 +39,9 @@ etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
 | 환영 메시지 | 부팅 설정 `welcome`(정적) | 패널을 열면 바로 표시한다. 워크플로우 시작 전에 클라이언트가 그린다 |
 | 퀵 액션 버튼 | `waiting_for_input.buttonConfig` | 누르면 `click_button` |
 | 추천 질문 | 부팅 설정 `welcome.suggestions`·`launcher.suggestions`(정적) | 누르면 `submit_message` |
-| 메시지 리스트 | 1차 소스는 `waiting_for_input.conversationThread.turns` 스냅샷([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))과 로컬 라이브 이벤트다. `ai_message.messages[]` 원본은 직접 보이지 않는다 | 대화 기록 항목의 항목 출처(`ConversationTurnSource`, 백엔드 다섯 값, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))를 말풍선 역할 둘로 줄여 그린다. `presentation_user`·`ai_user` 는 user, `ai_assistant`·`ai_tool`·`system` 은 assistant 다. 사용자 입력 마커 `[user-input]…[/user-input]` 은 지운다([대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md)). 새로고침 복원 뒤에도 이 매핑으로 과거 user·assistant 를 구분한다. 복원 대화 스레드는 EIA 상태 조회가 영속 스냅샷으로 돌려준다. 라이브 이벤트와 스냅샷은 [대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)으로 합치고 앞 노드가 넘긴 고객 메시지는 한 번만 그린다 |
+| 메시지 리스트 | 1차 소스는 `waiting_for_input.conversationThread.turns` 스냅샷([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))과 로컬 라이브 이벤트다. `ai_message.messages[]` 원본은 직접 보이지 않는다 | 대화 기록 항목의 항목 출처(`ConversationTurnSource`, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))를 말풍선 역할 둘로 줄여 그린다. `presentation_user`·`ai_user` 는 user, `ai_assistant`·`system` 은 assistant 다. 외부로 나가는 대화 스레드에는 `ai_tool` 항목이 실리지 않는다([외부 대화 스레드](../CLE-IX/CLE-IX-THREAD-STORE.md)). 옛 스냅샷에 남은 `ai_tool` 은 assistant 로 그린다. 사용자 입력 마커 `[user-input]…[/user-input]` 은 지운다([대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md)). 새로고침 복원 뒤에도 이 매핑으로 과거 user·assistant 를 구분한다. 복원 대화 스레드는 EIA 상태 조회가 영속 스냅샷으로 돌려준다. 라이브 이벤트와 스냅샷은 [대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)으로 합치고 앞 노드가 넘긴 고객 메시지는 한 번만 그린다 |
 | Form (여러 필드) | `waiting_for_input` 의 `nodeOutput.formConfig`(없으면 `nodeOutput` 자체) | 필드를 그리고 검증한 뒤 `submit_form`. 검증 실패(`400 VALIDATION_ERROR`)와 그 밖의 실패 표시는 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)를 따른다 |
+| AI 폼 | `ai_conversation` 대기의 `nodeOutput.conversationConfig.pendingFormToolCall` | 아래 [AI 폼](#ai-폼) |
 | 표시물(carousel·table·chart·template) | `ai_message.presentations[]`, 표시 메시지 이벤트(`execution.message`), 복원 대화 스레드의 `turn.presentations[]` | 아래 [표시물 렌더](#표시물-렌더) |
 | 입력창 | 없음 | Enter 또는 전송 버튼으로 `submit_message`. 활성 조건과 외형은 아래 [입력창](#입력창) |
 | 첨부·이모지 | 없음 | v1 에서는 비활성이거나 숨긴다. Form 파일 업로드와 함께 켤 예정이다 |
@@ -58,6 +59,18 @@ etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
 - **내용이 빈 표시물**: carousel 항목이 0개이거나, table 에 열과 행이 모두 없거나, chart 에 그릴 포인트가 없거나([Chart 노드 — 실행 로직과 렌더링](../CLE-NODE-PRES/CLE-NODE-CHART-EXEC.md#시리즈와-색)), template 본문이 비어도 버튼 바는 보여 준다. 버튼이 있는 표시물은 입력을 기다리므로 버튼 바가 사라지면 대화가 막힌다. chart 는 제목이 있으면 제목도 보여 준다. 버튼도 제목도 없으면 그 표시물은 그리지 않는다. 빈 상태 문구는 따로 두지 않는다.
 - **복원 범위 제약**: 영속 대화 스레드의 `turn.presentations[]` 는 `source: 'ai_assistant'` 에만 있어 AI 표시 도구의 표시물만 저장된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 표시 전용 Presentation 노드의 표시물은 표시 메시지 이벤트로만 온다. 새로고침 뒤에는 SSE 재전송 버퍼(5분)에 남은 것만 제 순서에 다시 그린다([대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)).
 - **Template 본문 정화**: Template 본문(`output.rendered`, 표시 도구 `render_template` 의 `content`)은 서버에서 정화하지 않은 채로 온다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#template-본문-정화-책임)). 포맷이 `html` · `markdown` 이면 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md#마크다운html-sanitize) 의 허용 목록으로 정화한 뒤 그리고 `markdown` 은 HTML 로 바꾼 뒤 정화한다. 포맷 값이 없거나 모르는 값이면 `html` 로 다룬다. `text` 포맷이거나 정화 결과가 비었거나 브라우저 밖(정적 빌드 단계)이면 태그를 해석하지 않고 글자로 보여 준다.
+
+### AI 폼
+
+[AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)가 `render_form` 으로 띄운 폼이다. 위젯은 `interactionType` 이 아니라 `pendingFormToolCall` 이 있는지로 폼을 그린다.
+
+- 마지막 메시지 아래에 Form 노드와 같은 폼으로 그린다. 폼을 띄운 동안에도 글 입력을 열어 둔다. 고객은 폼 대신 글로 답할 수 있다([Presentation 노드 공통 — AI 표시 도구](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON-TOOLS.md)).
+- 제출하면 응답을 받을 때까지 폼을 끈 채로 남기고 입력창도 끈다. AI 응답 · 입력 접수 이벤트 · 다음 대기 표면을 받으면 폼을 지운다.
+- 제출이 실패하면 입력한 값을 둔 채 폼을 다시 켠다. 안내가 긴 폼에 가려지지 않게 안내가 보이는 자리로 스크롤한다. 안내와 필드 오류는 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)를 따른다.
+- 다른 폼(`toolCallId` 가 다르다)이 오면 앞 폼에 쓴 값을 남기지 않는다.
+- AI 가 글 없이 폼만 띄운 턴에는 빈 말풍선을 그리지 않는다.
+
+**폼 필드**: 두 폼 모두 제목 · 설명과 필드를 그린다. `textarea` 는 여러 줄 입력, `date` 는 날짜 입력, `checkbox` 는 체크 상자(기본값 꺼짐)다. `radio` 와 `select` 는 선택 목록으로 그린다. 파일 업로드 필드와 필드 기본값, 폼이 정한 제출 버튼 문구는 아직 지원하지 않는다.
 
 ### 입력창
 
@@ -86,7 +99,7 @@ etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
 
 **번역 대상은 위젯 고유 문구다.** 전체 목록과 키는 위젯 문구 catalog(`codebase/channel-web-chat/src/lib/i18n/catalog.ts`)에 있다. `resolveLocale` 과 ko·en parity 테스트도 위젯 로컬 catalog(`src/lib/i18n/`)에 있다.
 
-- 대화 컨트롤("새 대화"·"대화 종료"·닫기·"새 대화 시작"), 2단계 확인 문구, 입력창 placeholder, 전송·"AI 응답 중" aria-label, 상태·에러(`GENERIC_ERROR_MESSAGE`, 명령 실패 안내), form "선택"·"제출", carousel 이전·다음, chart 범례, table·carousel 잘림 배너("총 N개 중 일부만 표시돼요.", table 무개수 "일부 행만 표시돼요.", carousel 무개수 "일부 항목만 표시돼요."), 런처 "채팅 열기"·안 읽음 배지.
+- 대화 컨트롤("새 대화"·"대화 종료"·닫기·"새 대화 시작"), 2단계 확인 문구, 입력창 placeholder, 전송·"AI 응답 중" aria-label, 상태·에러(`GENERIC_ERROR_MESSAGE`, 명령 실패 안내, [이용 불가 안내](CLE-WEBCHAT-WIDGET.md#시작-요청이-실패할-때)), form "선택"·"제출", carousel 이전·다음, chart 범례, table·carousel 잘림 배너("총 N개 중 일부만 표시돼요.", table 무개수 "일부 행만 표시돼요.", carousel 무개수 "일부 항목만 표시돼요."), 런처 "채팅 열기"·안 읽음 배지.
 - 경계 규칙 (1): 위젯에 하드코딩한 기본값(예: `headerTitle` 이 없을 때 쓰는 "AI 어시스턴트")은 위젯 고유 문구라 번역한다. 운영자가 넣은 값은 번역하지 않는다.
 - 경계 규칙 (2): 이미 영어인 위젯 고유 문구(chart aria-label `pie chart` 등)도 ko 키를 새로 만들어 parity 를 맞춘다.
 - 경계 규칙 (3): Form 검증 실패 문구(`details[].message`)는 백엔드 페이로드라 번역 대상도 ko·en parity 대상도 아니다([명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)).
@@ -97,6 +110,7 @@ etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
 
 - `codebase/channel-web-chat/src/lib/i18n/` (위젯 로컬 catalog · `resolveLocale` · parity 테스트)
 - `codebase/channel-web-chat/src/widget/components/presentations.tsx` (표시물 렌더. 내용이 빈 표시물의 버튼 바 유지 포함)
+- `codebase/channel-web-chat/src/lib/ai-form.ts` (AI 폼 읽기), `codebase/channel-web-chat/src/widget/components/dynamic-form.tsx` (폼 그리기)
 
 ## Rationale
 
@@ -113,6 +127,14 @@ etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
 버튼이 있는 표시물은 입력을 기다리고 그 대기에는 마감이 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)). 렌더러가 내용이 비었다고 표시물 전체를 버리면 버튼 바도 함께 사라져 방문자가 다음 단계로 갈 수 없었다(CLE-T-670711). chart 는 [Chart 노드 — 실행 로직과 렌더링](../CLE-NODE-PRES/CLE-NODE-CHART-EXEC.md#시리즈와-색) 본문이 그릴 포인트가 없을 때도 버튼 바를 보여 준다고 먼저 정했고 carousel · table · template 도 같은 모양의 유실이 있어 한 번에 맞췄다. 같은 빈 데이터를 에디터 실행 결과 드로어는 받은 출력 값 JSON 으로 보여 준다. 드로어는 끝난 실행을 살펴보는 디버깅 화면이라 출력 값 자체가 쓸모 있다. 위젯은 방문자가 보는 화면이라 다음 단계로 가는 버튼 바만 남긴다.
 
 - **빈 상태 문구 기각**: "표시할 데이터가 없어요" 같은 문구를 보이는 안도 있었다. 위젯 catalog 에 ko · en 키를 새로 두고 chart 규칙도 고쳐야 한다. 위젯의 다른 표시물에도 빈 상태 문구가 없어서 버튼 바만 남기는 쪽을 골랐다(2026-11-28 25차 조율 세션, 사용자가 권장안으로 받음).
+
+### AI 폼은 응답이 올 때까지 끈 채로 남긴다
+
+결정일: 2027-01-02 (NERV Task `CLE-T-XVDRT1`)
+
+서버는 폼 제출에 입력 접수 이벤트를 내지 않는다. 제출하자마자 폼을 지우면 실패했을 때 고객이 쓴 값을 되살릴 수 없다. 그래서 폼을 끈 채로 두고 결과에 따라 지우거나 다시 켠다. 판단을 `interactionType` 으로 하는 안은 골라 쓰지 않았다. 외부로는 `ai_conversation` 만 나가고 SOP 확인 카드도 필드가 있는지로 그린다.
+
+폼은 메시지 사이가 아니라 마지막 메시지 아래에 그린다. 위젯은 지금 답할 폼 하나만 보이고 지난 폼은 남기지 않으므로 기록 속 자리를 지킬 필요가 없다.
 
 ### `locale` 을 켜서 위젯 고유 문구만 다국어로 낸다
 
