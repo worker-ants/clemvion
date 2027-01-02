@@ -145,6 +145,8 @@ When a workflow uses presentation nodes (Carousel · Table · Chart · Template 
 | **Form** | Multi-field input form |
 | **Button Presentation** | Selection buttons |
 
+Forms that an AI Agent opens with the `render_form` tool can also be submitted in the chat, and the user may reply with text while the form is open. After submitting, the form is disabled until the response arrives (if submission fails, it is re-enabled with the entered values kept), and the form comes back after a page reload.
+
 ## 4. Bring Your Own UI (BYO-UI)
 
 If you want to build your own chat interface instead of using the widget, use `@workflow/sdk` (`ClemvionClient`) directly. This is a headless approach that calls the External Interaction API without the widget iframe.
