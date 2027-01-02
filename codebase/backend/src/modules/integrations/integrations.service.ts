@@ -75,6 +75,7 @@ import {
   validateCredentials,
 } from './services/service-registry';
 import { isUnreadableCredentials } from './services/credentials-transformer';
+import { reservedKeyProblems } from './services/reserved-keys';
 import {
   isPersonalIntegration,
   judgePersonalIntegrationUse,
@@ -165,24 +166,11 @@ export type EntityAwareTester = (
   integration: Integration,
 ) => Promise<IntegrationTestResult>;
 
-// `__` 로 시작하는 최상위 키는 복호화하지 못한 자격 증명의 표식(`services/credentials-transformer.ts` 의 `__unreadable` ·
-// `__original_ciphertext`)이 쓰는 이름이다. 사용자 입력으로 받지 않는다.
-const RESERVED_CREDENTIAL_KEY_PREFIX = '__';
-
-/**
- * 생성 · 교체 요청의 `credentials` 최상위에 `__` 로 시작하는 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로
- * 거부한다. 그대로 저장하면 `encryptJson` 이 표식으로 보고 `__original_ciphertext` 에 적힌 값을 암호화하지 않고 저장한다
- * (CLE-T-WANRPY). 서버가 만드는 값(OAuth 토큰 등)에는 부르지 않는다.
- */
+/** 생성 · 교체 요청의 `credentials` 에 예약 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로 거부한다. */
 function assertNoReservedCredentialKeys(
   credentials: Record<string, unknown> | undefined,
 ): void {
-  const problems = Object.keys(credentials ?? {})
-    .filter((key) => key.startsWith(RESERVED_CREDENTIAL_KEY_PREFIX))
-    .map((key) => ({
-      field: `credentials.${key}`,
-      message: `credentials.${key} uses a reserved key prefix "${RESERVED_CREDENTIAL_KEY_PREFIX}"`,
-    }));
+  const problems = reservedKeyProblems(credentials, 'credentials');
   if (problems.length > 0) throwInvalidReferences(problems);
 }
 

@@ -30,6 +30,7 @@ import {
   isUnreadableCredentials,
   UNREADABLE_ORIGINAL_KEY,
 } from '../integrations/services/credentials-transformer';
+import { reservedKeyProblems } from '../integrations/services/reserved-keys';
 
 // HMAC 알고리즘 허용 목록. 외부 입력(인증 설정)이 crypto.createHmac 에 전달되므로
 // 화이트리스트로 좁혀 임의 알고리즘·약한 다이제스트 사용을 차단한다.
@@ -43,10 +44,6 @@ const HMAC_DEFAULT_ALGORITHM = 'sha256';
 // 재생성할 수 있는 유형. 제품이 발급한 비밀(key · token · secret)이 있는 유형만이다. Basic Auth 의
 // 사용자 이름과 비밀번호는 사용자 입력이라 새로 발급할 값이 없다(REQ-AUTHCFG-029).
 const REGENERATABLE_TYPES = new Set(['api_key', 'bearer_token', 'hmac']);
-
-// `__` 로 시작하는 config 키는 복호화하지 못한 설정의 표식(`__unreadable` · `__original_ciphertext`)이 쓰는
-// 이름이다. 사용자 입력으로 받지 않는다(REQ-AUTHCFG-032).
-const RESERVED_CONFIG_KEY_PREFIX = '__';
 
 // 응답에서 마스킹할 config 키 (spec/1-data-model.md §2.17.2).
 const SECRET_CONFIG_KEYS = new Set(['key', 'token', 'secret', 'password']);
@@ -109,21 +106,6 @@ function colonBasicAuthUsernameFields(
       message: 'config.username must not contain ":"',
     },
   ];
-}
-
-/**
- * `config` 의 최상위 키 가운데 `__` 로 시작하는 것을 모은다(REQ-AUTHCFG-032). 이 이름으로 저장되면 읽을 때
- * 표식으로 오인되거나, 저장할 때 `encryptJson` 이 표식으로 보고 입력을 암호화하지 않은 채 쓴다.
- */
-function reservedConfigKeyFields(
-  config: Record<string, unknown>,
-): InvalidReference[] {
-  return Object.keys(config)
-    .filter((k) => k.startsWith(RESERVED_CONFIG_KEY_PREFIX))
-    .map((k) => ({
-      field: `config.${k}`,
-      message: `config.${k} uses a reserved key prefix "${RESERVED_CONFIG_KEY_PREFIX}"`,
-    }));
 }
 
 /**
@@ -324,7 +306,7 @@ export class AuthConfigsService {
             ...colonBasicAuthUsernameFields(config),
           ]
         : []),
-      ...reservedConfigKeyFields(config),
+      ...reservedKeyProblems(config, 'config'),
     ]);
 
     // type 별 비밀값은 항상 제품이 자동 발급 — 사용자 입력 비밀값은 받지 않는다
@@ -391,7 +373,7 @@ export class AuthConfigsService {
               ...colonBasicAuthUsernameFields(configPatch),
             ]
           : []),
-        ...reservedConfigKeyFields(configPatch),
+        ...reservedKeyProblems(configPatch, 'config'),
       ]);
     }
     // 보내지 않은 필드는 뺀다(이유는 `omitUndefined` JSDoc). 빼지 않으면 응답에 `ipWhitelist` 가 null 로
