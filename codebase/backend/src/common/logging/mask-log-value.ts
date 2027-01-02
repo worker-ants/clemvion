@@ -6,6 +6,8 @@ import {
 } from '../../shared/utils/sanitize-error-message';
 import { MAX_MASKED_TEXT_LENGTH, maskLogText } from './mask-log-text';
 
+// 서버 로그에 싣는 값을 가린다. 실행 기록에 저장하는 변수 값은 `nodes/logic/_shared/value-masking.util.ts` 의
+// `maskValueForLog` 가 맡는다.
 // 근거: [로깅과 헬스 체크 「로그 마스킹」](CLE-OBS-LOGGING#로그-마스킹)
 
 /** 이 깊이를 넘는 객체는 내려가지 않고 표식으로 바꾼다. 텍스트 형식의 `inspect` 깊이(5)보다 크다. */
@@ -35,13 +37,24 @@ const ITEM_COST = 100;
 export class LogMaskBudget {
   private remaining = LOG_MASK_BUDGET_CHARS;
 
+  /**
+   * 앞쪽만 남긴 사본과 그 원본의 짝. Nest 는 같은 객체를 다시 만나는지로 순환 참조를 찾으므로 원본이 같으면 사본도
+   * 같아야 한다.
+   */
+  readonly shortened = new WeakMap<object, object>();
+
   get exhausted(): boolean {
     return this.remaining < 0;
   }
 
   /** 값 하나를 읽어도 되면 `true`. */
   spend(length: number): boolean {
-    if (!this.exhausted) this.remaining -= length + ITEM_COST;
+    return this.charge(length + ITEM_COST);
+  }
+
+  /** 글자 수와 항목 수를 따로 센다. 항목은 묶음을 열 때 한꺼번에 센다. */
+  charge(length: number, items = 0): boolean {
+    if (!this.exhausted) this.remaining -= length + items * ITEM_COST;
     return !this.exhausted;
   }
 }
@@ -49,36 +62,55 @@ export class LogMaskBudget {
 /**
  * 직렬화 도중에 만난 값 하나를 가린다. 한도를 넘었으면 읽지 않고 표식으로 바꾼다. 큰 배열과 객체는 직렬화가
  * 안쪽을 돌기 전에 앞쪽 항목만 남긴다.
+ *
+ * 배열과 객체는 안쪽 항목의 비용을 미리 센다. 안쪽을 돌면서 세면 한도를 넘긴 뒤에도 이미 연 묶음마다 남은 항목
+ * 수만큼 표식이 남아서, 깊게 중첩된 값의 로그 한 줄이 한도보다 훨씬 커진다.
  */
 export function maskLogEntry(
   key: string,
   value: unknown,
   budget: LogMaskBudget,
 ): unknown {
-  if (!budget.spend(readLength(value))) return TRUNCATED;
+  if (budget.exhausted) return TRUNCATED;
   if (isMaskedLogEntry(key, value)) return VALUE_MASK_MARKER;
-  if (typeof value === 'string') return maskLogText(value);
-  return typeof value === 'object' && value !== null
-    ? firstEntries(value)
-    : value;
+  if (typeof value === 'object' && value !== null) {
+    const shortened = budget.shortened.get(value);
+    if (shortened) {
+      return budget.charge(0, PRINTED_ITEMS) ? shortened : TRUNCATED;
+    }
+    return limitEntries(value, budget);
+  }
+  if (!budget.charge(readLength(value))) return TRUNCATED;
+  return typeof value === 'string' ? maskLogText(value) : value;
 }
 
 /** 항목이 {@link PRINTED_ITEMS} 개를 넘는 배열 · 객체는 앞쪽만 담은 새 값으로 바꾼다. */
-function firstEntries(value: object): object {
+function limitEntries(
+  value: object,
+  budget: LogMaskBudget,
+): object | typeof TRUNCATED {
   const isArray = Array.isArray(value);
   const keys = isArray ? [] : Object.keys(value);
   const size = isArray ? value.length : keys.length;
   const kept = copiedCount(size);
+  if (!budget.charge(0, Math.min(size, PRINTED_ITEMS))) return TRUNCATED;
   if (kept === size) return value;
-  const omitted = `${size - kept} more items`;
-  if (isArray) {
-    return [...(value as unknown[]).slice(0, kept), `${TRUNCATED} ${omitted}`];
-  }
   const source = value as Record<string, unknown>;
-  return Object.fromEntries([
-    ...keys.slice(0, kept).map((key) => [key, source[key]] as const),
-    [TRUNCATED, omitted],
-  ]);
+  const shortened = isArray
+    ? [
+        ...(value as unknown[]).slice(0, kept),
+        `${TRUNCATED} ${omittedNote(size - kept)}`,
+      ]
+    : Object.fromEntries([
+        ...keys.slice(0, kept).map((key) => [key, source[key]] as const),
+        [TRUNCATED, omittedNote(size - kept)],
+      ]);
+  budget.shortened.set(value, shortened);
+  return shortened;
+}
+
+function omittedNote(count: number): string {
+  return `${count} more items`;
 }
 
 function readLength(value: unknown): number {
@@ -151,7 +183,7 @@ function copy(value: unknown, depth: number, state: CopyState): unknown {
       out.set(key, entry(key, item));
     }
     if (copied < value.size) {
-      out.set(TRUNCATED, `${value.size - copied} more items`);
+      out.set(TRUNCATED, omittedNote(value.size - copied));
     }
     return out;
   }
@@ -163,13 +195,14 @@ function copy(value: unknown, depth: number, state: CopyState): unknown {
       out.add(copy(item, depth + 1, state));
     }
     if (copied < value.size) {
-      out.add(`${TRUNCATED} ${value.size - copied} more items`);
+      out.add(`${TRUNCATED} ${omittedNote(value.size - copied)}`);
     }
     return out;
   }
   if (Array.isArray(value)) {
     const out = new Array<unknown>(value.length);
     copies.set(value, out);
+    // 길이를 원본과 맞추면 나머지 개수는 `inspect` 가 적는다.
     const printed = Math.min(value.length, PRINTED_ITEMS);
     for (let i = 0; i < printed && !budget.exhausted; i++) {
       out[i] = copy(value[i], depth + 1, state);

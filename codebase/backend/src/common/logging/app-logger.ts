@@ -58,16 +58,16 @@ export class AppLogger extends ConsoleLogger {
     const requestId = currentRequestId();
     // 한도는 적은 순서대로 쓴다. 로그 문장은 큰 추가 인자에 밀리지 않게 먼저 두고, 객체 메시지는 아주 클 수
     // 있어서 다른 필드를 밀어내지 않게 마지막에 둔다.
-    const text = typeof resolved === 'string' ? { message: resolved } : {};
-    const object = typeof resolved === 'string' ? {} : { message: resolved };
+    const isText = typeof resolved === 'string';
+    const messageField = { message: resolved };
     return {
       timestamp: new Date().toISOString(),
       level: levelName(options.logLevel),
       service: this.service,
       ...(requestId ? { requestId } : {}),
-      ...text,
+      ...(isText ? messageField : {}),
       ...rest,
-      ...object,
+      ...(isText ? {} : messageField),
     } as unknown as ReturnType<ConsoleLogger['getJsonLogObject']>;
   }
 

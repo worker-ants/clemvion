@@ -376,6 +376,7 @@ export class HooksService {
       throw err;
     }
 
+    // `endpointPath` 는 웹훅을 부르는 비밀 값이라 로그에 적지 않는다.
     this.logger.log(
       `Webhook trigger ${trigger.id} started execution ${executionId} for workflow ${trigger.workflowId}`,
     );

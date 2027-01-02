@@ -153,6 +153,7 @@ describe('AppLogger', () => {
             Array.from({ length: 50_000 }, (_, i) => [`k${i}`, i]),
           ),
       ],
+      ['Uint8Array', () => new Uint8Array(200_000)],
       [
         '객체의 배열',
         () => Array.from({ length: 50_000 }, (_, i) => ({ id: i, on: true })),
@@ -172,6 +173,89 @@ describe('AppLogger', () => {
       const fields = Object.fromEntries(list.map((i) => [`k${i}`, i]));
       const [line] = parseLines(capture(() => logger.log({ list, fields })));
       expect(line.message).toEqual({ list, fields });
+    });
+
+    it('항목이 한도보다 하나 많으면 앞의 항목과 뺀 개수만 남긴다', () => {
+      const list = Array.from({ length: PRINTED_ITEMS + 1 }, (_, i) => i);
+      const fields: Record<string, unknown> = Object.fromEntries(
+        list.map((i) => [`k${i}`, i]),
+      );
+      fields.k0 = { password: 'secret-7' };
+      const [line] = parseLines(capture(() => logger.log({ list, fields })));
+      const kept = list.slice(0, PRINTED_ITEMS - 1);
+      expect(line.message).toEqual({
+        list: [...kept, '[Truncated] 2 more items'],
+        fields: {
+          ...Object.fromEntries(kept.map((i) => [`k${i}`, i])),
+          k0: { password: '***' },
+          '[Truncated]': '2 more items',
+        },
+      });
+    });
+
+    it.each<[string, () => unknown]>([
+      [
+        '객체',
+        () => {
+          const big: Record<string, unknown> = { self: null };
+          for (let i = 0; i < 5_000; i++) big[`k${i}`] = i;
+          big.self = big;
+          return big;
+        },
+      ],
+      [
+        '배열',
+        () => {
+          const big: unknown[] = Array.from({ length: 5_000 }, (_, i) => i);
+          big[0] = big;
+          return big;
+        },
+      ],
+      [
+        '부모를 가리키는 항목의 배열',
+        () => {
+          const big: unknown[] = [];
+          for (let i = 0; i < 5_000; i++) big.push({ id: i, parent: big });
+          return big;
+        },
+      ],
+    ])('자기 자신을 참조하는 큰 %s 도 한 번만 싣는다', (_name, big) => {
+      const written = capture(() => logger.log('done', { value: big() }));
+      expect(written.length).toBeLessThan(20_000);
+      expect(parseLines(written)[0]).toMatchObject({ message: 'done' });
+      expect(written).toContain('[Circular]');
+    });
+
+    it('깊게 중첩되거나 여러 번 가리키는 값도 항목 수의 합을 묶는다', () => {
+      let deep: unknown = 1;
+      for (let i = 0; i < 2_000; i++) {
+        deep = [deep, ...Array.from({ length: 98 }, () => 0)];
+      }
+      let shared: unknown = 1;
+      for (let i = 0; i < 6; i++) {
+        shared = Array.from({ length: 200 }, () => shared);
+      }
+      for (const value of [deep, shared]) {
+        const written = capture(() => logger.log('done', { value }));
+        expect(written.length).toBeLessThan(LOG_MASK_BUDGET_CHARS);
+        expect(parseLines(written)[0]).toMatchObject({ message: 'done' });
+      }
+    });
+
+    it('직렬화에 실패한 뒤에도 한도를 처음부터 센다', () => {
+      const text = 'a'.repeat(10_000);
+      const value = {
+        ...Object.fromEntries(
+          Array.from({ length: 20 }, (_, i) => [`f${i}`, text]),
+        ),
+        broken: {
+          toJSON: () => {
+            throw new Error('no json');
+          },
+        },
+      };
+      const written = capture(() => logger.log('done', { value }));
+      expect(written).not.toContain('[Truncated]');
     });
 
     it('추가 인자가 아주 커도 로그 문장은 남긴다', () => {

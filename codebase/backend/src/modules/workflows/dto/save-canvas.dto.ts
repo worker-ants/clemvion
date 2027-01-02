@@ -65,6 +65,7 @@ export class SaveCanvasNodeDto {
   @IsNumber()
   positionY: number;
 
+  // 근거: [개인 통합 사용 판정](CLE-INT-MANAGE-USE#개인-통합-사용-판정)
   /** 노드 설정 객체 */
   @ApiPropertyOptional({
     description:

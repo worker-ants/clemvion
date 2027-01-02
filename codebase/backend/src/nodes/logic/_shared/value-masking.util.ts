@@ -40,7 +40,8 @@ export function isSecretName(name: string): boolean {
 
 /**
  * Render `value` for inclusion in `meta.*` fields, applying the masking
- * policy described in the module docstring.
+ * policy described in the module docstring. Server log lines are masked by
+ * `maskLogValue` in `common/logging/mask-log-value.ts`, not by this function.
  *
  * @param name - The variable name; if it matches the secret pattern the
  *   value collapses to `'***'`.

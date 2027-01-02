@@ -418,8 +418,9 @@ describe('HooksService', () => {
     try {
       await service.handleWebhook('endpoint-path-1', input);
       const written = JSON.stringify(logSpy.mock.calls);
-      expect(written).toContain('exec-1');
-      expect(written).toContain(activeTrigger.id);
+      expect(written).toContain(
+        `Webhook trigger ${activeTrigger.id} started execution exec-1`,
+      );
       expect(written).not.toContain('endpoint-path-1');
     } finally {
       logSpy.mockRestore();
